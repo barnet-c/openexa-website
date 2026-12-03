@@ -410,6 +410,6 @@ body[data-page="home"] .hv-media:focus-visible .hv-play { border-color: var(--si
 }
 body[data-page="home"] .hv-media:focus-visible { outline: calc(2 * var(--hair)) solid var(--signal-bright); outline-offset: .25rem; }
 body[data-page="home"] .hero-video iframe { border-color: rgba(245, 242, 236, .16); }
-body[data-page="home"] .hv-cap { display: flex; justify-content: space-between; gap: 1rem; margin-top: .75rem; font: 400 var(--mono-tick)/1.4 var(--mono); letter-spacing: .12em; text-transform: uppercase; color: rgba(245, 242, 236, .5); }
+body[data-page="home"] .hv-cap { display: flex; justify-content: space-between; gap: 1rem; margin-top: .75rem; font: 400 var(--fs-small)/1.4 var(--sans); color: rgba(245, 242, 236, .5); } /* the stats labels' size: the first screen keeps four type sizes (verify_v9 first_screen_sizes) */
 body[data-page="home"] .hv-cap span:first-child { color: rgba(245, 242, 236, .72); }
 @media (prefers-reduced-motion: reduce) { body[data-page="home"] .hv-media img, body[data-page="home"] .hv-play { transition: none; } }
