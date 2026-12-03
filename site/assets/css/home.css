@@ -4,7 +4,7 @@
   html:not(.story-ready):not(.no-webgl) body[data-page="home"] .story-static-mark { opacity: 0; animation: home-mark-net 1ms 4s forwards; }
   html.story-failed:not(.story-ready):not(.no-webgl) body[data-page="home"] .story-static-mark { animation-delay: 0s; }
 }
-@keyframes home-mark-net { to { opacity: 1; } }
+@keyframes home-mark-net { to { opacity: .45; } }
 html.sb-keep { scrollbar-gutter: stable; }
 
 
@@ -375,3 +375,41 @@ body[data-page="home"] .hero-stats .hs-l2 { display: block; }
   html:not(.no-webgl) body[data-page="home"] .beat-0 .hero-stats b { font: 400 1.45rem/1 var(--serif); letter-spacing: var(--track-figure); }
   html:not(.no-webgl) body[data-page="home"] .beat-0 .hero-stats .live { width: .375rem; height: .375rem; margin: 0 .5em 0 0; vertical-align: .08em; }
 }
+
+/* The hero video (beat 0): the intro film on the right of the opening scene, the globe centred behind it. It reads as one
+   of the site's figures, not a YouTube card: a hairline frame, no shadow, the still toned into the scene's ink (its own
+   colour comes back on hover), the site's play mark, a mono caption. home.js swaps in the player on click. Wide layouts
+   only (the copy takes the full width on phones and portrait screens). */
+body[data-page="home"] .hero-video { display: none; }
+@media (min-width: 961px) and (min-aspect-ratio: 23/20) {
+  html:not(.no-webgl):not(.story-tiny) body[data-page="home"] .story .beat-0 .hero-video {
+    display: block; position: absolute; right: 0; top: 50%; transform: translateY(-56.5%); width: min(46%, 46rem); margin: 0; opacity: var(--bo, 1); /* 1.15x the first size; -56.5% keeps its bottom-right corner where it was, so it grew up and to the left */
+  }
+  body[data-page="home"] .beat-0.is-active .hero-video { pointer-events: auto; }
+  body[data-page="home"] .beat-0.is-bo0 .hero-video { visibility: hidden; }
+  /* the still globe (before story.js) sits where the live one will: behind the film, a little wider than its diagonal */
+  body[data-page="home"] .story-static-mark { --cw: calc(min(100%, var(--max)) - 2 * var(--gutter)); --vw: min(calc(var(--cw) * .46), 46rem); right: calc((100% - var(--cw)) / 2 + var(--vw) / 2); translate: 50% 0; width: calc(var(--vw) * 1.28); }
+}
+body[data-page="home"] .hv-media, body[data-page="home"] .hero-video iframe {
+  position: relative; display: block; width: 100%; aspect-ratio: 16 / 9; border: var(--hair) solid rgba(245, 242, 236, .16); border-radius: .125rem;
+  overflow: hidden; background: #0B110F;
+}
+body[data-page="home"] .hv-media img { display: block; width: 100%; height: 100%; object-fit: cover; filter: saturate(.45) brightness(.72); transition: filter .5s var(--ease-out); }
+body[data-page="home"] .hv-media::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(11, 17, 15, 0) 40%, rgba(11, 17, 15, .5)); pointer-events: none; }
+body[data-page="home"] .hv-play {
+  position: absolute; left: 50%; top: 50%; z-index: 1; display: grid; place-items: center; width: 4rem; height: 4rem; translate: -50% -50%;
+  border: var(--hair) solid rgba(245, 242, 236, .55); border-radius: 50%; background: rgba(11, 17, 15, .45); color: var(--paper);
+  transition: border-color .3s var(--ease-out), color .3s var(--ease-out), background-color .3s var(--ease-out), scale .3s var(--ease-out);
+}
+body[data-page="home"] .hv-play svg { width: 1.25rem; height: 1.25rem; translate: .0625rem 0; }
+body[data-page="home"] .hv-media:focus-visible img { filter: saturate(.85) brightness(.88); }
+body[data-page="home"] .hv-media:focus-visible .hv-play { border-color: var(--signal-bright); color: var(--signal-bright); background: rgba(11, 17, 15, .7); scale: 1.06; }
+@media (hover: hover) {
+  body[data-page="home"] .hv-media:hover img { filter: saturate(.85) brightness(.88); }
+  body[data-page="home"] .hv-media:hover .hv-play { border-color: var(--signal-bright); color: var(--signal-bright); background: rgba(11, 17, 15, .7); scale: 1.06; }
+}
+body[data-page="home"] .hv-media:focus-visible { outline: calc(2 * var(--hair)) solid var(--signal-bright); outline-offset: .25rem; }
+body[data-page="home"] .hero-video iframe { border-color: rgba(245, 242, 236, .16); }
+body[data-page="home"] .hv-cap { display: flex; justify-content: space-between; gap: 1rem; margin-top: .75rem; font: 400 var(--fs-small)/1.4 var(--sans); color: rgba(245, 242, 236, .5); } /* the stats labels' size: the first screen keeps four type sizes (verify_v9 first_screen_sizes) */
+body[data-page="home"] .hv-cap span:first-child { color: rgba(245, 242, 236, .72); }
+@media (prefers-reduced-motion: reduce) { body[data-page="home"] .hv-media img, body[data-page="home"] .hv-play { transition: none; } }

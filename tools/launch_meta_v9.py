@@ -28,7 +28,8 @@ def card_alt(s, name=""):
     plate is read in the page's hero only (<section class="page-hero">), the plates build_og.py draws on a card: Home's §02
     now shows Platform's plate further down the page, and its card keeps the globe."""
     h1 = re.search(r"<h1[^>]*>(.*?)</h1>", s, re.S)
-    h1 = re.sub(r"\s+", " ", html.unescape(re.sub(r"<[^>]+>", "", h1.group(1)))).replace("‐", "-").strip() if h1 else ""
+    # 1 Dec 2026: Home's headline is set on two lines with a <br>; a line break reads as a space ("Agents decide. Code executes.")
+    h1 = re.sub(r"\s+", " ", html.unescape(re.sub(r"<[^>]+>", "", re.sub(r"<br\s*/?>", " ", h1.group(1))))).replace("‐", "-").strip() if h1 else ""
     hero = re.search(r'<section\b[^>]*\bclass="[^"]*\bpage-hero\b[^"]*"[^>]*>.*?</section>', s, re.S)
     m = re.search(r'<figure class="hero-plate[^"]*"[^>]*\baria-label="([^"]*)"', hero.group(0)) if hero else None
     pic = html.unescape(m.group(1)).strip() if m else ""

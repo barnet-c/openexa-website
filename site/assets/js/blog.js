@@ -1,6 +1,37 @@
 /* OpenEXA: the Blog's script (the index's plates beside its lists, the bundles under the H1; a long read's margin plate) */
 (function () {
   'use strict';
+  // the video series: a still opens the film in a pop-up (a <dialog>, about 60% of the screen): closed by its X, Esc or a
+  // click outside it, which also stops the film. Nothing loads from YouTube before a still is asked for; where <dialog>
+  // is missing, or with a modifier key, the still is a plain link to the film on YouTube
+  let dlg = null;
+  const film = (a) => {
+    if (!dlg) {
+      dlg = document.createElement('dialog'); dlg.className = 'vid-dlg';
+      dlg.innerHTML = '<div class="vid-dlg-bar"><p class="vid-dlg-t" id="vid-dlg-t"></p><button class="vid-x" type="button" aria-label="Close the film">' +
+        '<svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true" focusable="false"><path d="M3 3l10 10M13 3L3 13"/></svg></button></div>' +
+        '<div class="vid-frame"></div><a class="vid-yt" target="_blank" rel="noopener">Watch on YouTube <svg class="arr" viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true" focusable="false"><path d="M5 11L11 5M6 5h5v5"/></svg></a>';
+      dlg.setAttribute('aria-labelledby', 'vid-dlg-t');
+      document.body.appendChild(dlg);
+      dlg.querySelector('.vid-x').addEventListener('click', () => dlg.close());
+      dlg.addEventListener('click', e => { if (e.target === dlg) dlg.close(); });
+      dlg.addEventListener('close', () => { dlg.querySelector('.vid-frame').textContent = ''; });
+    }
+    const f = document.createElement('iframe');
+    f.src = 'https://www.youtube-nocookie.com/embed/' + encodeURIComponent(a.dataset.yt) + '?autoplay=1&rel=0&playsinline=1';
+    f.title = a.dataset.ytTitle || 'OpenEXA film';
+    f.allow = 'autoplay; encrypted-media; picture-in-picture; fullscreen';
+    f.allowFullscreen = true;
+    f.referrerPolicy = 'strict-origin-when-cross-origin';
+    dlg.querySelector('.vid-dlg-t').textContent = f.title;
+    dlg.querySelector('.vid-yt').href = a.href;
+    dlg.querySelector('.vid-frame').replaceChildren(f);
+    dlg.showModal();
+  };
+  if ('HTMLDialogElement' in window) document.querySelectorAll('a[data-yt]').forEach(a => a.addEventListener('click', e => {
+    if (e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    e.preventDefault(); film(a);
+  }));
   const idx = document.querySelector('.blog-idx'), lib = document.querySelector('.lib-plate');
   if (idx && lib) {
     const name = a => (a && idx.contains(a)) ? a.getAttribute('href').slice(1) : '';

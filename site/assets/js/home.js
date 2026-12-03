@@ -1,6 +1,21 @@
 /* OpenEXA: Home's start-up (home group): paint first, then data-after-paint's scripts in order. */
 (function () {
   'use strict';
+  // the hero film: a still until it is asked for, then the YouTube player in its place (playing; nothing loads from YouTube before)
+  document.querySelectorAll('a[data-yt]').forEach(a => a.addEventListener('click', e => {
+    if (e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    e.preventDefault();
+    const f = document.createElement('iframe');
+    f.src = 'https://www.youtube-nocookie.com/embed/' + encodeURIComponent(a.dataset.yt) + '?autoplay=1&rel=0&playsinline=1';
+    f.title = 'OpenEXA intro film';
+    f.allow = 'autoplay; encrypted-media; picture-in-picture; fullscreen';
+    f.allowFullscreen = true;
+    f.referrerPolicy = 'strict-origin-when-cross-origin';
+    a.replaceWith(f); f.focus();
+  }));
+})();
+(function () {
+  'use strict';
   const chain = document.querySelector('[data-chain]'), more = chain && chain.querySelector('[data-chain-more]');
   if (more) {
     const set = (open) => {
@@ -126,19 +141,19 @@
   if (window.innerWidth > root.clientWidth) root.classList.add('sb-keep');
   const draws = { 'ledger.js': '[data-ledger]', 'lane.js': '[data-lane]', 'arch.js': '[data-arch]' };
   const list = ((me && me.getAttribute('data-after-paint')) || '').split(/\s+/).filter(src => {
-    const k = src && draws[src.split('/').pop()];
+    const k = src && draws[src.split('/').pop().split('?')[0]];
     return !!src && (!k || !!document.querySelector(k));
   });
   if (!list.length) return;
-  if (list.some(src => /story\.js$/.test(src))) root.classList.add('story-wait');
-  const FIRST = /(?:^|\/)(?:loader|story|site)\.js$/;
+  if (list.some(src => /story\.js(?:\?.*)?$/.test(src))) root.classList.add('story-wait');
+  const FIRST = /(?:^|\/)(?:loader|story|site)\.js(?:\?.*)?$/;  // a ?v= version tag is allowed
   const queue = [];
   let pumping = false;
   const script = (src) => {
     const s = document.createElement('script');
     s.src = src;
     s.async = false;
-    if (/story\.js$/.test(src)) s.addEventListener('error', () => root.classList.add('story-failed'));
+    if (/story\.js(?:\?.*)?$/.test(src)) s.addEventListener('error', () => root.classList.add('story-failed'));
     return s;
   };
   const pump = () => {

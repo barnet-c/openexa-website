@@ -123,6 +123,22 @@ REMOVED = {p["slug"] for p in removed}
 assert not any(re.search(r"Barnet|Sherman|Braintree", p["author"] + p["title"]) for p in kept)
 for p in kept: p["stub_raw"] = len(plain(p["body_html"]).split()) < 40
 SLUGS = {p["slug"]: p for p in kept}
+# 2026-12-01: Ajit's 2026 posts are written by hand, not scraped, so they are not in oldblog/posts.json. Each page is
+# kept as written in data/blog_2026/<slug>.html and copied into blog/ (only its "All N posts" count is set here); the
+# index's cards for them are in the AI collection below (k == "ai"). They count wherever the blog counts its posts and
+# get a feed entry, a JSON-LD entry and a /blog/<slug> route like the scraped posts. Newest first.
+HAND_DIR = FILES / "blog_2026"
+HAND = [
+    {"slug": "agents-decide-code-executes", "date": "2026-11-18", "author": "Ajit K Dubey",
+     "title": "Agents Decide, Code Executes: Containing LLM Errors in Long-Horizon Autonomous Workflows",
+     "summary": "The abstract of our paper on containing LLM errors in long-horizon autonomous workflows, with the full paper to download."},
+    {"slug": "let-ai-propose-let-proven-systems-act", "date": "2026-11-11", "author": "Ajit K Dubey",
+     "title": "Let AI Propose, Let Proven Systems Act",
+     "summary": "Probabilistic agents may propose; only deterministic, auditable systems may act."},
+]
+assert all((HAND_DIR / f'{h["slug"]}.html').is_file() and h["slug"] not in SLUGS for h in HAND)
+TOTAL = len(kept) + len(HAND)  # every post the blog shows
+HAND_YEARS = [int(h["date"][:4]) for h in HAND]
 
 def clean_body(p):
     b = p["body_html"]
@@ -733,6 +749,34 @@ for n, (k, label, lede) in enumerate(COLLECTIONS, 1):
     # as on a desk, so the collection opens on one post's drawing everywhere
     shead = f'''        <div class="blog-head ch-head" data-reveal><h2 class="display-2 ch-title">{serif(HEADS[k])}</h2><p class="blog-by">{byline_link(authors.pop())}<span>{span_}</span></p></div>
 '''
+    if k == "ai":
+        # 2026-12-01 (owner's request): Ajit's two 2026 posts are not part of the Gen-AI series. They lead the AI
+        # collection under their own head ("The Operational Boundary Series.", named 1 Dec 2026), as a two-card rail at
+        # the series' tile size; the Gen-AI series follows under its own head with the 2024 byline, as before.
+        # Neither 2026 post is in data/oldblog: their pages are hand-written (HAND, data/blog_2026), and the paper's PDF
+        # sits in site/assets/papers. Their cards (and plates, drawn in the blog's plate vocabulary) are kept here.
+        NEW_2026 = [
+            ("let-ai-propose-let-proven-systems-act.html", "2026-11-11", "Nov 11", "Let AI Propose, Let Proven Systems Act",
+             '<svg class="bp-art vt-src" viewBox="0 0 800 450" fill="none" focusable="false" aria-hidden="true"><path class="pr" d="M80 372l640 0M80 392l640 0M80 372l0 20M720 372l0 20"/><path class="po" d="M400 113l0 69M400 218l0 40M160 258l480 0M160 258l0 28M320 258l0 28M480 258l0 28M640 258l0 28"/><circle class="po" cx="400" cy="95" r="18"/><circle class="po" cx="400" cy="200" r="18"/><circle class="po" cx="160" cy="300" r="14"/><circle class="po" cx="320" cy="300" r="14"/><circle class="po" cx="480" cy="300" r="14"/><circle class="po" cx="640" cy="300" r="14"/><path class="pd" d="M160 314l0 36M320 314l0 36M480 314l0 36M640 314l0 36"/><g class="pk"><circle cx="400" cy="200" r="4.4"/><circle cx="160" cy="300" r="4.4"/><circle cx="320" cy="300" r="4.4"/><circle cx="480" cy="300" r="4.4"/><circle cx="640" cy="300" r="4.4"/></g><path class="pg dm dm--line" d="M418 95l282 0 0 277" pathLength="1"/><g class="pq"><circle cx="400" cy="95" r="4.8"/><circle cx="700" cy="372" r="4.8"/></g></svg>'),
+            ("agents-decide-code-executes.html", "2026-11-18", "Nov 18", "Agents Decide, Code Executes",
+             '<svg class="bp-art vt-src" viewBox="0 0 800 450" fill="none" focusable="false" aria-hidden="true"><path class="pr" d="M80 250l640 0M80 266l640 0M80 250l0 16M720 250l0 16"/><path class="po" d="M146 120l76 0M254 120l76 0M362 120l76 0M470 120l76 0M578 120l76 0"/><circle class="po" cx="130" cy="120" r="16"/><circle class="po" cx="238" cy="120" r="16"/><circle class="po" cx="346" cy="120" r="16"/><circle class="po" cx="454" cy="120" r="16"/><circle class="po" cx="562" cy="120" r="16"/><circle class="po" cx="670" cy="120" r="16"/><path class="pd" d="M130 136l0 92M238 136l0 92M346 136l0 92M454 136l0 92"/><path class="pa" d="M116 316l28 0 0 28-28 0zM224 316l28 0 0 28-28 0zM332 316l28 0 0 28-28 0zM440 316l28 0 0 28-28 0zM548 316l28 0 0 28-28 0zM656 316l28 0 0 28-28 0z"/><path class="pc" d="M144 330l80 0M252 330l80 0M360 330l80 0M468 330l80 0M576 330l80 0"/><g class="pk"><circle cx="130" cy="120" r="4.4"/><circle cx="238" cy="120" r="4.4"/><circle cx="346" cy="120" r="4.4"/><circle cx="454" cy="120" r="4.4"/><circle cx="562" cy="120" r="4.4"/><circle cx="670" cy="120" r="4.4"/></g><path class="pg dm dm--line" d="M562 136l0 180" pathLength="1"/><g class="pq"><circle cx="562" cy="120" r="4.8"/><circle cx="562" cy="330" r="4.8"/></g></svg>'),
+        ]
+        by = byline_link(by_col[k][0]["author"])
+        cards = "\n".join(f'''            <li><a class="series-card blog-card" href="{h}">
+              <span class="sr-date"><time datetime="{d}">{dd}</time></span><div class="blog-thumb blog-plate" data-draw aria-hidden="true">{svg}</div>
+              <h3>{t}</h3>
+            </a></li>''' for h, d, dd, t, svg in NEW_2026)
+        shead = f'''        <div class="blog-head ch-head" data-reveal><h2 class="display-2 ch-title">{serif("The Operational Boundary Series.")}</h2><p class="blog-by">{by}<span>2026</span></p></div>
+        <div class="blog-2026">
+          <div class="blog-ai">
+          <div class="blog-series">
+            <ol class="series-rail" role="list" aria-label="The Operational Boundary Series, 2026" data-reveal>
+{cards}
+            </ol>
+          </div>
+          </div>
+        </div>
+''' + shead
     if k == "economics":
         # v2x lab (blog-editorial): eight cards carried one mark eight times (r1-art M6, r1-mobile 9). The collection
         # is set as a register, the way Research lists its notes, beside its plate, shown once.
@@ -780,11 +824,48 @@ for n, (k, label, lede) in enumerate(COLLECTIONS, 1):
 '''
     # chapters for the nav readout come from the section's own attributes (site.js), as on Home since the cut: no
     # numbered row over the head
-    sections.append(f'''    <section class="section{' is-paper-2' if n % 2 else ''} blog-collection" id="{k}" data-blog-collection="{k}" data-chapter="{esc(label)}" data-n="{n:02d}" data-chapter-short="{esc(SHORT[k])}">
+    sections.append((k, f' data-blog-collection="{k}"', label, SHORT[k], shead + body))
+# 2026-12-02 (owner's request): the video series, a section of its own after the AI collection's two series and before
+# Markets (so the papers below it alternate one step later). Six films of youtube.com/@openexa (the 1:34 duplicate
+# of the intro is left out, as asked; "Video for OpenEXA Website", rWZRWuI7M1g, was removed on YouTube and left on 2 Dec), each a still (site/assets/img/videos, from YouTube's own thumbnail) that
+# opens the player in a pop-up when asked for (blog.js; nothing loads from YouTube before). Tiles at the series' size,
+# five to a row. It is not a post collection: no data-blog-collection, no leaf in the book, not in the post count.
+VIDEOS = [  # id, title (the film's own, without the channel's "OpenEXA -" prefix), length
+    ("Ah7TSOb90Q0", "Intro: Agents decide. Code executes.", "2:06"),
+    ("b5dFvIxZ3s4", "Lifecycles drive productivity in modern businesses.", "1:33"),
+    ("4bwzBHM48YQ", "Lifecycle patterns", "1:18"),
+    ("M40nkVDLPnE", "Lifecycles LC-01", "1:16"),
+    ("QTTKOmxw3xg", "Autonomy", "1:49"),
+    ("0RBgxeGbwV4", "Control that lives outside. 107/120 tripwire", "1:05"),
+]
+YT_CHANNEL = "https://www.youtube.com/@openexa"
+PLAY = '<span class="vid-play" aria-hidden="true"><svg viewBox="0 0 16 16" width="16" height="16" focusable="false"><path d="M5.5 3.5v9l7-4.5z" fill="currentColor"/></svg></span>'
+def video(i, v):
+    vid, title, length = v
+    assert all((ROOT / "assets" / "img" / "videos" / f"{vid}-{w}.webp").is_file() for w in (480, 960)), vid
+    m, sec = length.split(":")
+    img = f"{PFX}assets/img/videos/{vid}"
+    return f'''          <li class="vid"><figure>
+            <a class="vid-media" href="https://www.youtube.com/watch?v={vid}" data-yt="{vid}" data-yt-title="{esc(title)}" target="_blank" rel="noopener" aria-label="Play the film: {esc(title)} ({int(m)} min {int(sec)} s)">
+              <img src="{img}-480.webp" srcset="{img}-480.webp 480w, {img}-960.webp 960w" sizes="(max-width: 600px) 46vw, (max-width: 1080px) 30vw, 18vw" alt="" width="960" height="540" loading="lazy" decoding="async">
+              {PLAY}<span class="vid-len" aria-hidden="true">{length}</span>
+            </a>
+            <figcaption><span class="vid-n">{i:02d}</span><h3>{esc(smart(title))}</h3></figcaption>
+          </figure></li>'''
+VIDEO_BODY = f'''        <div class="blog-head ch-head" data-reveal><h2 class="display-2 ch-title">The Video Series.</h2><p class="blog-by"><a href="{YT_CHANNEL}" target="_blank" rel="noopener">OpenEXA on YouTube {OUTB}</a><span>{len(VIDEOS)} short films</span><span>2026</span></p></div>
+        <ol class="vid-grid" role="list" data-reveal>
+{chr(10).join(video(i, v) for i, v in enumerate(VIDEOS, 1))}
+        </ol>
+'''
+SHORT["videos"] = "Videos"
+_at = [k for k, *_ in sections].index("ai") + 1
+sections.insert(_at, ("videos", "", "Videos", SHORT["videos"], VIDEO_BODY))
+SECTION_KEYS = [k for k, *_ in sections]  # the page's order: the links under the H1 follow it
+sections = [f'''    <section class="section{' is-paper-2' if n % 2 else ''} blog-collection{' blog-videos' if k == 'videos' else ''}" id="{k}"{attr} data-chapter="{esc(label)}" data-n="{n:02d}" data-chapter-short="{esc(short)}">
       <div class="container">
-{shead}{body}      </div>
-    </section>''')
-years = sorted(p["dt"].year for p in kept)
+{inner}      </div>
+    </section>''' for n, (k, attr, label, short, inner) in enumerate(sections, 1)]
+years = sorted([p["dt"].year for p in kept] + HAND_YEARS)
 # lab blog-moment: the hero's plate is the blog itself (blog_plates.library_svg): one leaf per post, filed by
 # collection, the Gen-AI series in green; v2/v2x borrowed Research's WebGL library ("ten leaves, two lit"), which on
 # this page drew the wrong library. The leaf counts come from the collections, so a new post adds a leaf.
@@ -797,9 +878,9 @@ assert sum(1 for p in by_col["ai"] if p["slug"] in in_series) == 4
 # with its count bound to the posts (C-139). One text box (verify_v9 reflow_400 reads phrase spans that wrap as crossing
 # boxes): the count keeps its noun and bind() its function words, so it breaks only by sense ("29 posts on AI / and
 # markets." from 1024 up)
-INDEX_H1 = (f"{len(kept)} posts", "on AI and markets.")
+INDEX_H1 = (f"{TOTAL} posts", "on AI and markets.")
 LIBRARY = f'''<figure class="lib-plate">
-          <div class="lib-stage">{library_svg(tuple(len(by_col[k]) for k in ("markets", "ai", "economics")), sum(1 for p in by_col["ai"] if p["slug"] in in_series))}</div>
+          <div class="lib-stage">{library_svg(tuple(len(by_col[k]) + (len(HAND) if k == "ai" else 0) for k in ("markets", "ai", "economics")), sum(1 for p in by_col["ai"] if p["slug"] in in_series))}</div>
         </figure>'''
 # award a3 (a3-ux 6: "a 29-post page whose hero offers no way in"; the plate's lettering looked like tabs and did nothing):
 # the collections' short names (SHORT, the bar's readout words) as links under the H1, in the page's order, the first
@@ -807,9 +888,11 @@ LIBRARY = f'''<figure class="lib-plate">
 # Under the H1, not the plate: the plate files Markets left, AI & agents at the spine, Economics right; a row in the
 # page's order under it would put each name under another bundle. Hovering or focusing a name lights its bundle (CSS)
 HERO_INDEX = (f'<nav class="blog-idx" aria-label="Collections" data-reveal style="--d:120ms">'
-              + "".join(f'<a href="#{k}">{esc(SHORT[k])}{ARROW}</a>' for k, _, _ in COLLECTIONS) + "</nav>")
-desc = f"The OpenEXA blog: {len(kept)} posts from {years[0]} to {years[-1]} on AI agents in finance, financial markets research and market structure."
+              + "".join(f'<a href="#{k}">{esc(SHORT[k])}{ARROW}</a>' for k in SECTION_KEYS) + "</nav>")
+desc = f"The OpenEXA blog: {TOTAL} posts from {years[0]} to {years[-1]} on AI agents in finance, financial markets research and market structure."
 blog_ld = ld(dict(BLOG_LD, description=desc, inLanguage="en", publisher=ORG, blogPost=[
+    {"@type": "BlogPosting", "headline": h["title"], "url": BASE + h["slug"] + ".html", "datePublished": h["date"], "author": person(h["author"])}
+    for h in HAND] + [
     {"@type": "BlogPosting", "headline": ld_text(p["title"]), "url": BASE + p["slug"] + ".html", "datePublished": p["dt"].strftime("%Y-%m-%d"),
      "author": person(p["author"])} for p in sorted(kept, key=lambda p: p["dt"], reverse=True) if not p["stub"]]),
     crumbs(("Blog", BASE)))
@@ -853,6 +936,8 @@ assert page.count(' vt-src"') == page.count('class="blog-thumb blog-plate"') > 0
 if OUT.exists(): shutil.rmtree(OUT)
 if (ROOT / "research" / "blog").exists(): shutil.rmtree(ROOT / "research" / "blog")  # the blog lived here until 2026-09-30
 write(OUT / "index.html", page)
+for h in HAND:  # the hand-written 2026 posts, as written (their pager's count is the blog's)
+    write(OUT / f'{h["slug"]}.html', re.sub(r"All \d+ posts", f"All {TOTAL} posts", read(HAND_DIR / f'{h["slug"]}.html')))
 
 # ---------------- posts ----------------
 # v2x: the dark hero carries the post's plate and a sentence from the post that it draws (no WebGL formation: v2 paired
@@ -940,7 +1025,7 @@ for p in order:
     # the pager: where it goes and the title (cut: the dates under the titles, and the end cards' second lines)
     pcard = lambda cls, url, k, h: f"<a class='pager-card {cls}' href='{url}'><span class='k'>{k}</span><h3>{h}</h3></a>"
     pager = "".join([
-        pcard("prev", f"{prev['slug']}.html", "← Newer", post_title(prev["title"])) if prev else pcard("prev", "index.html", "← The blog", f"All {len(kept)} posts"),
+        pcard("prev", f"{prev['slug']}.html", "← Newer", post_title(prev["title"])) if prev else pcard("prev", "index.html", "← The blog", f"All {TOTAL} posts"),
         pcard("next", f"{nxt['slug']}.html", "Older →", post_title(nxt["title"])) if nxt else pcard("next", f"{PFX}research.html", "Research →", "The thinking behind the swarm."),
     ])
     # the crumb: the way back to the blog; a series post names its series and its place in it there (the rail's words)
@@ -1032,13 +1117,15 @@ for p in order:
     assert page.count(" data-vt-dest") == 1, (p["slug"], "one landing for a travelling drawing per post (SYS-2)")
     write(OUT / f'{p["slug"]}.html', page)
 atom(OUT / "feed.xml", "OpenEXA Blog", "AI agents in finance, financial markets research and market structure.", BASE,
+     [{"url": BASE + h["slug"] + ".html", "title": h["title"], "published": h["date"], "updated": h["date"], "author": h["author"], "summary": h["summary"]} for h in HAND] +
      [{"url": BASE + p["slug"] + ".html", "title": p["title"], "published": p["dt"].strftime("%Y-%m-%d"), "updated": p["dt"].strftime("%Y-%m-%d"),
        "author": p["author"], "summary": p["excerpt"]} for p in sorted(kept, key=lambda p: p["dt"], reverse=True) if not p["stub"]])
 
 # ---------------- summary for the research index ----------------
-json.dump({"total": len(kept), "years": [years[0], years[-1]],
+json.dump({"total": TOTAL, "years": [years[0], years[-1]],
            "series": {"name": SERIES_NAME, "first": SERIES[0][0], "count": len(SERIES), "minutes": series_minutes},
-           "collections": [{"key": k, "label": l, "count": len(by_col[k]), "years": [by_col[k][-1]["dt"].year, by_col[k][0]["dt"].year], "lede": lede} for k, l, lede in COLLECTIONS]},
+           "collections": [{"key": k, "label": l, "count": len(by_col[k]) + (len(HAND) if k == "ai" else 0),
+                            "years": [by_col[k][-1]["dt"].year, max([by_col[k][0]["dt"].year] + (HAND_YEARS if k == "ai" else []))], "lede": lede} for k, l, lede in COLLECTIONS]},
           open(FILES / "blog_summary.json", "w", encoding="utf-8", newline="\n"), indent=2, ensure_ascii=False)
 
 # ---------------- routes for Azure Static Web Apps (site/staticwebapp.config.json) ----------------
@@ -1067,6 +1154,7 @@ for p in posts:
     if s in EXCLUDE or s in REMOVED: routes.append(rd(f"/blog/{s}", "/blog/"))
     elif SLUGS[s]["stub"]: routes.append(rd(f"/blog/{s}", SLUGS[s]["source"]))
     else: routes.append(rd(f"/blog/{s}", f"/blog/{s}.html"))
+routes += [rd(f'/blog/{h["slug"]}', f'/blog/{h["slug"]}.html') for h in HAND]
 _norm = [r["route"].rstrip("/").rstrip("*").lower() for r in routes]
 assert len(set(_norm)) == len(_norm), "Azure rejects routes that differ only by a trailing slash"
 # Security headers for every response. Nothing inline executes (the JSON-LD blocks are data, which CSP does not govern)
@@ -1077,7 +1165,7 @@ assert len(set(_norm)) == len(_norm), "Azure rejects routes that differ only by 
 # (and so PageSpeed Insights) fail with NO_NAVSTART, and a static site with no sessions gains next to nothing from it.
 CSP = ("default-src 'none'; script-src 'self'; style-src 'self'; style-src-attr 'unsafe-inline'; font-src 'self'; "
        "img-src 'self' data:; connect-src 'self'; manifest-src 'self'; base-uri 'self'; form-action 'none'; "
-       "frame-ancestors 'none'; object-src 'none'; upgrade-insecure-requests")
+       "frame-src https://www.youtube-nocookie.com; frame-ancestors 'none'; object-src 'none'; upgrade-insecure-requests")
 HEADERS = {
     "Content-Security-Policy": CSP,
     "Permissions-Policy": "accelerometer=(), browsing-topics=(), camera=(), display-capture=(), geolocation=(), gyroscope=(), "

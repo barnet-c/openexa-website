@@ -1092,12 +1092,12 @@ async def company(b):
     assert len(tones) == 5 and tones[-1] == "dark" and tones[-2] == "paper" and not any(a == b == "dark" for a, b in zip(tones, tones[1:])), ("company grounds", tones)
     line = await pg.evaluate("(() => { const p = document.querySelector('#story .story-h + p.ch-line'); return p ? p.textContent.replace(/\\s+/g, ' ').trim() : null; })()")
     assert line == "Finance is the first industry. Others are on the roadmap.", ("company §01: the chapter's line after its heading", line)
-    assert await pg.locator(".crew--team > li").count() == 4 and await pg.locator(".crew--advisors > li").count() == 9
+    assert await pg.locator(".crew--team > li").count() == 3 and await pg.locator(".crew--advisors > li").count() == 10  # 30 Nov 2026 (owner): Dr. Tim Leung moved to the advisors, last
     names_team = await pg.locator(".crew--team > li h3").all_inner_texts()
     names_adv = await pg.locator(".crew--advisors > li h3").all_inner_texts()
     # Victor and Subuddh swapped places on 2026-10-02; 2026-10-30: Subuddh Parekh moved from the team to the advisors (owner's request), last (A-09)
-    assert names_team == ["Ajit K Dubey", "Dr. Tim Leung", "Mike Lockhart", "Shalabh Choudhri"], names_team
-    assert names_adv == ["Kumar Mehta", "Sreeram Kannan", "Dr. Philip Bond", "John Schuster", "Victor Gamolsky", "Abhishek Sinha", "Dr. Julius E. Ekeroma", "Dipit Nanawati", "Subuddh Parekh"], names_adv
+    assert names_team == ["Ajit K Dubey", "Mike Lockhart", "Shalabh Choudhri"], names_team
+    assert names_adv == ["Kumar Mehta", "Sreeram Kannan", "Dr. Philip Bond", "John Schuster", "Victor Gamolsky", "Abhishek Sinha", "Dr. Julius E. Ekeroma", "Dipit Nanawati", "Subuddh Parekh", "Dr. Tim Leung"], names_adv
     roles = await pg.locator(".crew--advisors > li .role").all_inner_texts()
     assert all(r.upper().startswith("ADVISOR") for r in roles), roles
     assert not any("CHIEF PRODUCT" in r.upper() for r in roles), roles
@@ -1112,7 +1112,7 @@ async def company(b):
     assert await more.evaluate("d => d.open && d.querySelector('.crew-bio').innerText.length > 400")
     # the expander's name says whose bio it opens (the visible word is "Bio"; v2x cut)
     bio_name = await more.locator("summary").evaluate(r"s => s.textContent.replace(/\s+/g, ' ').trim()")
-    assert bio_name == "Bio of Dr. Tim Leung", ("the bio expander's name", bio_name)
+    assert bio_name == "Bio of Mike Lockhart", ("the bio expander's name", bio_name)
     stats = await pg.locator(".crew-stats").inner_text()
     assert "PATENT" not in stats.upper() and "100+" in stats, stats
     print("company: 4 team + 9 advisors (Subuddh Parekh with the advisors, 30 Oct), 13 portraits (v2x, srcset 160/320/560), one treatment at rest and on hover with the green ring, full descriptions expand ('Bio of <name>'), no patent count, chapters 01-03 with §01's line, no register codes")
@@ -1235,7 +1235,7 @@ async def blog(b):
     assert await pg.locator("#munis").count() == 0
     assert await pg.locator(".blog-chips").count() == 0  # no filter row came back half-way (its script is not loaded)
     cards = await pg.locator(".blog-card").count()
-    assert cards == 29, cards
+    assert cards == 31, cards  # 2 Dec 2026: the two hand-written 2026 posts (The Operational Boundary Series)
     assert await pg.locator('#markets a[href*="scholar.google.com"]').count() == 1
     assert await pg.locator("#series .series-card").count() == 4
     await pg.goto(f"{BASE}/blog/rel-val-a-new-approach-to-relative-value-analysis-of-securities-and-cryptocurrencies.html", wait_until="load")
@@ -1975,8 +1975,8 @@ COUNT_ROWS = [  # page, viewport, the row's value cells, the record-derived cell
     # Platform's swarm row left the pages. The principle is unchanged: no figure ever shows a value it does not end on.
     # hc5 (integrate): Home §04's 3 and 5 left the site (HC5 item 2); Home's figures are the first screen's four (owner,
     # 2 Nov: exactly as v2 set them), read here in their place
-    ("index.html", (1440, 900), ".hero-stats b", ["5k–50k", "90%", "6", "01"]),
-    ("company.html", (1440, 900), ".crew-stats b", ["4", "9", "100+"]),
+    ("index.html", (1440, 900), ".hero-stats b", ["5–50K", "90%", "6", "01"]),
+    ("company.html", (1440, 900), ".crew-stats b", ["3", "10", "100+"]),
 ]
 STATIC_TEXTS = """async (sel) => { const norm = s => s.replace(/\\s+/g, ' ').trim();
   const html = await (await fetch(location.pathname, {cache: 'no-store'})).text();
