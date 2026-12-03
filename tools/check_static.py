@@ -978,7 +978,7 @@ SUBLINE = "OpenEXA builds the infrastructure on which swarms of domain-specific 
 
 def check_decisions():
     """The CEO's fixed lines and page-length decisions (CLAUDE.md content decisions; EVOLVE: 'The CEO's lines stay word for
-    word'), which no check pinned: Home's h1 'Agents decide. Code executes.' (owner, 1 Dec 2026; was 'Infrastructure
+    word'), which no check pinned: Home's h1 'Security by design. Agents decide. Code executes.' (owner, 3 Dec 2026; was 'Infrastructure
     for agentic lifecycles.', now the sub-line's lead 'End-to-end infrastructure for agentic lifecycles.'), its sub-line, 'An AI agentic
     company', 'Not tasks. Lifecycles.' and 'Trillions' (Lifecycles says 'Trillions' too); Company's h1 'Intelligence, put to
     work.' with 'put to work.' as its italic; never '$22 trillion' or '$22T' anywhere; Proof ends at its cost section (§03 at most)
@@ -990,7 +990,8 @@ def check_decisions():
     for rel in ("index.html", "company.html"):  # owner, 12 Nov: the descriptor left the site ("remove this")
         if "An AI agentic company" in vis[rel]: fail(rel, "decisions: 'An AI agentic company' is back on the page (removed on 12 Nov)")
     h1 = lambda rel: (re.search(r"<h1\b[^>]*>(.*?)</h1>", (ROOT / rel).read_text(encoding="utf-8"), re.S) or [None, ""])[1]
-    if plain(h1("index.html")) != "Agents decide. Code executes.": fail("index.html", "decisions: the h1 is not the CEO's headline:", plain(h1("index.html")))
+    if plain(h1("index.html")) != "Security by design. Agents decide. Code executes.": fail(  # owner, 3 Dec 2026: three lines
+        "index.html", "decisions: the h1 is not the CEO's headline:", plain(h1("index.html")))
     ch = h1("company.html")
     if plain(ch) != "The company behind agentic lifecycles." or not re.search(r"<em>\s*agentic lifecycles\.\s*</em>", ch): fail("company.html", "decisions: the h1 is not 'The company behind <em>agentic lifecycles.</em>':", ch[:100])
     for rel in pages:
