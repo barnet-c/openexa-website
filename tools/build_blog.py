@@ -831,7 +831,7 @@ for n, (k, label, lede) in enumerate(COLLECTIONS, 1):
 # opens the player in a pop-up when asked for (blog.js; nothing loads from YouTube before). Tiles at the series' size,
 # five to a row. It is not a post collection: no data-blog-collection, no leaf in the book, not in the post count.
 VIDEOS = [  # id, title (the film's own, without the channel's "OpenEXA -" prefix), length
-    ("Ah7TSOb90Q0", "Intro: Agents decide. Code executes.", "2:06"),
+    ("oNPQXXVmIqQ", "Intro: Agents decide. Code executes.", "2:07"),  # 3 Dec 2026: the recoloured cut (on YouTube: "Security & Authority."); it replaced Ah7TSOb90Q0 here and in Home's hero
     ("b5dFvIxZ3s4", "Lifecycles drive productivity in modern businesses.", "1:33"),
     ("4bwzBHM48YQ", "Lifecycle patterns", "1:18"),
     ("M40nkVDLPnE", "Lifecycles LC-01", "1:16"),

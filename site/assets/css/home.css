@@ -391,8 +391,12 @@ body[data-page="home"] .hero-video { display: none; }
   body[data-page="home"] .story-static-mark { --cw: calc(min(100%, var(--max)) - 2 * var(--gutter)); --vw: min(calc(var(--cw) * .46), 46rem); right: calc((100% - var(--cw)) / 2 + var(--vw) / 2); translate: 50% 0; width: calc(var(--vw) * 1.28); }
 }
 body[data-page="home"] .hv-media, body[data-page="home"] .hero-video iframe {
-  position: relative; display: block; width: 100%; aspect-ratio: 16 / 9; border: var(--hair) solid rgba(245, 242, 236, .16); border-radius: .125rem;
+  position: relative; display: block; width: 100%; aspect-ratio: 16 / 9; border: var(--hair) solid rgba(245, 242, 236, .6); border-radius: .1875rem;
   overflow: hidden; background: #0B110F;
+  /* 3 Dec 2026: a soft white frame, so the film reads as an object in front of the globe: an ivory line at its edge, a
+     wider, fainter ivory band outside it, and a shadow under it. No green: the globe behind it is green already */
+  box-shadow: 0 0 0 .3125rem rgba(245, 242, 236, .13), 0 0 0 calc(.3125rem + var(--hair)) rgba(245, 242, 236, .22),
+              0 1.75rem 3.5rem -1.25rem rgba(0, 0, 0, .7);
 }
 body[data-page="home"] .hv-media img { display: block; width: 100%; height: 100%; object-fit: cover; filter: saturate(.45) brightness(.72); transition: filter .5s var(--ease-out); }
 body[data-page="home"] .hv-media::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(11, 17, 15, 0) 40%, rgba(11, 17, 15, .5)); pointer-events: none; }
@@ -409,7 +413,7 @@ body[data-page="home"] .hv-media:focus-visible .hv-play { border-color: var(--si
   body[data-page="home"] .hv-media:hover .hv-play { border-color: var(--signal-bright); color: var(--signal-bright); background: rgba(11, 17, 15, .7); scale: 1.06; }
 }
 body[data-page="home"] .hv-media:focus-visible { outline: calc(2 * var(--hair)) solid var(--signal-bright); outline-offset: .25rem; }
-body[data-page="home"] .hero-video iframe { border-color: rgba(245, 242, 236, .16); }
-body[data-page="home"] .hv-cap { display: flex; justify-content: space-between; gap: 1rem; margin-top: .75rem; font: 400 var(--fs-small)/1.4 var(--sans); color: rgba(245, 242, 236, .5); } /* the stats labels' size: the first screen keeps four type sizes (verify_v9 first_screen_sizes) */
+body[data-page="home"] .hero-video iframe { border-color: rgba(245, 242, 236, .6); }
+body[data-page="home"] .hv-cap { display: flex; justify-content: space-between; gap: 1rem; margin-top: 1.125rem; font: 400 var(--fs-small)/1.4 var(--sans); color: rgba(245, 242, 236, .5); } /* the stats labels' size: the first screen keeps four type sizes (verify_v9 first_screen_sizes) */
 body[data-page="home"] .hv-cap span:first-child { color: rgba(245, 242, 236, .72); }
 @media (prefers-reduced-motion: reduce) { body[data-page="home"] .hv-media img, body[data-page="home"] .hv-play { transition: none; } }
