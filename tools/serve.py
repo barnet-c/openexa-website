@@ -43,6 +43,8 @@ def gzipped(f):
     if key not in _gz: _gz[key] = gzip.compress(f.read_bytes(), 6)
     return _gz[key]
 
+FRESH = not _os.environ.get("CI") and "--exact" not in sys.argv
+
 class Handler(http.server.SimpleHTTPRequestHandler):
     extensions_map = {**http.server.SimpleHTTPRequestHandler.extensions_map, ".js": "text/javascript", ".css": "text/css",
                       ".svg": "image/svg+xml", ".webp": "image/webp", ".woff2": "font/woff2", ".xml": "text/xml",
@@ -84,9 +86,12 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         for k, v in {**CFG.get("globalHeaders", {}), **getattr(self, "extra", {})}.items():
             if k == "Content-Security-Policy": v = v.replace("; upgrade-insecure-requests", "")  # local is plain http
             self.send_header(k, v)
-        # 2 Dec 2026: a file with no cache rule is re-checked on every load ("no-cache" = revalidate, not "don't store"):
-        # without it a browser reuses its saved CSS and scripts for a while and an edit does not show on a plain refresh
-        if "Cache-Control" not in {**CFG.get("globalHeaders", {}), **getattr(self, "extra", {})}: self.send_header("Cache-Control", "no-cache")
+        # 2 Dec 2026: for local editing, a file with no cache rule is re-checked on every load ("no-cache" = revalidate):
+        # without it a browser reuses its saved CSS and scripts for a while and an edit does not show on a plain refresh.
+        # Azure sends no such header, and the re-check delays the next page enough that the page-turn transition is
+        # sometimes skipped (verify_v9 page_turn: 4 of 4 without it, 1 of 3 with it), so the checks run without it:
+        # off under CI (GitHub sets CI=true) and with --exact
+        if FRESH and "Cache-Control" not in {**CFG.get("globalHeaders", {}), **getattr(self, "extra", {})}: self.send_header("Cache-Control", "no-cache")
         super().end_headers()
 
 if __name__ == "__main__":
