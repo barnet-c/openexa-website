@@ -1,8 +1,8 @@
 {
-  "total": 29,
+  "total": 31,
   "years": [
     2008,
-    2024
+    2026
   ],
   "series": {
     "name": "The Gen-AI series",
@@ -14,10 +14,10 @@
     {
       "key": "ai",
       "label": "AI & agents",
-      "count": 5,
+      "count": 7,
       "years": [
         2024,
-        2024
+        2026
       ],
       "lede": "The first notes on AI copilots, guardrails and autonomous agents in financial markets. The thinking in them became OpenEXA's agentic infrastructure."
     },

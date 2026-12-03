@@ -3,6 +3,10 @@
   "date": "2026-11-12",
   "sha": "4ff8e9285cfdf249"
  },
+ "blog/agents-decide-code-executes.html": {
+  "date": "2026-12-02",
+  "sha": "45d521ba0e389ef4"
+ },
  "blog/an-optimization-algorithm-for-sparse-mean-reverting-portfolio-selection.html": {
   "date": "2026-11-09",
   "sha": "0ba8b4d6fe4ff3d5"
@@ -60,8 +64,12 @@
   "sha": "fecdb195bec2a758"
  },
  "blog/index.html": {
-  "date": "2026-11-09",
-  "sha": "710d14da012fe82d"
+  "date": "2026-12-02",
+  "sha": "199abaca70a99e8a"
+ },
+ "blog/let-ai-propose-let-proven-systems-act.html": {
+  "date": "2026-12-02",
+  "sha": "37614092845f68ae"
  },
  "blog/leveraged-etfs-price-dynamics-and-options-valuation.html": {
   "date": "2026-11-09",
@@ -72,8 +80,8 @@
   "sha": "e2cbc9adf3fc4cbf"
  },
  "blog/multiscale-analysis-volatility-asymmetry-of-cryptocurrency-prices.html": {
-  "date": "2026-11-09",
-  "sha": "66cfc1197dee070a"
+  "date": "2026-12-01",
+  "sha": "b990792b54a3974d"
  },
  "blog/multiscale-decomposition-and-analysis-of-sector-etf-price-dynamics.html": {
   "date": "2026-11-09",
@@ -112,8 +120,8 @@
   "sha": "38680d94d24ea394"
  },
  "blog/the-labor-market-for-bankers-and-regulators.html": {
-  "date": "2026-11-09",
-  "sha": "ccb60c9a3cfbbce1"
+  "date": "2026-12-01",
+  "sha": "6366922dd039e88e"
  },
  "blog/the-real-effects-of-financial-markets.html": {
   "date": "2026-11-09",
@@ -124,16 +132,16 @@
   "sha": "e683683e5eb312d0"
  },
  "company.html": {
-  "date": "2026-11-12",
-  "sha": "d131795d621467b4"
+  "date": "2026-12-01",
+  "sha": "138efbf89837cc58"
  },
  "evidence.html": {
   "date": "2026-11-12",
   "sha": "e064ad00634c93c0"
  },
  "index.html": {
-  "date": "2026-11-12",
-  "sha": "a03402ffc757daba"
+  "date": "2026-12-02",
+  "sha": "0ebd2fc3b2681063"
  },
  "lifecycles.html": {
   "date": "2026-11-12",
@@ -144,8 +152,8 @@
   "sha": "47d0c1d9a03fc985"
  },
  "research.html": {
-  "date": "2026-11-10",
-  "sha": "d35a8e1d438230a4"
+  "date": "2026-12-01",
+  "sha": "a757a0c83b5dbb42"
  },
  "research/01-compounding-error.html": {
   "date": "2026-11-10",

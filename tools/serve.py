@@ -84,6 +84,9 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         for k, v in {**CFG.get("globalHeaders", {}), **getattr(self, "extra", {})}.items():
             if k == "Content-Security-Policy": v = v.replace("; upgrade-insecure-requests", "")  # local is plain http
             self.send_header(k, v)
+        # 2 Dec 2026: a file with no cache rule is re-checked on every load ("no-cache" = revalidate, not "don't store"):
+        # without it a browser reuses its saved CSS and scripts for a while and an edit does not show on a plain refresh
+        if "Cache-Control" not in {**CFG.get("globalHeaders", {}), **getattr(self, "extra", {})}: self.send_header("Cache-Control", "no-cache")
         super().end_headers()
 
 if __name__ == "__main__":

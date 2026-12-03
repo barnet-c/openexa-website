@@ -482,6 +482,8 @@
     al *= mix(1.0, mix(0.3, 1.0, ndv), onGlobe);
     // (hc5) the first frame's globe at Company's particle weight: a step brighter, most where its points are smallest (1x screens)
     al *= 1.0 + onGlobe * mix(1.0, 0.5, clamp((u_pr - 1.0) / 1.4, 0.0, 1.0));
+    // the opening globe is a backdrop to the copy and the video: about half as strong
+    al *= mix(1.0, 0.45, onGlobe);
     // the globe hides what is behind it
     if (u_occ.w > 0.0) {
       vec4 oc = u_view * vec4(u_occ.xyz, 1.0);
@@ -963,6 +965,17 @@
         if (i === 1 && !stacked) {
           const f = [cy, cy - H * 0.06, H * 0.36, H * 0.42].map(c => fitRings(s, x1, c, br, pxu)).filter(Boolean).sort((p, q) => q.s - p.s)[0];
           if (f) { s = f.s; cx = f.cx; x0 = f.x0; cy = f.cy; }
+        }
+      }
+      if (!i && !stacked) {
+        cx = W / 2; // the opening globe is a backdrop: without the film it sits in the middle of the stage
+        // with the film (2 Dec 2026): the globe is centred on it and a little wider than its diagonal, so the whole frame sits inside the globe
+        const b0 = beats[0], v = b0 && b0.querySelector('.hero-video'), m = v && v.querySelector('.hv-media, iframe');
+        if (v && m && v.offsetWidth && b0.offsetParent) {
+          const vw = m.offsetWidth, vh = m.offsetHeight;
+          cx = v.offsetLeft + b0.offsetLeft + b0.offsetParent.offsetLeft + vw / 2;
+          cy = v.offsetTop + b0.offsetTop - 0.565 * v.offsetHeight + vh / 2; // the figure is lifted by translateY(-56.5%) (home.css)
+          s = Math.hypot(vw, vh) / 2 * 1.12 / pxu;
         }
       }
       if (!i && frameTiny[0]) cy = -H;

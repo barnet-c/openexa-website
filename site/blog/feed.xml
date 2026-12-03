@@ -5,10 +5,28 @@
   <link rel="self" type="application/atom+xml" href="https://www.openexa.com/blog/feed.xml"/>
   <link rel="alternate" type="text/html" href="https://www.openexa.com/blog/"/>
   <id>https://www.openexa.com/blog/</id>
-  <updated>2024-06-30T00:00:00Z</updated>
+  <updated>2026-11-18T00:00:00Z</updated>
   <author><name>OpenEXA</name><uri>https://www.openexa.com/</uri></author>
   <icon>https://www.openexa.com/assets/img/icon-192.png</icon>
   <logo>https://www.openexa.com/assets/img/icon-512.png</logo>
+  <entry>
+    <title>Agents Decide, Code Executes: Containing LLM Errors in Long-Horizon Autonomous Workflows</title>
+    <link rel="alternate" type="text/html" href="https://www.openexa.com/blog/agents-decide-code-executes.html"/>
+    <id>https://www.openexa.com/blog/agents-decide-code-executes.html</id>
+    <published>2026-11-18T00:00:00Z</published>
+    <updated>2026-11-18T00:00:00Z</updated>
+    <author><name>Ajit K Dubey</name></author>
+    <summary>The abstract of our paper on containing LLM errors in long-horizon autonomous workflows, with the full paper to download.</summary>
+  </entry>
+  <entry>
+    <title>Let AI Propose, Let Proven Systems Act</title>
+    <link rel="alternate" type="text/html" href="https://www.openexa.com/blog/let-ai-propose-let-proven-systems-act.html"/>
+    <id>https://www.openexa.com/blog/let-ai-propose-let-proven-systems-act.html</id>
+    <published>2026-11-11T00:00:00Z</published>
+    <updated>2026-11-11T00:00:00Z</updated>
+    <author><name>Ajit K Dubey</name></author>
+    <summary>Probabilistic agents may propose; only deterministic, auditable systems may act.</summary>
+  </entry>
   <entry>
     <title>AI Agents in Finance: How Relative Value Analysis and Tearsheets Pave the Way for AI Copilots and Autonomous Intelligent Agents</title>
     <link rel="alternate" type="text/html" href="https://www.openexa.com/blog/empowering-the-future-ai-copilots-and-autonomous-intelligent-agents-leading-the-way.html"/>

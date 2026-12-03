@@ -695,7 +695,7 @@ def check_chrome_sync():
 # The security headers, verbatim (contracts §1.12): build_blog.py writes them into staticwebapp.config.json; Azure and
 # tools/serve.py send them. A change to the policy is a decision, so it changes here too.
 CSP = ("default-src 'none'; script-src 'self'; style-src 'self'; style-src-attr 'unsafe-inline'; font-src 'self'; img-src 'self' data:; "
-       "connect-src 'self'; manifest-src 'self'; base-uri 'self'; form-action 'none'; frame-ancestors 'none'; object-src 'none'; "
+       "connect-src 'self'; manifest-src 'self'; base-uri 'self'; form-action 'none'; frame-src https://www.youtube-nocookie.com; frame-ancestors 'none'; object-src 'none'; "
        "upgrade-insecure-requests")
 HEADERS = {
     "Content-Security-Policy": CSP,
@@ -978,18 +978,19 @@ SUBLINE = "OpenEXA builds the infrastructure on which swarms of domain-specific 
 
 def check_decisions():
     """The CEO's fixed lines and page-length decisions (CLAUDE.md content decisions; EVOLVE: 'The CEO's lines stay word for
-    word'), which no check pinned: Home's h1 'Infrastructure for agentic lifecycles.', its sub-line, 'An AI agentic
+    word'), which no check pinned: Home's h1 'Agents decide. Code executes.' (owner, 1 Dec 2026; was 'Infrastructure
+    for agentic lifecycles.', now the sub-line's lead 'End-to-end infrastructure for agentic lifecycles.'), its sub-line, 'An AI agentic
     company', 'Not tasks. Lifecycles.' and 'Trillions' (Lifecycles says 'Trillions' too); Company's h1 'Intelligence, put to
     work.' with 'put to work.' as its italic; never '$22 trillion' or '$22T' anywhere; Proof ends at its cost section (§03 at most)
     and Trust at its §04; no Investors page."""
     vis = {rel: plain(visible((ROOT / rel).read_text(encoding="utf-8"))).replace("’", "'") for rel in ("index.html", "company.html", "lifecycles.html")}
-    for line in ("Infrastructure for agentic lifecycles.", SUBLINE, "Whole lifecycles, not single tasks.", "Trillions"):
+    for line in ("End-to-end infrastructure for agentic lifecycles.", "Whole lifecycles, not single tasks.", "Trillions"):  # owner, 2 Dec 2026: SUBLINE left Home's hero
         if line not in vis["index.html"]: fail("index.html", f"decisions: the CEO's line {line!r} is not on the page word for word")
     if "Trillions" not in vis["lifecycles.html"]: fail("lifecycles.html", "decisions: 'Trillions' is not on the page")
     for rel in ("index.html", "company.html"):  # owner, 12 Nov: the descriptor left the site ("remove this")
         if "An AI agentic company" in vis[rel]: fail(rel, "decisions: 'An AI agentic company' is back on the page (removed on 12 Nov)")
     h1 = lambda rel: (re.search(r"<h1\b[^>]*>(.*?)</h1>", (ROOT / rel).read_text(encoding="utf-8"), re.S) or [None, ""])[1]
-    if plain(h1("index.html")) != "Infrastructure for agentic lifecycles.": fail("index.html", "decisions: the h1 is not the CEO's headline:", plain(h1("index.html")))
+    if plain(h1("index.html")) != "Agents decide. Code executes.": fail("index.html", "decisions: the h1 is not the CEO's headline:", plain(h1("index.html")))
     ch = h1("company.html")
     if plain(ch) != "The company behind agentic lifecycles." or not re.search(r"<em>\s*agentic lifecycles\.\s*</em>", ch): fail("company.html", "decisions: the h1 is not 'The company behind <em>agentic lifecycles.</em>':", ch[:100])
     for rel in pages:

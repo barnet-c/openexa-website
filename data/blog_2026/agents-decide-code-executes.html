@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Agents Decide, Code Executes: Containing LLM Errors in Long-Horizon Autonomous Workflows — OpenEXA Blog</title>
+  <meta name="description" content="The abstract of our paper, with the full paper to download. Errors compound in long autonomous LLM workflows, so in regulated settings the answer is to contain them, not prevent them: one boundary, where agents decide and code executes.">
+  <meta name="theme-color" content="#0E1512">
+  <link rel="canonical" href="https://www.openexa.com/blog/agents-decide-code-executes.html">
+  <meta property="og:url" content="https://www.openexa.com/blog/agents-decide-code-executes.html">
+  <meta property="og:site_name" content="OpenEXA">
+  <meta property="og:type" content="article">
+  <meta property="og:title" content="Agents Decide, Code Executes: Containing LLM Errors in Long-Horizon Autonomous Workflows — OpenEXA Blog">
+  <meta property="og:description" content="The abstract of our paper, with the full paper to download. Errors compound in long autonomous LLM workflows, so in regulated settings the answer is to contain them, not prevent them: one boundary, where agents decide and code executes.">
+  <meta property="og:image" content="https://www.openexa.com/assets/img/og/blog-index.jpg">
+  <meta property="og:image:alt" content="The OpenEXA blog’s open book, one leaf for each post.">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:locale" content="en_US">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Agents Decide, Code Executes: Containing LLM Errors in Long-Horizon Autonomous Workflows — OpenEXA Blog">
+  <meta name="twitter:description" content="The abstract of our paper, with the full paper to download. Errors compound in long autonomous LLM workflows, so in regulated settings the answer is to contain them, not prevent them: one boundary, where agents decide and code executes.">
+  <meta name="twitter:image" content="https://www.openexa.com/assets/img/og/blog-index.jpg">
+  <meta name="twitter:image:alt" content="The OpenEXA blog’s open book, one leaf for each post.">
+  <meta name="robots" content="max-image-preview:large">
+  <link rel="alternate" type="application/atom+xml" title="OpenEXA Blog" href="/blog/feed.xml">
+  <link rel="alternate" type="application/atom+xml" title="OpenEXA Research" href="/research/feed.xml">
+  <link rel="apple-touch-icon" href="../assets/img/apple-touch-icon.png">
+  <link rel="manifest" href="../site.webmanifest">
+  <link rel="icon" type="image/svg+xml" href="../assets/img/favicon.svg">
+  <link rel="preload" href="../assets/fonts/instrument-serif-400-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="../assets/fonts/inter-var-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="../assets/fonts/instrument-serif-400i-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../assets/css/site.css">
+  <link rel="stylesheet" href="../assets/css/blog.css">
+  <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"BlogPosting","@id":"https://www.openexa.com/blog/agents-decide-code-executes.html#article","headline":"Agents Decide, Code Executes: Containing LLM Errors in Long-Horizon Autonomous Workflows","description":"The abstract of our paper, with the full paper to download. Errors compound in long autonomous LLM workflows, so in regulated settings the answer is to contain them, not prevent them: one boundary, where agents decide and code executes.","url":"https://www.openexa.com/blog/agents-decide-code-executes.html","mainEntityOfPage":"https://www.openexa.com/blog/agents-decide-code-executes.html","datePublished":"2026-11-18","inLanguage":"en","image":["https://www.openexa.com/assets/img/og/blog-index.jpg"],"author":[{"@type":"Person","name":"Ajit K Dubey","url":"https://www.openexa.com/company.html#ajit-dubey"},{"@type":"Person","name":"Michael Lockhart","url":"https://www.openexa.com/company.html#mike-lockhart"},{"@type":"Person","name":"Julius Ekeroma","url":"https://www.openexa.com/company.html#julius-ekeroma"},{"@type":"Person","name":"Victor Gamolsky","url":"https://www.openexa.com/company.html#victor-gamolsky"},{"@type":"Person","name":"Shalabh Choudhri","url":"https://www.openexa.com/company.html#shalabh-choudhri"}],"publisher":{"@type":"Organization","@id":"https://www.openexa.com/#organization","name":"OpenEXA","url":"https://www.openexa.com/","logo":{"@type":"ImageObject","url":"https://www.openexa.com/assets/img/icon-512.png","width":512,"height":512}},"isPartOf":{"@type":"Blog","@id":"https://www.openexa.com/blog/#blog","name":"OpenEXA Blog","url":"https://www.openexa.com/blog/"},"articleSection":"AI & agents","isBasedOn":{"@type":"ScholarlyArticle","name":"Agents Decide, Code Executes: Containing LLM Errors in Long-Horizon Autonomous Workflows","url":"https://www.openexa.com/assets/papers/agents-decide-code-executes.pdf","encodingFormat":"application/pdf"}},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"OpenEXA","item":"https://www.openexa.com/"},{"@type":"ListItem","position":2,"name":"Blog","item":"https://www.openexa.com/blog/"},{"@type":"ListItem","position":3,"name":"Agents Decide, Code Executes: Containing LLM Errors in Long-Horizon Autonomous Workflows","item":"https://www.openexa.com/blog/agents-decide-code-executes.html"}]}]}</script>
+</head>
+<body data-page="post" data-nav="dark-start" class="article-page blog-post">
+  <a class="skip" href="#main">Skip to content</a>
+
+  <header class="nav">
+    <div class="container">
+      <a class="brand" href="../index.html" aria-label="OpenEXA, home"><i class="mark"></i>OpenEXA</a>
+      <nav class="nav-links" aria-label="Primary">
+        <a href="../platform.html">Platform</a>
+        <a href="../lifecycles.html">Lifecycles</a>
+        <a href="../evidence.html">Proof</a>
+        <a href="../trust.html">Trust</a>
+        <a href="../research.html" aria-current="true">Research</a>
+        <a href="../company.html">Company</a>
+        <i class="nav-ink" aria-hidden="true"></i>
+      </nav>
+      <a class="btn btn--sm" href="../access.html">Request access <svg class="arr" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true" focusable="false"><path d="M2 8h11M9 4l4 4-4 4"/></svg></a>
+      <button class="nav-toggle" type="button" popovertarget="site-menu" aria-label="Menu"><span></span></button>
+    </div>
+  </header>
+  <div class="nav-menu">
+    <nav class="nav-sheet is-dark grain" id="site-menu" popover aria-label="Menu">
+      <ol class="nav-sheet-links">
+        <li><a href="../platform.html">Platform</a></li>
+        <li><a href="../lifecycles.html">Lifecycles</a></li>
+        <li><a href="../evidence.html">Proof</a></li>
+        <li><a href="../trust.html">Trust</a></li>
+        <li><a href="../research.html" aria-current="true">Research</a></li>
+        <li><a href="../company.html">Company</a></li>
+      </ol>
+      <a class="btn" href="../access.html">Request access <svg class="arr" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true" focusable="false"><path d="M2 8h11M9 4l4 4-4 4"/></svg></a>
+    </nav>
+  </div>
+
+  <main id="main">
+    <section class="page-hero page-hero--dark is-dark grain article-hero blog-post-hero">
+      <div class="container post-hero">
+        <div class="post-hero-copy">
+          <p class="post-crumb" data-reveal><a href="index.html">Blog</a></p>
+          <h1 class="display-2 article-title blog-title" data-reveal>Agents Decide, Code Executes: Containing LLM Errors in Long-Horizon Autonomous Workflows</h1>
+          <p class="post-byline" data-reveal><a href="#paper">Ajit K Dubey and 4&nbsp;co-authors</a><span><time datetime="2026-11-18">Nov 18, 2026</time></span><span>Paper, 19&nbsp;pages</span></p>
+        </div>
+        <figure class="post-plate" id="plate">
+          <div class="post-plate-art" aria-hidden="true"><svg class="bp-art" data-vt-dest viewBox="0 0 800 450" fill="none" focusable="false" aria-hidden="true"><path class="pr" d="M80 250l640 0M80 266l640 0M80 250l0 16M720 250l0 16"/><path class="po" d="M146 120l76 0M254 120l76 0M362 120l76 0M470 120l76 0M578 120l76 0"/><circle class="po" cx="130" cy="120" r="16"/><circle class="po" cx="238" cy="120" r="16"/><circle class="po" cx="346" cy="120" r="16"/><circle class="po" cx="454" cy="120" r="16"/><circle class="po" cx="562" cy="120" r="16"/><circle class="po" cx="670" cy="120" r="16"/><path class="pd" d="M130 136l0 92M238 136l0 92M346 136l0 92M454 136l0 92"/><path class="pa" d="M116 316l28 0 0 28-28 0zM224 316l28 0 0 28-28 0zM332 316l28 0 0 28-28 0zM440 316l28 0 0 28-28 0zM548 316l28 0 0 28-28 0zM656 316l28 0 0 28-28 0z"/><path class="pc" d="M144 330l80 0M252 330l80 0M360 330l80 0M468 330l80 0M576 330l80 0"/><g class="pk"><circle cx="130" cy="120" r="4.4"/><circle cx="238" cy="120" r="4.4"/><circle cx="346" cy="120" r="4.4"/><circle cx="454" cy="120" r="4.4"/><circle cx="562" cy="120" r="4.4"/><circle cx="670" cy="120" r="4.4"/></g><path class="pg" d="M562 136l0 180" pathLength="1"/><g class="pq"><circle cx="562" cy="120" r="4.8"/><circle cx="562" cy="330" r="4.8"/></g><text class="pt" x="80" y="72">Agents decide</text><text class="pt" x="80" y="410">Code executes</text></svg><span class="hp-reg" aria-hidden="true"><i></i><i></i><i></i><i></i></span></div>
+        </figure>
+      </div>
+    </section>
+
+    <section class="section article-body-section">
+      <div class="container">
+        <div class="grid has-mp">
+          <article class="col-7 article blog-article">
+            <h2 class="post-abs-h">Abstract</h2><p>Autonomous LLM agents fail on long workflows because errors compound: when an error at one step becomes the input to the next, a run of <em>n</em> dependent steps succeeds with probability that falls geometrically in <em>n</em>, and recent measurements show that models condition on their own earlier mistakes. We argue that the right response in regulated settings is not to prevent errors but to contain them, and we give a formal account of which errors a deterministic gate can contain.</p><p>The architecture has one boundary. Above it, narrow, role-scoped LLM agents organized as a portfolio-management team pass typed records through six gates (signal, predict, decide, approve, execute, record) and propose actions. On the boundary, an execution council checks each proposal against explicit, code-evaluated policy. Below it, only deterministic code acts: an idempotent order-state machine reconciled against an independent counterparty, under object-capability permissions, with every event written to a hash-chained ledger. The model predicts that such a gate converts policy-violating errors into rejections (false-approval rate <em>f</em><sub>P</sub>&nbsp;=&nbsp;0) and passes in-policy errors untouched (<em>f</em><sub>I</sub>&nbsp;=&nbsp;1), so the executed-error rate equals the in-policy error rate and the loss is bounded by exposure caps independent of model behaviour.</p><p>We evaluate on a Bitcoin ETF (IBIT) workflow in two parts. Ten sessions were live: real-money orders at two brokers in October 2024, whose five broker-confirmed fills we report in full. All other observations are simulated. Under stated assumptions (a 6% proposal error rate, 90% of it policy-violating), the analysis recovers the predicted equality of executed and in-policy errors, with an executed-error rate of 0.55% against 13.4% for a single agent without the boundary; each ablation surfaces the one failure class its layer prevents; ten sessions bound the executed-error rate only to within a factor of three; and an incomplete rule set shows up directly as out-of-policy actions. We release the simulator, schemas and council rules, and map the pattern to other regulated lifecycles.</p>
+            <section class="post-paper" id="paper" aria-labelledby="paper-t">
+              <p class="pp-k">Read the full paper</p>
+              <h2 class="pp-t" id="paper-t">Agents Decide, Code Executes: Containing LLM Errors in Long-Horizon Autonomous Workflows</h2>
+              <p class="pp-by"><a href="../company.html#ajit-dubey">Ajit K Dubey</a>, <a href="../company.html#mike-lockhart">Michael Lockhart</a>, <a href="../company.html#julius-ekeroma">Julius Ekeroma</a>, <a href="../company.html#victor-gamolsky">Victor Gamolsky</a> and <a href="../company.html#shalabh-choudhri">Shalabh Choudhri</a></p>
+              <p class="pp-aff">University of Washington CoMotion Labs and OpenEXA Inc., Seattle, WA. Living preprint, version&nbsp;1: ten sessions live, all other observations simulated.</p>
+              <div class="pp-act"><a class="btn" href="../assets/papers/agents-decide-code-executes.pdf" download="Dubey-et-al-2026-Agents-Decide-Code-Executes.pdf">Download the paper <svg class="arr" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true" focusable="false"><path d="M8 2v9M4 7l4 4 4-4M2.5 14h11"/></svg></a><a class="btn btn--ghost" href="../assets/papers/agents-decide-code-executes.pdf" target="_blank" rel="noopener">Open in your browser <svg class="arr" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true" focusable="false"><path d="M2 8h11M9 4l4 4-4 4"/></svg></a></div>
+              <p class="blog-by pp-meta"><span>PDF</span><span>19 pages</span><span>417&nbsp;KB</span></p>
+            </section>
+
+            <div class="article-end"><span class="mark" aria-hidden="true"></span></div>
+          </article>
+          <div class="post-side post-side--nav"><div class="ps-in"><nav class="ps-series" aria-label="The Operational Boundary Series, 2026"><p class="ps-k">The Operational Boundary Series</p><ol class="ps-rail" role="list"><li><a href="let-ai-propose-let-proven-systems-act.html"><span class="ps-p">Nov 11</span> · Let AI Propose, Let Proven Systems Act</a></li><li class="is-on"><span aria-current="page"><span class="ps-p">Nov 18</span> · Agents Decide, Code Executes</span></li></ol></nav></div></div>
+          <div class="post-mp" aria-hidden="true"><div class="post-mp-in"><div class="post-mp-art"><svg class="bp-art" viewBox="0 0 800 450" fill="none" focusable="false" aria-hidden="true"><path class="pr" d="M80 250l640 0M80 266l640 0M80 250l0 16M720 250l0 16"/><path class="po" d="M146 120l76 0M254 120l76 0M362 120l76 0M470 120l76 0M578 120l76 0"/><circle class="po" cx="130" cy="120" r="16"/><circle class="po" cx="238" cy="120" r="16"/><circle class="po" cx="346" cy="120" r="16"/><circle class="po" cx="454" cy="120" r="16"/><circle class="po" cx="562" cy="120" r="16"/><circle class="po" cx="670" cy="120" r="16"/><path class="pd" d="M130 136l0 92M238 136l0 92M346 136l0 92M454 136l0 92"/><path class="pa" d="M116 316l28 0 0 28-28 0zM224 316l28 0 0 28-28 0zM332 316l28 0 0 28-28 0zM440 316l28 0 0 28-28 0zM548 316l28 0 0 28-28 0zM656 316l28 0 0 28-28 0z"/><path class="pc" d="M144 330l80 0M252 330l80 0M360 330l80 0M468 330l80 0M576 330l80 0"/><g class="pk"><circle cx="130" cy="120" r="4.4"/><circle cx="238" cy="120" r="4.4"/><circle cx="346" cy="120" r="4.4"/><circle cx="454" cy="120" r="4.4"/><circle cx="562" cy="120" r="4.4"/><circle cx="670" cy="120" r="4.4"/></g><path class="pg" d="M562 136l0 180" pathLength="1"/><g class="pq"><circle cx="562" cy="120" r="4.8"/><circle cx="562" cy="330" r="4.8"/></g></svg></div></div></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section is-paper-2 section--tight">
+      <div class="container"><h2 class="sr-only">More posts</h2><div class="pager"><a class='pager-card prev' href='index.html'><span class='k'>← The blog</span><h3>All 31 posts</h3></a><a class='pager-card next' href='let-ai-propose-let-proven-systems-act.html'><span class='k'>Older →</span><h3>Let AI Propose, Let Proven Systems Act</h3></a></div></div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="container">
+      <div class="top">
+        <div>
+          <a class="brand" href="../index.html"><i class="mark"></i>OpenEXA</a>
+          <p class="tag">End-to-end infrastructure for agentic lifecycles.</p>
+        </div>
+        <div><h2>Product</h2><ul><li><a href="../platform.html">Platform</a></li><li><a href="../lifecycles.html">Lifecycles</a></li><li><a href="../evidence.html">Proof</a></li><li><a href="../trust.html">Trust &amp; governance</a></li></ul></div>
+        <div><h2>Company</h2><ul><li><a href="../company.html">About OpenEXA</a></li><li><a href="../research.html">Research</a></li><li><a href="../blog/index.html">Blog</a></li><li><a href="https://sentiment.openexa.com/" rel="noopener">Sentiment desk <span aria-hidden="true">↗</span></a></li></ul></div>
+        <div><h2>Access</h2><ul><li><a href="../access.html">Request access</a></li><li><a href="../access.html#managers">For managers</a></li><li><a href="../access.html#lifecycles">Bring a lifecycle</a></li></ul></div>
+      </div>
+      <div class="disc" id="disclosures">
+        <p><strong>Important disclosures.</strong> OpenEXA Inc. builds AI agent infrastructure. Its first lifecycle operates in regulated financial markets. Nothing on this website constitutes an offer to sell, or a solicitation of an offer to buy, any security or investment product. Any offering will be made only to accredited investors under Rule 506(c) of Regulation D and only by means of definitive offering documents, which will contain a full description of risks.</p>
+        <p>Yield and performance figures describe targets and proof-of-concept results over a limited period; they are not forecasts or guarantees. Performance is market-dependent and capital is at risk. OpenEXA does not take custody of client assets; assets remain with the client’s broker. Lifecycle classes beyond Lifecycle 01 describe roadmap intent. Third-party names are trademarks of their respective owners and do not endorse OpenEXA.</p>
+      </div>
+      <div class="bottom">
+        <span>© 2026 OpenEXA Inc. · Seattle, WA</span>
+      </div>
+    </div>
+  </footer>
+
+  <script src="../assets/js/afterpaint.js" defer data-after-paint="../assets/js/site.js"></script>
+</body>
+</html>

@@ -141,7 +141,6 @@ def tie(s):  # 2026-11-08 (hc19): a card line never ends a line on a short word 
 # (slug, display name, source name, title, short line, v1 photo or None, extra links)
 TEAM = [
     ("ajit-dubey", "Ajit K Dubey", "Ajit K Dubey", "Founder · CEO", "Founder and CEO of OpenEXA. His background spans Big Tech and capital markets.", "ajit-dubey", []),
-    ("tim-leung", "Dr. Tim Leung", "Tim Leung, Ph.D.", "Chief Scientist", "Boeing Endowed Chair Professor of Applied Mathematics and Director of Computational Finance & Risk Management at the University of Washington.", "tim-leung", [("Google Scholar", SCHOLAR)]),
     ("mike-lockhart", "Mike Lockhart", "Mike Lockhart", "Chief Technology", "Architect of high-stakes systems, including those that touch 90% of Microsoft's revenue.", "mike-lockhart", []),
     ("shalabh-choudhri", "Shalabh Choudhri", "Shalabh Choudhri", "Chief AI Agents", "Leads agent research and the post-trained models behind OpenEXA's domain-specific execution agents.", "shalabh-choudhri", []),
 ]
@@ -151,6 +150,8 @@ TEAM = [
 # "Advisor · <area>", the area taken from each person's own bio or old About-page label ("Strategy & Tech" for Victor), so
 # no advisor card carries an employee title (Program Manager, Chief Compliance, Chief Product).
 # 2026-10-30: Subuddh Parekh moved from the team to the advisors (owner's request): the last advisor, A-09, "Advisor · AI & ML".
+# 2026-11-30: Dr. Tim Leung moved from the team to the advisors (owner's request): the last advisor, "Advisor · Computational
+# Finance" (his UW title); same bio, portrait and Google Scholar link. The team is three; the advisors are ten.
 ADVISORS = [
     ("kumar-mehta", "Kumar Mehta", "Kumar Mehta", "Advisor · Networking", "Co-founder and CDO, and former CEO, of Versa Networks.", None, []),
     ("sreeram-kannan", "Sreeram Kannan", "Sreeram Kannan", "Advisor · Blockchain Systems", "Founder and CEO of EigenLayer and director of the University of Washington's Blockchain Lab.", None, []),
@@ -161,6 +162,7 @@ ADVISORS = [
     ("julius-ekeroma", "Dr. Julius E. Ekeroma", "Dr. Julius E. Ekeroma, Ph.D.", "Advisor · Compliance & Risk", "Expert in compliance and financial risk, with 25+ years in auditing, operations and financial forensics.", None, []),
     ("dipit-nanawati", "Dipit Nanawati", "Dipit Nanawati", "Advisor · Financial Markets", "Has advised some of Wall Street's largest firms on operational efficiency, compliance and profitability.", None, []),
     ("subuddh-parekh", "Subuddh Parekh", "Subuddh Parekh", "Advisor · AI & ML", "Engineering, product and machine-learning expert, with a BS and MS in Computer Science from Stanford.", None, []),
+    ("tim-leung", "Dr. Tim Leung", "Tim Leung, Ph.D.", "Advisor · Computational Finance", "Boeing Endowed Chair Professor of Applied Mathematics and Director of Computational Finance & Risk Management at the University of Washington.", "tim-leung", [("Google Scholar", SCHOLAR)]),
 ]
 
 # ---------------- portraits: one treatment for all thirteen ----------------
