@@ -16,7 +16,7 @@
 /* the H1 in two lines ("The thinking / behind the swarm.") on the plate step (--h1-plate); the phone rule caps it */
 .research-hero h1.display-1 { font-size: var(--h1-plate); }
 @media (min-width: 961px) {
-  .research-hero h1.display-1 { line-height: .97; max-width: 7.2em; } /* two lines at every width ("The thinking / behind the swarm."): at 4K one line ran into the drawing */
+  .research-hero h1.display-1 { line-height: .97; max-width: 7.75em; } /* two lines at every width ("The thinking / behind the swarm."): at 4K one line ran into the drawing */
 }
 /* tablets and phones (hc21): the words first, where every page's start, then the figure in the room the hero keeps at its foot,
    as a post (title, meta, drawing). hc29: the index's book stands at the foot, --bk-w wide, its keys in the band above it */
@@ -103,7 +103,7 @@
   /* what is drawn (the row's short phrase), a middle dot, the hedge (whole); a hedge that takes a second line leaves its
      dot in the clipped margin. Held at the longest caption's height (research.js): a swap moves nothing */
   .research-page .rs-cap { display: flex; flex-wrap: wrap; align-items: baseline; align-content: center; gap: 0; font-size: var(--fs-small); margin-left: -.875em; min-height: var(--rs-c-h, 0px); }
-  .rs-cap > * { margin-left: .875em; line-height: 1.4; }
+  .rs-cap > * { margin-left: .875em; line-height: 1.4; letter-spacing: -.012em; } /* 16 Nov: IBM Plex Sans sets "Illustrative · roadmap" 6 px wider than Inter did; the row stays one line at 390 */
   .rs-cap .figcap-h { position: relative; white-space: nowrap; }
   .rs-cap .figcap-t:not(:empty) + .figcap-h::before { content: "·"; position: absolute; right: 100%; width: .875em; text-align: center; }
   .rs-plate.is-two .rs-cap .figcap-t { flex-basis: 100%; } /* hc23 (research.js): one wraps, all wrap */

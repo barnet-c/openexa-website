@@ -1121,7 +1121,7 @@ async def company(b):
     # heading's own colour, never the signal green; CLAUDE.md)
     hero = await pg.evaluate("""(() => { const h = document.querySelector('main h1'), em = h && h.querySelector('em'); if (!em) return null;
       const a = getComputedStyle(h), e = getComputedStyle(em); return { text: h.textContent.replace(/\\s+/g, ' ').trim(), h: a.color, em: e.color, style: e.fontStyle }; })()""")
-    assert hero and hero["text"] == "The company behind agentic lifecycles." and hero["em"] == hero["h"] and hero["style"] == "italic", ("company hero", hero)
+    assert hero and hero["text"] == "The company behind agentic lifecycles." and hero["em"] == hero["h"] and hero["style"] == "normal", ("company hero", hero)  # owner, 16 Nov: no display italics
     # lab (31 Oct): §03 draws its idea, one loop of gates and the four constants; it runs on screen (a record is written
     # within a pass), has Pause motion, and pointing at a constant marks it. v2x cut, owner's-eye fix (1 Nov): the
     # register codes C-01...C-04 left the list and the plate (label noise); the four constants are their lines, in order,
@@ -1413,7 +1413,7 @@ async def crisp_4k(b):
 
 # a4 (system's optional request; a4-dev item 1): browser zoom on wide screens. A monitor of M screen points at zoom z is a
 # CSS window of M/z at devicePixelRatio z (scale 1); Chromium reports outerWidth in screen points (emulated here).
-ZOOM_READ = r"""() => { const p = [...document.querySelectorAll('main p')].find(e => e.getClientRects().length && getComputedStyle(e).fontFamily.includes('Inter'));
+ZOOM_READ = r"""() => { const p = [...document.querySelectorAll('main p')].find(e => e.getClientRects().length && getComputedStyle(e).fontFamily.includes('IBM Plex Sans'));
   return { uz: document.documentElement.classList.contains('uz'), body: p ? parseFloat(getComputedStyle(p).fontSize) * devicePixelRatio : 0,
            sw: document.documentElement.scrollWidth - innerWidth }; }"""
 
@@ -2848,7 +2848,7 @@ async def tables_phone(b):
 # ---- type craft: no synthesized bold (PG2)
 FAUX = """(() => { const bad = []; for (const el of document.querySelectorAll('body *')) {
     if (![...el.childNodes].some(n => n.nodeType === 3 && n.textContent.trim())) continue;
-    const cs = getComputedStyle(el); if (!/^\\s*["']?Instrument Serif/i.test(cs.fontFamily) || +cs.fontWeight <= 400) continue;
+    const cs = getComputedStyle(el); if (!/^\\s*["']?(Newsreader|Instrument Serif)/i.test(cs.fontFamily) || +cs.fontWeight <= 400) continue;
     if (bad.length < 6) bad.push(el.tagName.toLowerCase() + (el.className && typeof el.className === 'string' ? '.' + el.className.trim().split(/\\s+/).join('.') : '') + ' ' + cs.fontWeight + ' ' + JSON.stringify(el.textContent.trim().slice(0, 30)));
     else bad.push(1); }
   return { serif: bad, footer: [...document.querySelectorAll('.footer h2')].map(h => +getComputedStyle(h).fontWeight) }; })()"""
@@ -2857,12 +2857,12 @@ FAUX = """(() => { const bad = []; for (const el of document.querySelectorAll('b
 @check
 async def faux_bold(b):
     """at 1440 on the eight pages (home, Platform, Lifecycles, Proof, Trust, Research, Company, Access): no element whose
-    computed font-family starts with Instrument Serif has a computed font-weight above 400, and the footer h2 is <= 500"""
+    computed font-family starts with Newsreader or Instrument Serif (the serif faces, both 400 only) has a computed font-weight above 400, and the footer h2 is <= 500"""
     bad = []
     for name in ("index", "platform", "lifecycles", "evidence", "trust", "research", "company", "access"):
         ctx, pg = await open_page(b, f"{name}.html", 1440, 900, reduced=True)
         m = await pg.evaluate(FAUX)
-        if m["serif"]: bad.append(f"{name}.html@1440: {len(m['serif'])} Instrument Serif element(s) above 400, e.g. {[x for x in m['serif'] if x != 1][:3]}")
+        if m["serif"]: bad.append(f"{name}.html@1440: {len(m['serif'])} serif element(s) above 400, e.g. {[x for x in m['serif'] if x != 1][:3]}")
         if any(x > 500 for x in m["footer"]): bad.append(f"{name}.html@1440: footer h2 weights {m['footer']}")
         await ctx.close()
     assert not bad, "faux_bold:\n  " + "\n  ".join(bad)
@@ -4463,7 +4463,7 @@ UI_WEIGHT = r"""(() => { const out = [], sel = '.nav-links a, .btn, .link-arrow,
   for (const el of document.querySelectorAll(sel)) {
     const r = el.getBoundingClientRect(); if (r.width < 1 || r.height < 1 || r.bottom < 0 || r.top > innerHeight) continue;
     if (!el.checkVisibility({ visibilityProperty: true })) continue;
-    const cs = getComputedStyle(el); if (!/Inter/.test(cs.fontFamily.split(',')[0])) continue;
+    const cs = getComputedStyle(el); if (!/IBM Plex Sans/.test(cs.fontFamily.split(',')[0])) continue;  // 16 Nov: the text face (was Inter)
     if (!(el.textContent || '').trim()) continue;
     const L = lum(cs.color); if (L === null || (L > .2 && L < .4)) continue;  // light text (paper) or dark text (ink); the accent between is neither
     out.push({ k: (typeof el.className === 'string' && el.className.trim() ? '.' + el.className.trim().split(/\s+/)[0] : el.tagName.toLowerCase()) + ' "' + el.textContent.trim().slice(0, 22) + '"',

@@ -844,7 +844,8 @@ HEAD_INDEXED = ['<link rel="alternate" type="application/atom+xml" title="OpenEX
                 '<link rel="apple-touch-icon" href="assets/img/apple-touch-icon.png">', '<link rel="manifest" href="site.webmanifest">']
 
 
-ITALIC_PRELOAD = ['<link rel="preload" href="assets/fonts/instrument-serif-400i-latin.woff2" as="font" type="font/woff2" crossorigin>']
+# owner, 16 Nov: the serif italic left the site (no display italics), so no page preloads a face of its own
+ITALIC_PRELOAD = []
 def own_preloads(rel, s):
     """the faces a page preloads beside the shared two: Home and Company the italic serif (a3: their first screen sets it),
     and since hc24 Proof, whose H1's second beat is in em ("The broker confirmed it.", the LCP text on phones; Proof
@@ -854,6 +855,7 @@ def own_preloads(rel, s):
     award budgets (blog): a post whose article sets text in em/i (blog.css a3: Instrument Serif italic), found in the CSS
     during layout and so at the end of the render chain, +300 ms on mobile FCP and LCP. Both ways: no post preloads it
     without using it."""
+    return []  # 16 Nov; the rules below record what used to preload the italic
     if rel in ("index.html", "company.html"): return ITALIC_PRELOAD
     if rel in ("evidence.html", "platform.html"):  # both ways: only while the H1 sets text in em/i
         h = re.search(r"<h1\b[^>]*>(.*?)</h1>", s, re.S)

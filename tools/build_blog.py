@@ -549,7 +549,9 @@ def card_alt(h1, pic):
 # Instrument Serif italic) preloads that face as Home and Company do. Found in the CSS during layout, it loaded at
 # VeryHigh at the end of the render chain (site.css -> the face), +300 ms on mobile FCP and LCP. Only where it is used:
 # a preload nobody uses is a warning and 23 KB of a phone's first second
-ITALIC_PRE = f'  <link rel="preload" href="{PFX}assets/fonts/instrument-serif-400i-latin.woff2" as="font" type="font/woff2" crossorigin>\n'
+# owner, 16 Nov: no serif italic any more. An article's emphasis is IBM Plex Sans italic, inline in running text and
+# never the first paint's largest text, so no post preloads it
+ITALIC_PRE = ""
 def sets_italic(article):
     return bool(re.search(r"<(em|i)\b[^>]*>(?:\s|<[^>]*>)*[^\s<]", article))  # an em or i with something to set
 # award budgets: the scripts start after the first paint (system's afterpaint.js: site.js at the paint, then the rest on
@@ -589,8 +591,9 @@ def head(url, title, desc, kind="article", extra="", h1="", links="", pic="post"
   <link rel="apple-touch-icon" href="{PFX}assets/img/apple-touch-icon.png">
   <link rel="manifest" href="{PFX}site.webmanifest">
   <link rel="icon" type="image/svg+xml" href="{PFX}assets/img/favicon.svg">
+  <link rel="preload" href="{PFX}assets/fonts/newsreader-var-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="{PFX}assets/fonts/ibm-plex-sans-var-latin.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="{PFX}assets/fonts/instrument-serif-400-latin.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="preload" href="{PFX}assets/fonts/inter-var-latin.woff2" as="font" type="font/woff2" crossorigin>
 {ITALIC_PRE if italic else ""}  <link rel="stylesheet" href="{PFX}assets/css/site.css">
   <link rel="stylesheet" href="{PFX}assets/css/blog.css">
 {extra}</head>'''

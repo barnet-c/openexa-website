@@ -294,12 +294,12 @@ GLOBE = "data:image/svg+xml;base64," + base64.b64encode((ROOT / "assets" / "img"
 FINE = "data:image/svg+xml;base64," + base64.b64encode((ROOT / "assets" / "img" / "globe-fine.svg").read_bytes()).decode("ascii")
 TEMPLATE = """<!DOCTYPE html><html><head><meta charset="utf-8">%(links)s<style>
 @font-face { font-family: 'Instrument Serif'; font-style: normal; src: url(%(F)s/instrument-serif-400-latin.woff2); }
-@font-face { font-family: 'Instrument Serif'; font-style: italic; src: url(%(F)s/instrument-serif-400i-latin.woff2); }
-@font-face { font-family: 'Inter'; font-weight: 400 600; src: url(%(F)s/inter-var-latin.woff2); }
+@font-face { font-family: 'Newsreader'; font-style: normal; font-weight: 400; src: url(%(F)s/newsreader-var-latin.woff2); size-adjust: 82%%; }
+@font-face { font-family: 'IBM Plex Sans'; font-weight: 400 600; src: url(%(F)s/ibm-plex-sans-var-latin.woff2); size-adjust: 106.4%%; }
 @font-face { font-family: 'IBM Plex Mono'; font-weight: 400; src: url(%(F)s/ibm-plex-mono-400-latin.woff2); }
 * { box-sizing: border-box; margin: 0; }
 html, body { width: 1200px; height: 630px; overflow: hidden; }
-body { position: relative; background: #0E1512; color: #F5F2EC; font-family: 'Inter', sans-serif; -webkit-font-smoothing: antialiased; }
+body { position: relative; background: #0E1512; color: #F5F2EC; font-family: 'IBM Plex Sans', sans-serif; -webkit-font-smoothing: antialiased; }
 .glow { position: absolute; left: 520px; top: -165px; width: 960px; height: 960px; border-radius: 50%%;
   background: radial-gradient(closest-side, rgba(30,122,90,.30), rgba(30,122,90,.10) 52%%, rgba(14,21,18,0) 100%%); }
 .disc { position: absolute; left: 690px; top: 105px; width: 420px; height: 420px; border-radius: 50%%; background: rgba(9,15,12,.55); }
@@ -310,18 +310,17 @@ body { position: relative; background: #0E1512; color: #F5F2EC; font-family: 'In
 .top .sep { width: 1px; height: 18px; background: rgba(245,242,236,.32); margin: 0 8px 0 10px; }
 .k, .foot { font-family: 'IBM Plex Mono', monospace; font-size: 14px; letter-spacing: .17em; text-transform: uppercase; color: #9A9EA0; }
 .copy { position: absolute; left: 72px; top: 168px; width: 700px; height: 372px; display: flex; flex-direction: column; justify-content: flex-start; }
-.h { font-family: 'Instrument Serif', serif; font-weight: 400; line-height: 1; letter-spacing: -.012em; text-wrap: balance; }
+.h { font-family: 'Newsreader', serif; font-weight: 400; line-height: 1; letter-spacing: -.022em; text-wrap: balance; }
 .h .g { color: #4FCB93; }
-.h em { font-style: italic; }
-.h .hy { position: relative; margin-inline: -.1em; -webkit-text-fill-color: transparent; } /* hc6: site.css's serif hyphen, drawn at .6 of its length */
-.h .hy::before { content: "-"; position: absolute; inset: 0 0 auto; line-height: normal; text-align: center; transform: scaleX(.6); -webkit-text-fill-color: currentColor; }
+.h em { font-style: normal; }
+.h .hy { margin-inline: 0; } /* 16 Nov: Newsreader's own hyphen (the .6 drawing was Instrument Serif's fix) */
 .s { margin-top: 30px; width: 640px; font-size: 25px; line-height: 1.4; color: rgba(245,242,236,.78); text-wrap: pretty; }
 .foot { position: absolute; left: 72px; right: 72px; bottom: 48px; display: flex; justify-content: space-between; }
 .foot i { display: inline-block; width: 7px; height: 7px; border-radius: 50%%; background: #4FCB93; margin-right: 14px; vertical-align: 2px; }
 /* award a1: a plate card: the copy keeps 600 px, the page's own hero plate stands in the right-hand field */
 .has-plate .copy { width: 590px; }
 .has-plate .s { width: 590px; }
-.card-plate { position: absolute; left: 700px; top: 118px; width: 440px; height: 410px; display: flex; flex-direction: column; justify-content: center; font-family: 'Inter', sans-serif; }
+.card-plate { position: absolute; left: 700px; top: 118px; width: 440px; height: 410px; display: flex; flex-direction: column; justify-content: center; font-family: 'IBM Plex Sans', sans-serif; }
 .card-plate .hero-plate, .card-plate .pf-record { width: 100%% !important; max-width: none !important; margin: 0 !important; }
 .card-plate .hp-cap { margin-top: 10px; }
 .card-plate .hp-cap .fc-h { font-size: 15px; text-align: left; color: rgba(245,242,236,.56); }
