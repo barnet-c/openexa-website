@@ -1183,6 +1183,7 @@ HEADERS = {
 # because their URLs carry no version. Most specific first: the first matching route wins.
 CACHE = [
     ("/assets/fonts/*", "public, max-age=2592000, stale-while-revalidate=86400"),   # rename the files if the fonts change
+    ("/assets/video/*", "public, max-age=2592000, stale-while-revalidate=86400"),    # a new film gets a new file name
     ("/assets/img/blog/*", "public, max-age=2592000, stale-while-revalidate=86400"),
     ("/assets/img/team/*", "public, max-age=86400, stale-while-revalidate=604800"),
     ("/assets/img/og/*", "public, max-age=604800, stale-while-revalidate=86400"),
