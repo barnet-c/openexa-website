@@ -913,6 +913,7 @@
         if (short && i >= 1 && i <= 3 && labelMaxW[i]) room = Math.max(room, labelMaxW[i] + 28);
         roomOf[i] = room;
         x1 = W - gutter - room; y0 = navH + 22;
+        if (i === 2 && labelMaxW[i]) x1 = Math.min(x1, Math.min(contR, W - safeR - 6) - labelMaxW[i] - 22); // 6 Dec 2026: past the content width the label column stops at the content edge; the stack must stop left of it, or its plates run under the layer numbers and 'Boundary'
         if (ZONE[i] === 'upper' && br.t - y0 > H * 0.36) { x0 = gutter + (W - 2 * gutter) * 0.3; y1 = br.t - 26; }
         else { x0 = Math.min(br.r + 36, W * 0.56); y1 = H - barH - Math.max(18, capH[i] + 12); }
         if (x1 - x0 < 240) x0 = Math.max(x1 - 240, short && br.t < y1 ? br.r + 16 : -1e9);

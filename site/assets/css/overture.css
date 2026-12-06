@@ -299,12 +299,14 @@ button.story-lab:focus-visible { outline: var(--hair) solid var(--signal-bright)
 @media (scripting: none) and (max-width: 639.98px), (scripting: none) and (max-aspect-ratio: 23/20) { .beat-0 { padding-top: calc(var(--nav-h) + 66vw + 3rem); } }
 /* phones leave out the rings' and layers' names (the inspector has them) */
 @media (max-width: 599.98px) {
-  .story-lab.ring .n, .story-lab.layer .n { display: none; }
+  .story-lab.ring .n { display: none; } /* 6 Dec 2026: the eight layers keep their names on phones from 360 px; the stack makes room for them (story.js needOf) */
+  .story-lab:is(.layer, .bound) { font-size: .75rem; gap: .4375rem; min-height: 1.25rem; }
   .story-lab.ring { flex-direction: column; align-items: flex-start; gap: calc(3 * var(--hair)); } /* code over status: a narrow column, so the rings can fill the width */
   .story-lab.ring.is-row { flex-direction: row; align-items: center; gap: .5rem; } /* a short phone: code beside status, so all six fit above the copy */
   .story-lab.gate { min-height: 1.25rem; } /* six gates above a short phone's copy (they take no pointer) */
   .story-lab.layer::after, .story-lab.day::after { content: ""; position: absolute; left: 50%; top: 50%; width: max(100%, 1.5rem); height: max(100%, 1.5rem); transform: translate(-50%, -50%); } /* a 24 px hit area */
 }
+@media (max-width: 359.98px) { .story-lab.layer .n { display: none; } .story-lab:is(.layer, .bound) { font-size: var(--fs-small); gap: .625rem; } } /* too narrow for names beside the stack: numbers, as before */
 @media (min-width: 600px) and (max-aspect-ratio: 23/20) { .story-lab { font-size: clamp(.625rem, .5rem + .4vw, .8rem); } }
 /* hc13r SYS-1: upright tablets' scene heads take the chapter step (38.4 px at 768-909), so Home has one H2 size there too */
 @media (min-width: 600px) and (max-aspect-ratio: 23/20) { .beat h2 { font-size: var(--fs-display); } }
