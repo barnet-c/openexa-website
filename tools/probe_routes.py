@@ -49,13 +49,17 @@ FILES = [  # one file per cache route and per extra MIME type: path, header, exp
     ("/assets/img/favicon.svg", "Cache-Control", CACHE.get("/assets/img/*")),
     ("/site.webmanifest", "Content-Type", CFG["mimeTypes"][".webmanifest"]),
     ("/speculation.specrules", "Content-Type", CFG["mimeTypes"][".specrules"]),
+    # the film: Azure has no type for .mp4 of its own (it sent application/octet-stream with nosniff, which Safari may
+    # refuse to play); asked for like a player asks (a byte range), its headers only
+    ("/" + sorted((SITE / "assets/video").glob("*.mp4"))[0].relative_to(SITE).as_posix(), "Content-Type", CFG["mimeTypes"][".mp4"]),
 ]
 
 
 def get(path):
     c = (http.client.HTTPSConnection if u.scheme == "https" else http.client.HTTPConnection)(u.netloc, timeout=30)
-    c.request("GET", path, headers={"User-Agent": "openexa-route-probe/1.0"})
-    r = c.getresponse(); body = r.read().decode("utf-8", "replace")
+    film = path.endswith(".mp4")
+    c.request("GET", path, headers={"User-Agent": "openexa-route-probe/1.0", **({"Range": "bytes=0-1023"} if film else {})})
+    r = c.getresponse(); body = "" if film else r.read().decode("utf-8", "replace")
     return r, body
 
 
@@ -74,7 +78,7 @@ for path, st, loc, needle in CASES:
 for path, k, v in FILES:
     r, _ = get(path)
     got = (r.getheader(k) or "").split(";")[0].strip() if k == "Content-Type" else r.getheader(k)
-    ok = r.status == 200 and got == v and not header_faults(r)
+    ok = r.status in ((200, 206) if path.endswith(".mp4") else (200,)) and got == v and not header_faults(r)
     bad += not ok
     print(f"{'ok ' if ok else 'BAD'} {path[:70]:70} {r.status} {k}: {got}" + ("" if ok else f"   expected {v!r}" + (f"; headers differ: {header_faults(r)}" if header_faults(r) else "")))
 n = len(CASES) + len(FILES)

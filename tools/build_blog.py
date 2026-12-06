@@ -1193,7 +1193,7 @@ CONFIG = {
     "routes": [{"route": r, "headers": {"Cache-Control": c}} for r, c in CACHE] + routes,
     "responseOverrides": {"404": {"rewrite": "/404.html", "statusCode": 404}},
     "globalHeaders": HEADERS,
-    "mimeTypes": {".webmanifest": "application/manifest+json", ".specrules": "application/speculationrules+json"},
+    "mimeTypes": {".webmanifest": "application/manifest+json", ".specrules": "application/speculationrules+json", ".mp4": "video/mp4"},
 }
 ONE = lambda o: json.dumps(o, ensure_ascii=False, separators=(", ", ": "))  # one route per line: compact but diffable
 io.open(ROOT / "staticwebapp.config.json", "w", encoding="utf-8", newline="\n").write("{\n  \"routes\": [\n" + ",\n".join("    " + ONE(r) for r in CONFIG["routes"]) + "\n  ],\n" + "".join(f'  "{k}": {ONE(CONFIG[k])},\n' for k in ("responseOverrides", "globalHeaders")) + "  \"mimeTypes\": " + ONE(CONFIG["mimeTypes"]) + "\n}\n")

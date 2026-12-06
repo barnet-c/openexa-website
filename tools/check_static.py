@@ -713,7 +713,7 @@ CACHE_ROUTES = [  # (route, Cache-Control), in order: the first match wins on Az
     ("/assets/img/og/*", "public, max-age=604800, stale-while-revalidate=86400"),
     ("/assets/img/*", "public, max-age=604800, stale-while-revalidate=86400"),
 ]
-MIME = {".webmanifest": "application/manifest+json", ".specrules": "application/speculationrules+json"}
+MIME = {".webmanifest": "application/manifest+json", ".specrules": "application/speculationrules+json", ".mp4": "video/mp4"}
 
 
 def check_headers():
