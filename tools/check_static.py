@@ -694,7 +694,7 @@ def check_chrome_sync():
 # ---- v2x tests pass (30 Oct): contracts that had no check at all (STUDY 7.3.23, contracts §1.32), bought back where cheap
 # The security headers, verbatim (contracts §1.12): build_blog.py writes them into staticwebapp.config.json; Azure and
 # tools/serve.py send them. A change to the policy is a decision, so it changes here too.
-CSP = ("default-src 'none'; script-src 'self'; style-src 'self'; style-src-attr 'unsafe-inline'; font-src 'self'; img-src 'self' data:; "
+CSP = ("default-src 'none'; script-src 'self'; style-src 'self'; style-src-attr 'unsafe-inline'; font-src 'self'; img-src 'self' data:; media-src 'self'; "
        "connect-src 'self'; manifest-src 'self'; base-uri 'self'; form-action 'none'; frame-src https://www.youtube-nocookie.com; frame-ancestors 'none'; object-src 'none'; "
        "upgrade-insecure-requests")
 HEADERS = {
@@ -707,6 +707,7 @@ HEADERS = {
 }
 CACHE_ROUTES = [  # (route, Cache-Control), in order: the first match wins on Azure (contracts §1.13)
     ("/assets/fonts/*", "public, max-age=2592000, stale-while-revalidate=86400"),
+    ("/assets/video/*", "public, max-age=2592000, stale-while-revalidate=86400"),
     ("/assets/img/blog/*", "public, max-age=2592000, stale-while-revalidate=86400"),
     ("/assets/img/team/*", "public, max-age=86400, stale-while-revalidate=604800"),
     ("/assets/img/og/*", "public, max-age=604800, stale-while-revalidate=86400"),

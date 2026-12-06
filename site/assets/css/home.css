@@ -390,7 +390,7 @@ body[data-page="home"] .hero-video { display: none; }
   /* the still globe (before story.js) sits where the live one will: behind the film, a little wider than its diagonal */
   body[data-page="home"] .story-static-mark { --cw: calc(min(100%, var(--max)) - 2 * var(--gutter)); --vw: min(calc(var(--cw) * .46), 46rem); right: calc((100% - var(--cw)) / 2 + var(--vw) / 2); translate: 50% 0; width: calc(var(--vw) * 1.28); }
 }
-body[data-page="home"] .hv-media, body[data-page="home"] .hero-video iframe {
+body[data-page="home"] .hv-media, body[data-page="home"] .hero-video video {
   position: relative; display: block; width: 100%; aspect-ratio: 16 / 9; border: var(--hair) solid rgba(245, 242, 236, .6); border-radius: .1875rem;
   overflow: hidden; background: #0B110F;
   /* 3 Dec 2026: a soft white frame, so the film reads as an object in front of the globe: an ivory line at its edge, a
@@ -398,7 +398,7 @@ body[data-page="home"] .hv-media, body[data-page="home"] .hero-video iframe {
   box-shadow: 0 0 0 .3125rem rgba(245, 242, 236, .13), 0 0 0 calc(.3125rem + var(--hair)) rgba(245, 242, 236, .22),
               0 1.75rem 3.5rem -1.25rem rgba(0, 0, 0, .7);
 }
-body[data-page="home"] .hv-media img { display: block; width: 100%; height: 100%; object-fit: cover; filter: saturate(.45) brightness(.72); transition: filter .5s var(--ease-out); }
+body[data-page="home"] .hv-media img { display: block; width: 100%; height: 100%; object-fit: cover; filter: saturate(.8) brightness(.88); transition: filter .5s var(--ease-out); }
 body[data-page="home"] .hv-media::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(11, 17, 15, 0) 40%, rgba(11, 17, 15, .5)); pointer-events: none; }
 body[data-page="home"] .hv-play {
   position: absolute; left: 50%; top: 50%; z-index: 1; display: grid; place-items: center; width: 4rem; height: 4rem; translate: -50% -50%;
@@ -406,14 +406,38 @@ body[data-page="home"] .hv-play {
   transition: border-color .3s var(--ease-out), color .3s var(--ease-out), background-color .3s var(--ease-out), scale .3s var(--ease-out);
 }
 body[data-page="home"] .hv-play svg { width: 1.25rem; height: 1.25rem; translate: .0625rem 0; }
-body[data-page="home"] .hv-media:focus-visible img { filter: saturate(.85) brightness(.88); }
+body[data-page="home"] .hv-media:focus-visible img { filter: none; }
 body[data-page="home"] .hv-media:focus-visible .hv-play { border-color: var(--signal-bright); color: var(--signal-bright); background: rgba(11, 17, 15, .7); scale: 1.06; }
 @media (hover: hover) {
-  body[data-page="home"] .hv-media:hover img { filter: saturate(.85) brightness(.88); }
+  body[data-page="home"] .hv-media:hover img { filter: none; }
   body[data-page="home"] .hv-media:hover .hv-play { border-color: var(--signal-bright); color: var(--signal-bright); background: rgba(11, 17, 15, .7); scale: 1.06; }
 }
 body[data-page="home"] .hv-media:focus-visible { outline: calc(2 * var(--hair)) solid var(--signal-bright); outline-offset: .25rem; }
-body[data-page="home"] .hero-video iframe { border-color: rgba(245, 242, 236, .6); }
+body[data-page="home"] .hero-video video { border-color: rgba(245, 242, 236, .6); }
 body[data-page="home"] .hv-cap { display: flex; justify-content: space-between; gap: 1rem; margin-top: 1.125rem; font: 400 var(--fs-small)/1.4 var(--sans); color: rgba(245, 242, 236, .5); } /* the stats labels' size: the first screen keeps four type sizes (verify_v9 first_screen_sizes) */
 body[data-page="home"] .hv-cap span:first-child { color: rgba(245, 242, 236, .72); }
 @media (prefers-reduced-motion: reduce) { body[data-page="home"] .hv-media img, body[data-page="home"] .hv-play { transition: none; } }
+body[data-page="home"] .hero-video video { object-fit: contain; }
+body[data-page="home"] .hv-label { display: none; }
+body[data-page="home"] .hv-cap a { color: rgba(245, 242, 236, .72); text-decoration: underline; text-decoration-thickness: var(--hair); text-underline-offset: .22em; }
+body[data-page="home"] .hv-cap a:focus-visible { outline: calc(2 * var(--hair)) solid var(--signal-bright); outline-offset: .2rem; color: var(--paper); }
+@media (hover: hover) { body[data-page="home"] .hv-cap a:hover { color: var(--paper); } }
+/* Phones and portrait screens (5 Dec 2026): story.js puts the figure on the globe's centre (.is-over, --hv-x/-y/-w). Until
+   the film is asked for it is only the play mark and one line, so the globe stays the picture; then the film opens in
+   front of the globe in its frame (.is-playing, set by home.js). */
+html:not(.no-webgl) body[data-page="home"] .story .beat-0 .hero-video.is-over {
+  display: block; position: absolute; left: var(--hv-x, 50%); top: var(--hv-y, 0); width: var(--hv-w, 20rem); margin: 0; translate: -50% -50%; opacity: var(--bo, 1);
+}
+body[data-page="home"] .beat-0.is-active .hero-video.is-over { pointer-events: auto; }
+body[data-page="home"] .beat-0.is-bo0 .hero-video.is-over { visibility: hidden; }
+body[data-page="home"] .hero-video.is-over:not(.is-playing) .hv-media {
+  display: flex; flex-direction: column; align-items: center; gap: .75rem; width: max-content; max-width: 100%; margin: 0 auto; padding: .5rem .75rem;
+  aspect-ratio: auto; overflow: visible; border: 0; background: none; box-shadow: none; text-decoration: none;
+}
+body[data-page="home"] .hero-video.is-over:not(.is-playing) .hv-media img, body[data-page="home"] .hero-video.is-over:not(.is-playing) .hv-media::after { display: none; }
+body[data-page="home"] .hero-video.is-over:not(.is-playing) .hv-play { position: static; translate: none; width: 3.5rem; height: 3.5rem; background: rgba(11, 17, 15, .6); border-color: rgba(245, 242, 236, .7); }
+body[data-page="home"] .hero-video.is-over:not(.is-playing) .hv-label { display: block; font: 500 var(--fs-small)/1.3 var(--sans); color: var(--paper); text-shadow: 0 0 .5rem #0B110F, 0 0 1rem #0B110F; }
+body[data-page="home"] .hero-video.is-over:not(.is-playing) .hv-cap { display: none; }
+body[data-page="home"] .hero-video.is-over .hv-len { display: none; }
+body[data-page="home"] .hero-video.is-over .hv-cap > * { white-space: nowrap; }
+body[data-page="home"] .hero-video.is-over.is-playing .hv-cap { position: absolute; left: 0; right: 0; top: 100%; margin-top: .625rem; text-shadow: 0 0 .5rem #0B110F; }

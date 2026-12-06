@@ -1164,7 +1164,7 @@ assert len(set(_norm)) == len(_norm), "Azure rejects routes that differ only by 
 # connect-src if one is ever configured (data-endpoint, see site.js). No Cross-Origin-Opener-Policy: it makes Lighthouse
 # (and so PageSpeed Insights) fail with NO_NAVSTART, and a static site with no sessions gains next to nothing from it.
 CSP = ("default-src 'none'; script-src 'self'; style-src 'self'; style-src-attr 'unsafe-inline'; font-src 'self'; "
-       "img-src 'self' data:; connect-src 'self'; manifest-src 'self'; base-uri 'self'; form-action 'none'; "
+       "img-src 'self' data:; media-src 'self'; connect-src 'self'; manifest-src 'self'; base-uri 'self'; form-action 'none'; "
        "frame-src https://www.youtube-nocookie.com; frame-ancestors 'none'; object-src 'none'; upgrade-insecure-requests")
 HEADERS = {
     "Content-Security-Policy": CSP,
