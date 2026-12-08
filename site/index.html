@@ -94,15 +94,17 @@
                   <a class="btn btn--ghost" href="platform.html">See the stack</a>
                 </div>
               </div>
-              <!-- HERO VIDEO: a still of the film (assets/img/hero-video-*.webp, saved from YouTube's thumbnail) that home.js swaps
-                   for the YouTube player on click; without JavaScript the link opens the film on YouTube. To change the film, put
-                   the new ID (the part after "v=" in its link) in both href and data-yt, and replace the three stills. -->
+              <!-- HERO FILM: a still of the film "Security & Authority." (assets/img/hero-film-*.webp) that home.js swaps for the
+                   player on click. The film is the site's own file (assets/video/); none of it loads before it is asked for.
+                   Without JavaScript the link opens the film file. To change the film: add the new mp4 under a NEW name
+                   (assets/video is cached for 30 days), replace the three stills and the words file, update the length here. -->
               <figure class="hero-video">
-                <a class="hv-media" href="https://www.youtube.com/watch?v=oNPQXXVmIqQ" data-yt="oNPQXXVmIqQ" target="_blank" rel="noopener" aria-label="Play the OpenEXA intro film">
-                  <img src="assets/img/hero-video-960.webp" srcset="assets/img/hero-video-640.webp 640w, assets/img/hero-video-960.webp 960w, assets/img/hero-video-1280.webp 1280w" sizes="min(46vw, 46rem)" alt="" width="1280" height="720" decoding="async">
+                <a class="hv-media" href="assets/video/security-and-authority-r6.mp4" data-film aria-label="Play the film Security &amp; Authority. 2 minutes 47 seconds, with sound and captions">
+                  <img src="assets/img/hero-film-960.webp" srcset="assets/img/hero-film-640.webp 640w, assets/img/hero-film-960.webp 960w, assets/img/hero-film-1280.webp 1280w" sizes="(min-width: 961px) min(46vw, 46rem), 92vw" alt="" width="1280" height="720" decoding="async">
                   <span class="hv-play" aria-hidden="true"><svg viewBox="0 0 16 16" focusable="false"><path d="M5.5 3.5v9l7-4.5z" fill="currentColor"/></svg></span>
+                  <span class="hv-label" aria-hidden="true">Watch the film · 2 min 47 s</span>
                 </a>
-                <figcaption class="hv-cap"><span>Intro film</span><span>Watch</span></figcaption>
+                <figcaption class="hv-cap"><span>Film · Security &amp; Authority.<span class="hv-len"> · 2 min 47 s</span></span><a href="assets/video/security-and-authority-r6.txt">Read the words</a></figcaption>
               </figure>
               <div class="hero-stats" role="group" aria-label="Key figures">
                 <div><b>5–50K</b><span>Agents per lifecycle</span></div>

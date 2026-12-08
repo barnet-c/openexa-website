@@ -1,17 +1,21 @@
 /* OpenEXA: Home's start-up (home group): paint first, then data-after-paint's scripts in order. */
 (function () {
   'use strict';
-  // the hero film: a still until it is asked for, then the YouTube player in its place (playing; nothing loads from YouTube before)
-  document.querySelectorAll('a[data-yt]').forEach(a => a.addEventListener('click', e => {
+  // the hero film: a still until it is asked for, then the player in its place, playing (the film is the site's own file;
+  // none of it loads before). It stops when the first screen is scrolled away.
+  document.querySelectorAll('a[data-film]').forEach(a => a.addEventListener('click', e => {
     if (e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
     e.preventDefault();
-    const f = document.createElement('iframe');
-    f.src = 'https://www.youtube-nocookie.com/embed/' + encodeURIComponent(a.dataset.yt) + '?autoplay=1&rel=0&playsinline=1';
-    f.title = 'OpenEXA intro film';
-    f.allow = 'autoplay; encrypted-media; picture-in-picture; fullscreen';
-    f.allowFullscreen = true;
-    f.referrerPolicy = 'strict-origin-when-cross-origin';
-    a.replaceWith(f); f.focus();
+    const v = document.createElement('video'), still = a.querySelector('img');
+    v.controls = true; v.playsInline = true; v.preload = 'auto';
+    if (still) v.poster = still.currentSrc || still.src;
+    v.setAttribute('aria-label', 'Security & Authority., the OpenEXA film');
+    v.src = a.getAttribute('href');
+    const fig = a.closest('figure'); if (fig) fig.classList.add('is-playing');
+    a.replaceWith(v); v.focus();
+    const p = v.play(); if (p && p.catch) p.catch(() => {});
+    const beat = v.closest('.beat');
+    if (beat) new MutationObserver(() => { if (beat.classList.contains('is-bo0')) v.pause(); }).observe(beat, { attributes: true, attributeFilter: ['class'] });
   }));
 })();
 (function () {

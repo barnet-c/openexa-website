@@ -1164,7 +1164,7 @@ assert len(set(_norm)) == len(_norm), "Azure rejects routes that differ only by 
 # connect-src if one is ever configured (data-endpoint, see site.js). No Cross-Origin-Opener-Policy: it makes Lighthouse
 # (and so PageSpeed Insights) fail with NO_NAVSTART, and a static site with no sessions gains next to nothing from it.
 CSP = ("default-src 'none'; script-src 'self'; style-src 'self'; style-src-attr 'unsafe-inline'; font-src 'self'; "
-       "img-src 'self' data:; connect-src 'self'; manifest-src 'self'; base-uri 'self'; form-action 'none'; "
+       "img-src 'self' data:; media-src 'self'; connect-src 'self'; manifest-src 'self'; base-uri 'self'; form-action 'none'; "
        "frame-src https://www.youtube-nocookie.com; frame-ancestors 'none'; object-src 'none'; upgrade-insecure-requests")
 HEADERS = {
     "Content-Security-Policy": CSP,
@@ -1183,6 +1183,7 @@ HEADERS = {
 # because their URLs carry no version. Most specific first: the first matching route wins.
 CACHE = [
     ("/assets/fonts/*", "public, max-age=2592000, stale-while-revalidate=86400"),   # rename the files if the fonts change
+    ("/assets/video/*", "public, max-age=2592000, stale-while-revalidate=86400"),    # a new film gets a new file name
     ("/assets/img/blog/*", "public, max-age=2592000, stale-while-revalidate=86400"),
     ("/assets/img/team/*", "public, max-age=86400, stale-while-revalidate=604800"),
     ("/assets/img/og/*", "public, max-age=604800, stale-while-revalidate=86400"),
@@ -1192,7 +1193,7 @@ CONFIG = {
     "routes": [{"route": r, "headers": {"Cache-Control": c}} for r, c in CACHE] + routes,
     "responseOverrides": {"404": {"rewrite": "/404.html", "statusCode": 404}},
     "globalHeaders": HEADERS,
-    "mimeTypes": {".webmanifest": "application/manifest+json", ".specrules": "application/speculationrules+json"},
+    "mimeTypes": {".webmanifest": "application/manifest+json", ".specrules": "application/speculationrules+json", ".mp4": "video/mp4"},
 }
 ONE = lambda o: json.dumps(o, ensure_ascii=False, separators=(", ", ": "))  # one route per line: compact but diffable
 io.open(ROOT / "staticwebapp.config.json", "w", encoding="utf-8", newline="\n").write("{\n  \"routes\": [\n" + ",\n".join("    " + ONE(r) for r in CONFIG["routes"]) + "\n  ],\n" + "".join(f'  "{k}": {ONE(CONFIG[k])},\n' for k in ("responseOverrides", "globalHeaders")) + "  \"mimeTypes\": " + ONE(CONFIG["mimeTypes"]) + "\n}\n")

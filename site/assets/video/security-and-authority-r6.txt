@@ -1,0 +1,24 @@
+Security & Authority.
+OpenEXA
+
+Companies keep AI agents away from high-stakes decisions, because agents make mistakes.
+
+And in these settings, a single mistake can cost more than every efficiency gain combined.
+
+Entire industries are holding back on AI for this reason.
+
+OpenEXA proposes a security architecture and a security harness that implements it, so no single error reaches a live outcome.
+
+Your AI agent just acted. Can you prove it was allowed to?
+
+In November, a US bank regulator brought AI agents into its examiner guidance. Global standards bodies said checks on what an agent is authorized to do are still to be built. And a major US bank now asks customers to keep evidence that an agent's access was revoked.
+
+In a typical general-purpose agent, belief and permission live in the same place. So when the belief is wrong, the action follows.
+
+OpenEXA separates them. Agents decide. Code executes. The stack has eight layers and one boundary. Above the boundary, four layers decide. Signal intelligence watches the live data. Every agent reasons on one post-trained model. Thousands of narrow agents propose actions. And the Execution Council checks every proposal against your policy. All four estimate, so all four can be wrong. So even an approved action can do only what its permission allows. Below the boundary, four layers execute, and they are deterministic code. Routing finds the path for each approved action. Execution runs it exactly once. Your own MCP server connects to your broker. Authentication holds every permission, scoped and revocable. Nothing an agent believes can move what it is not permitted to.
+
+Here, a prediction agent that can only read market data proposes placing an order. The Council rejects it, and the rejection is logged. Rejections are the most important output the system produces.
+
+Now revoke that agent's access. The revocation becomes its own entry in the record. The record is append-only and hash-chained. Change one entry, and every link after it fails. An auditor can replay any state with the inputs that produced it.
+
+OpenEXA. Prove what every agent was allowed to do.

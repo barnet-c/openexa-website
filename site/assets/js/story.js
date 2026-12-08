@@ -970,7 +970,7 @@
       if (!i && !stacked) {
         cx = W / 2; // the opening globe is a backdrop: without the film it sits in the middle of the stage
         // with the film (2 Dec 2026): the globe is centred on it and a little wider than its diagonal, so the whole frame sits inside the globe
-        const b0 = beats[0], v = b0 && b0.querySelector('.hero-video'), m = v && v.querySelector('.hv-media, iframe');
+        const b0 = beats[0], v = b0 && b0.querySelector('.hero-video'), m = v && v.querySelector('.hv-media, video');
         if (v && m && v.offsetWidth && b0.offsetParent) {
           const vw = m.offsetWidth, vh = m.offsetHeight;
           cx = v.offsetLeft + b0.offsetLeft + b0.offsetParent.offsetLeft + vw / 2;
@@ -979,6 +979,20 @@
         }
       }
       if (!i && frameTiny[0]) cy = -H;
+      if (!i) {
+        // phones and portrait screens (5 Dec 2026): the film's play mark sits on the globe, and the film opens in front of it
+        // when asked for (home.css .hero-video.is-over). Centre and width come from the free area above the copy.
+        const b0 = beats[0], v = b0 && b0.querySelector('.hero-video'), over = !!(v && stacked && !tiny && !frameTiny[0] && b0.offsetParent);
+        if (v) {
+          v.classList.toggle('is-over', over);
+          if (over) {
+            const w = Math.round(Math.min(x1 - x0 - gutter, 640, (y1 - y0 - 44) * 16 / 9));
+            v.style.setProperty('--hv-x', Math.round((x0 + x1) / 2 - b0.offsetLeft - b0.offsetParent.offsetLeft) + 'px');
+            v.style.setProperty('--hv-y', Math.round((y0 + y1) / 2 - b0.offsetTop) + 'px');
+            v.style.setProperty('--hv-w', Math.max(w, 200) + 'px');
+          }
+        }
+      }
       layouts[i] = { cx, cy, s, rect: [x0, y0, x1, y1] };
     }
     const L4 = layouts[4], ml = beatRects[4] ? beatRects[4].l : gutter, tw = 15;
