@@ -242,17 +242,19 @@ body[data-page="home"] #lifecycles { --cis: 43.611rem; } body[data-page="home"] 
 @media (min-width: 600.02px) { body[data-page="home"] #lifecycles { --cis: calc(30.832rem + 3.63vw); } body[data-page="home"] #economics { --cis: 27.913rem; } body[data-page="home"] #governance { --cis: calc(40.345rem + 6.16vw); } body[data-page="home"] #research { --cis: calc(31.071rem + 3.66vw); } }
 @media (min-width: 640.02px) { body[data-page="home"] #lc01 { --cis: calc(29.063rem + 6.78vw); } }
 @media (min-width: 740.02px) { body[data-page="home"] #economics { --cis: calc(24.801rem + 4.55vw); } }
-@media (min-width: 760.02px) { body[data-page="home"] #lifecycles { --cis: max(32.082rem + 3.73vw, 25.893rem + 14.49vw); } body[data-page="home"] #governance { --cis: calc(31.732rem + 4.72vw); } body[data-page="home"] #research { --cis: calc(10.927rem + 25.11vw); } }
+@media (min-width: 760.02px) { body[data-page="home"] #lifecycles { --cis: max(32.082rem + 3.73vw, 25.893rem + 14.49vw); } body[data-page="home"] #governance { --cis: calc(31.732rem + 4.72vw); } body[data-page="home"] #research { --cis: calc(12.144rem + 22.53vw); } }
+@media (min-width: 900.02px) { body[data-page="home"] #research { --cis: calc(7.12rem + 28.73vw); } } /* 9 Dec 2026: #research refitted from 760 px for two-line titles (all three run two lines from 900 px); measured every 14 px, each band within 1 px */
 @media (min-width: 800.02px) { body[data-page="home"] #lc01 { --cis: calc(26.172rem + 9.12vw); } }
 @media (min-width: 940.02px) { body[data-page="home"] #economics { --cis: calc(15.388rem + 21.38vw); } }
 @media (min-width: 960.02px) { body[data-page="home"] #governance { --cis: 27.038rem; } }
-@media (min-width: 1000px) { body[data-page="home"] #lifecycles { --cis: min(33.099rem, max(22.704rem + 9.27vw, 11.646rem + 22.29vw)); } body[data-page="home"] #lc01 { --cis: calc(22.819rem + 14.5vw); } body[data-page="home"] #economics { --cis: calc(13.364rem + 24.6vw); } body[data-page="home"] #research { --cis: calc(8.671rem + 28.72vw); } }
+@media (min-width: 1000px) { body[data-page="home"] #lifecycles { --cis: min(33.099rem, max(22.704rem + 9.27vw, 11.646rem + 22.29vw)); } body[data-page="home"] #lc01 { --cis: calc(22.819rem + 14.5vw); } body[data-page="home"] #economics { --cis: calc(13.364rem + 24.6vw); } body[data-page="home"] #research { --cis: calc(7.12rem + 28.73vw); } }
 @media (min-width: 1100.02px) { body[data-page="home"] #lc01 { --cis: calc(18.54rem + 14.48vw); } }
 @media (min-width: 1180.02px) { body[data-page="home"] #lc01 { --cis: calc(17.283rem + 14.14vw); } }
-@media (min-width: 1200px) { body[data-page="home"] #economics { --cis: calc(1.093rem + 41.58vw); } body[data-page="home"] #research { --cis: calc(4.04rem + 34.9vw); } }
-@media (min-width: 1320.02px) { body[data-page="home"] #research { --cis: calc(23.833rem + 10.91vw); } }
+@media (min-width: 1200px) { body[data-page="home"] #economics { --cis: calc(1.093rem + 41.58vw); } body[data-page="home"] #research { --cis: calc(4.263rem + 32.55vw); } }
+@media (min-width: 1320.02px) { body[data-page="home"] #research { --cis: calc(23.641rem + 9.11vw); } }
 @media (min-width: 1360px) { body[data-page="home"] #lc01 { --cis: min(29.991rem, 23.484rem + 6.71vw); } body[data-page="home"] #economics { --cis: calc(16.617rem + 22.05vw); } }
-@media (min-width: 1440px) { body[data-page="home"] #research { --cis: calc(21.114rem + 13.93vw); } }
+@media (min-width: 1440px) { body[data-page="home"] #research { --cis: calc(17.684rem + 15.76vw); } }
+@media (min-width: 1600px) { body[data-page="home"] #research { --cis: calc(20.433rem + 12.96vw); } }
 body[data-page="home"] #lc01 { --cis-st: clamp(20.625rem, min(32vw + 4.375rem, 100vh - 31rem), 35rem); contain-intrinsic-size: auto calc(var(--cis) + var(--cis-st) + var(--cis-m, 0rem)); }
 @media (prefers-reduced-motion: no-preference) and (max-width: 800px) { body[data-page="home"] #lc01 { --cis-m: 1.165rem; } }
 @media (prefers-reduced-motion: no-preference) and (max-width: 599.98px) { body[data-page="home"] #lc01 { --cis-m: 1.69375rem; } }
