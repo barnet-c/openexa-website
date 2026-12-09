@@ -348,7 +348,7 @@ body[data-page="home"] .hero-stats span span { display: inline; margin: 0; }
 body[data-page="home"] .hero-stats .live { margin: 0 .5em 0 0; vertical-align: .08em; }
 body[data-page="home"] .hero-stats .hs-sep { display: none; }
 body[data-page="home"] .hero-stats .hs-l2 { display: block; }
-@media (min-width: 961px) and (min-aspect-ratio: 23/20) { body[data-page="home"] .hero-stats { grid-template-columns: auto auto auto 1fr; column-gap: 1.1875rem; width: fit-content; max-width: min(54% - 1.5rem, 45rem); } body[data-page="home"] .hero-stats .hs-l2 { text-wrap: balance; } } /* 9 Dec 2026: the row and its rule end at the copy column, left of the film (was 60%, under the film's caption); the last label wraps when it must */
+@media (min-width: 961px) and (min-aspect-ratio: 23/20) { body[data-page="home"] .hero-stats { grid-template-columns: auto auto auto 1fr; column-gap: 1.1875rem; width: fit-content; max-width: min(60%, 45rem); } body[data-page="home"] .hero-stats .hs-l2 { white-space: nowrap; } }
 @media (min-width: 600px) and (max-aspect-ratio: 23/20) { body[data-page="home"] .hero-stats { grid-template-columns: auto auto auto 1fr; column-gap: 1.5rem; } body[data-page="home"] .hero-stats .hs-l2 { white-space: nowrap; } }
 @media (min-width: 961px) and (min-aspect-ratio: 23/20), (min-width: 600px) and (max-aspect-ratio: 23/20) {
   body[data-page="home"] .hero-stats > div:last-child { padding-left: .5rem; }
@@ -356,8 +356,8 @@ body[data-page="home"] .hero-stats .hs-l2 { display: block; }
   body[data-page="home"] .hero-stats > div:last-child .live { margin-right: .375em; }
   body[data-page="home"] .hero-stats .hs-l2 { text-indent: 0; }
 }
-@media (min-width: 961px) and (max-width: 1279.98px) and (min-aspect-ratio: 23/20) { /* 9 Dec 2026: beside the film the copy column holds three figures; the live lifecycle takes a line of its own, as on phones */
-  body[data-page="home"] .hero-stats { grid-template-columns: repeat(3, auto); justify-content: start; gap: .875rem 1.75rem; }
+@media (min-width: 961px) and (max-width: 1279.98px) and (min-aspect-ratio: 23/20) { /* 9 Dec 2026: below 1280 px the row of four ran 65 px and more under the film; here the copy column holds three figures and the live lifecycle takes a line of its own, as on phones. From 1280 px the row of four stands as it was */
+  body[data-page="home"] .hero-stats { grid-template-columns: repeat(3, auto); justify-content: start; gap: .875rem 1.75rem; max-width: calc(54% - 1.5rem); }
   body[data-page="home"] .hero-stats > div:last-child { grid-column: 1 / -1; display: flex; align-items: baseline; gap: .625rem; padding-left: 0; }
   body[data-page="home"] .hero-stats > div:last-child > span { margin-top: 0; text-indent: 0; }
   body[data-page="home"] .hero-stats > div:last-child .live { margin-right: .5em; }
