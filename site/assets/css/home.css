@@ -32,8 +32,7 @@ body[data-page="home"] .story-lab.cap .fc-h { text-align: left; color: rgba(245,
 @media (scripting: enabled) and (max-width: 599.98px) and (min-height: 800px) {
   html:not(.no-webgl) body[data-page="home"] .beat-0 .hero-sub { font-size: .94rem; }
 }
-body[data-page="home"] .beat-0.is-tight .hero-sub, body[data-page="home"] .story .beat.is-tight .body-lg,
-html.story-short body[data-page="home"] .story .beat-4 .body-lg { display: block; position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
+body[data-page="home"] .beat-0.is-tight .hero-sub, body[data-page="home"] .story .beat.is-tight .body-lg { display: block; position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
 @media (max-height: 600px) and (min-aspect-ratio: 23/20) {
   html body[data-page="home"] .story .story-ui .beat-0 .display-1 { font-size: clamp(1.9rem, 10vh, 3.4rem); }
 }
@@ -320,7 +319,7 @@ body[data-page="home"] .ch-head > :is(.ch-title, .ch-line) + .ch-link { margin-t
 
 body[data-page="home"] .beat-4 .beat-more { margin-top: clamp(1.125rem, 2.4vh, 1.625rem); opacity: var(--bo, 1); }
 body[data-page="home"] .beat-4.is-bo0 .beat-more { visibility: hidden; }
-body[data-page="home"] .story .beat-4.is-tight .beat-more, html.story-short body[data-page="home"] .story .beat-4 .beat-more { display: none; }
+body[data-page="home"] .story .beat-4.is-tight .beat-more { display: none; }
 body[data-page="home"] .story-lab.key { font: 400 var(--fs-small)/1.3 var(--sans); letter-spacing: 0; text-transform: none; color: rgba(245, 242, 236, .6); }
 body[data-page="home"] .story-lab.key span:first-child { color: rgba(245, 242, 236, .74); }
 @media (max-width: 639.98px), (max-aspect-ratio: 23/20) { body[data-page="home"] .story-lab.key span { display: block; } }
@@ -347,13 +346,20 @@ body[data-page="home"] .hero-stats span span { display: inline; margin: 0; }
 body[data-page="home"] .hero-stats .live { margin: 0 .5em 0 0; vertical-align: .08em; }
 body[data-page="home"] .hero-stats .hs-sep { display: none; }
 body[data-page="home"] .hero-stats .hs-l2 { display: block; }
-@media (min-width: 961px) and (min-aspect-ratio: 23/20) { body[data-page="home"] .hero-stats { grid-template-columns: auto auto auto 1fr; column-gap: 1.1875rem; width: fit-content; max-width: min(60%, 45rem); } body[data-page="home"] .hero-stats .hs-l2 { white-space: nowrap; } }
+@media (min-width: 961px) and (min-aspect-ratio: 23/20) { body[data-page="home"] .hero-stats { grid-template-columns: auto auto auto 1fr; column-gap: 1.1875rem; width: fit-content; max-width: min(54% - 1.5rem, 45rem); } body[data-page="home"] .hero-stats .hs-l2 { text-wrap: balance; } } /* 9 Dec 2026: the row and its rule end at the copy column, left of the film (was 60%, under the film's caption); the last label wraps when it must */
 @media (min-width: 600px) and (max-aspect-ratio: 23/20) { body[data-page="home"] .hero-stats { grid-template-columns: auto auto auto 1fr; column-gap: 1.5rem; } body[data-page="home"] .hero-stats .hs-l2 { white-space: nowrap; } }
 @media (min-width: 961px) and (min-aspect-ratio: 23/20), (min-width: 600px) and (max-aspect-ratio: 23/20) {
   body[data-page="home"] .hero-stats > div:last-child { padding-left: .5rem; }
   body[data-page="home"] .hero-stats > div:last-child > span { text-indent: calc(-.375rem - .375em); }
   body[data-page="home"] .hero-stats > div:last-child .live { margin-right: .375em; }
   body[data-page="home"] .hero-stats .hs-l2 { text-indent: 0; }
+}
+@media (min-width: 961px) and (max-width: 1279.98px) and (min-aspect-ratio: 23/20) { /* 9 Dec 2026: beside the film the copy column holds three figures; the live lifecycle takes a line of its own, as on phones */
+  body[data-page="home"] .hero-stats { grid-template-columns: repeat(3, auto); justify-content: start; gap: .875rem 1.75rem; }
+  body[data-page="home"] .hero-stats > div:last-child { grid-column: 1 / -1; display: flex; align-items: baseline; gap: .625rem; padding-left: 0; }
+  body[data-page="home"] .hero-stats > div:last-child > span { margin-top: 0; text-indent: 0; }
+  body[data-page="home"] .hero-stats > div:last-child .live { margin-right: .5em; }
+  body[data-page="home"] .hero-stats :is(.hs-sep, .hs-l2) { display: inline; }
 }
 @media (min-width: 600px) and (max-width: 960.98px) and (min-aspect-ratio: 23/20) {
   body[data-page="home"] .hero-stats { grid-template-columns: repeat(3, auto); justify-content: start; gap: .875rem 1.75rem; }
@@ -438,7 +444,10 @@ body[data-page="home"] .hero-video.is-over:not(.is-playing) .hv-media {
 body[data-page="home"] .hero-video.is-over:not(.is-playing) .hv-media img, body[data-page="home"] .hero-video.is-over:not(.is-playing) .hv-media::after { display: none; }
 body[data-page="home"] .hero-video.is-over:not(.is-playing) .hv-play { position: static; translate: none; width: 3.5rem; height: 3.5rem; background: rgba(11, 17, 15, .6); border-color: rgba(245, 242, 236, .7); }
 body[data-page="home"] .hero-video.is-over:not(.is-playing) .hv-label { display: block; font: 500 var(--fs-small)/1.3 var(--sans); color: var(--paper); text-shadow: 0 0 .5rem #0B110F, 0 0 1rem #0B110F; }
-body[data-page="home"] .hero-video.is-over:not(.is-playing) .hv-cap { display: none; }
+/* 9 Dec 2026: the words are one tap away before the film plays too (they were reachable only once it was playing) */
+body[data-page="home"] .hero-video.is-over:not(.is-playing) .hv-cap { position: absolute; left: 0; right: 0; top: 100%; justify-content: center; margin-top: 0; }
+body[data-page="home"] .hero-video.is-over:not(.is-playing) .hv-cap > span { display: none; }
+body[data-page="home"] .hero-video.is-over:not(.is-playing) .hv-cap a { padding: .375rem .625rem; color: rgba(245, 242, 236, .78); text-shadow: 0 0 .5rem #0B110F, 0 0 1rem #0B110F; }
 body[data-page="home"] .hero-video.is-over .hv-len { display: none; }
 body[data-page="home"] .hero-video.is-over .hv-cap > * { white-space: nowrap; }
 body[data-page="home"] .hero-video.is-over.is-playing .hv-cap { position: absolute; left: 0; right: 0; top: 100%; margin-top: .625rem; text-shadow: 0 0 .5rem #0B110F; }

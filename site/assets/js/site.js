@@ -358,7 +358,12 @@
   if (toggle && sheet) {
     toggle.setAttribute('aria-expanded', 'false');
     toggle.setAttribute('aria-controls', sheet.id);
-    if (popover) sheet.addEventListener('beforetoggle', e => syncMenu(e.newState === 'open'));
+    if (popover) {
+      sheet.addEventListener('beforetoggle', e => syncMenu(e.newState === 'open'));
+      // 9 Dec 2026: the sheet is a native popover, so a tap can open it before this script has run; take that state over
+      // once the script has finished (the page behind goes inert, the toggle reads expanded, Tab wraps in the sheet)
+      Promise.resolve().then(() => { try { if (sheet.matches(':popover-open')) syncMenu(true); } catch (e) { } });
+    }
     else {
       toggle.removeAttribute('popovertarget');
       toggle.addEventListener('click', () => setMenu(!menuOpen));

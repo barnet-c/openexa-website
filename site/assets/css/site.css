@@ -141,7 +141,7 @@ ul, ol { padding: 0; list-style: none; }
 .mono { font-family: var(--mono); font-feature-settings: "tnum"; letter-spacing: 0.01em; }
 .num { font-variant-numeric: tabular-nums; }
 
-em, .ital { font-style: normal; } /* owner, 16 Nov: no display italics; an article's own emphasis keeps a true italic (.article em, blog.css) */
+em, .ital, i:empty { font-style: normal; } /* owner, 16 Nov: no display italics; an article's own emphasis keeps a true italic (.article em, blog.css) */
 
 .display-1 { font-family: var(--serif); font-weight: 400; font-size: var(--fs-hero); line-height: .96; letter-spacing: var(--track-display); }
 .display-2 { font-family: var(--serif); font-weight: 400; font-size: var(--fs-display); line-height: 1.04; letter-spacing: var(--track-display); }
@@ -480,7 +480,7 @@ main > .is-dark:last-child { position: relative; margin-bottom: calc(-1 * var(--
 @media (hover: hover) { .footer-legal > summary { transition: color var(--dur-feedback) var(--ease); } .footer-legal > summary:hover { color: var(--fg); } }
 @media (prefers-reduced-motion: reduce) { .footer-legal > summary::after { transition: none; } }
 .footer-legal > summary::-webkit-details-marker { display: none; }
-.footer .footer-legal .disc { margin-top: 0; padding-top: 0; padding-bottom: 1.5625rem; border-top: 0; }
+.footer .footer-legal .disc { margin-top: 0; padding-top: .75rem; /* 9 Dec 2026: the first line stands clear of the open summary's focus ring */ padding-bottom: 1.5625rem; border-top: 0; }
 @media (prefers-reduced-motion: reduce) {
   [data-reveal].will-reveal:not(.is-in) { opacity: 1; transform: none; }
   .badge i { animation: none; }

@@ -51,6 +51,7 @@
   if (!cv || !stage || !window.WebGLRenderingContext) { fallback(); return; }
   root.classList.add('story-ready');
   const stackedMQ = window.matchMedia('(max-width: 639.98px), (max-aspect-ratio: 23/20)');
+  const framedMQ = window.matchMedia('(min-width: 961px) and (min-aspect-ratio: 23/20)'); // home.css: the film's frame stands beside the copy
   const LITE = stackedMQ.matches || Math.min(window.innerWidth, window.innerHeight) < 640;
 
   const SCENES = ['Infrastructure', 'The work', 'The stack', 'The swarm', 'The proof'];
@@ -983,13 +984,18 @@
       if (!i) {
         // phones and portrait screens (5 Dec 2026): the film's play mark sits on the globe, and the film opens in front of it
         // when asked for (home.css .hero-video.is-over). Centre and width come from the free area above the copy.
-        const b0 = beats[0], v = b0 && b0.querySelector('.hero-video'), over = !!(v && stacked && !tiny && !frameTiny[0] && b0.offsetParent);
+        // 9 Dec 2026: the same on a wide window too narrow for the frame beside the copy (a phone held sideways, a small
+        // window): the globe moves into the free area right of the copy and carries the play mark
+        const b0 = beats[0], v = b0 && b0.querySelector('.hero-video'), side = !stacked && !framedMQ.matches;
+        const over = !!(v && (stacked || side) && !tiny && !frameTiny[0] && b0.offsetParent);
         if (v) {
           v.classList.toggle('is-over', over);
           if (over) {
-            const w = Math.round(Math.min(x1 - x0 - gutter, 640, (y1 - y0 - 44) * 16 / 9));
-            v.style.setProperty('--hv-x', Math.round((x0 + x1) / 2 - b0.offsetLeft - b0.offsetParent.offsetLeft) + 'px');
-            v.style.setProperty('--hv-y', Math.round((y0 + y1) / 2 - b0.offsetTop) + 'px');
+            let ax0 = x0, ax1 = x1, ay0 = y0, ay1 = y1, pad = gutter;
+            if (side) { ax0 = Math.min(br.r + 24, W * 0.56); ax1 = W - gutter; ay0 = navH + 10; ay1 = H - barH - 6; pad = 0; cx = (ax0 + ax1) / 2; cy = (ay0 + ay1) / 2; }
+            const w = Math.round(Math.min(ax1 - ax0 - pad, 640, (ay1 - ay0 - 44) * 16 / 9));
+            v.style.setProperty('--hv-x', Math.round((ax0 + ax1) / 2 - b0.offsetLeft - b0.offsetParent.offsetLeft) + 'px');
+            v.style.setProperty('--hv-y', Math.round((ay0 + ay1) / 2 - b0.offsetTop) + 'px');
             v.style.setProperty('--hv-w', Math.max(w, 200) + 'px');
           }
         }
@@ -1665,7 +1671,7 @@
   let shownLeaving = null, paperCapH = 0;
   const shown = beats.map(() => ({ op: '', tr: '', on: null, eo: '', w: '', bo: '' }));
   const beatLinks = beats.map(b => Array.from(b.querySelectorAll('a[href], button')));
-  const unseen = (el) => !tiny && !!el.closest('.beat .body-lg') && (short || el.closest('.beat').classList.contains('is-tight'));
+  const unseen = (el) => !tiny && !!el.closest('.beat .body-lg') && el.closest('.beat').classList.contains('is-tight');
   let shownIdx = -1, shownAt = -2, shownScrolled = null, shownBar = '', shownPaper = '', shownFill = [];
   let paperH = 0, relay0 = false, relayReady = false, shownBarOff = null;
   let fadeT = 0, copyX = 0, fading = false, kF = 1;
