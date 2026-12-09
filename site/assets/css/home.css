@@ -348,7 +348,7 @@ body[data-page="home"] .hero-stats span span { display: inline; margin: 0; }
 body[data-page="home"] .hero-stats .live { margin: 0 .5em 0 0; vertical-align: .08em; }
 body[data-page="home"] .hero-stats .hs-sep { display: none; }
 body[data-page="home"] .hero-stats .hs-l2 { display: block; }
-@media (min-width: 961px) and (min-aspect-ratio: 23/20) { body[data-page="home"] .hero-stats { grid-template-columns: auto auto auto 1fr; column-gap: 1.1875rem; width: fit-content; max-width: min(60%, 45rem); } body[data-page="home"] .hero-stats .hs-l2 { white-space: nowrap; } }
+@media (min-width: 961px) and (min-aspect-ratio: 23/20) { body[data-page="home"] .hero-stats { grid-template-columns: auto auto auto 1fr; column-gap: 1.0625rem; /* 9 Dec 2026: was 1.1875rem; IBM Plex Sans sets the four labels 5 px wider than Inter did, and at 1440 px the row passed 56% of the window, the line the globe and the film keep clear. 2 px off each gap gives the row the width it had */ width: fit-content; max-width: min(60%, 45rem); } body[data-page="home"] .hero-stats .hs-l2 { white-space: nowrap; } }
 @media (min-width: 600px) and (max-aspect-ratio: 23/20) { body[data-page="home"] .hero-stats { grid-template-columns: auto auto auto 1fr; column-gap: 1.5rem; } body[data-page="home"] .hero-stats .hs-l2 { white-space: nowrap; } }
 @media (min-width: 961px) and (min-aspect-ratio: 23/20), (min-width: 600px) and (max-aspect-ratio: 23/20) {
   body[data-page="home"] .hero-stats > div:last-child { padding-left: .5rem; }
