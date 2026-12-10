@@ -107,7 +107,7 @@
   background-image: radial-gradient(circle at 31% 42%, rgba(245, 242, 236, .62) .0375rem, transparent .08125rem), radial-gradient(circle at 74% 17%, rgba(245, 242, 236, .5) .0375rem, transparent .08125rem),
     radial-gradient(circle at 12% 81%, rgba(245, 242, 236, .44) .0375rem, transparent .08125rem), radial-gradient(circle at 58% 66%, rgba(245, 242, 236, .56) .0375rem, transparent .08125rem),
     radial-gradient(circle at 88% 93%, rgba(245, 242, 236, .4) .0375rem, transparent .08125rem);
-  background-size: 1.4375rem 1.8125rem, 2.3125rem 1.9375rem, 2.5625rem 2.9375rem, 3.3125rem 2.6875rem, 3.8125rem 4.1875rem;
+  background-size: 1.4375rem 1.8125rem, 2.3125rem 1var(--fs-small), 2.5625rem 2var(--fs-small), 3.3125rem 2.6875rem, 3.8125rem 4.1875rem;
   -webkit-mask-image: linear-gradient(to top, #000, rgba(0, 0, 0, .35) 5.625rem, transparent 14.375rem); mask-image: linear-gradient(to top, #000, rgba(0, 0, 0, .35) 5.625rem, transparent 14.375rem); }
 .arch-field .af-dn { top: var(--seam, 50%); bottom: 0; opacity: .5;
   background-image: radial-gradient(circle, rgba(245, 242, 236, .42) .04375rem, transparent .075rem); background-size: 1rem 1rem; background-position: calc(var(--cx, 50%) - .5rem) 0;
@@ -198,21 +198,90 @@
 .arch-svg text.af-t { font: 400 var(--fs-small)/1 var(--sans); letter-spacing: 0; text-transform: none; fill: var(--khaki); } /* hc1: the floor under the narrow drawing is a drawing's annotation (the plate register), as the wide floor row */
 .arch.is-wide .arch-svg text.ap-num, .arch.is-wide .arch-svg text.af-t { display: none; }
 
-/* ---------- Platform §05, Deployment: three spec columns, each under a static plate ---------- */
-.dpl { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); } /* its gaps are platform.css's (#mcp, the one user) */
-.dpl-col { min-width: 0; }
-.dpl-plate { width: 100%; max-width: 25rem; margin: 0 0 1.375rem; }
-.dpl-plate .dp-tick { stroke-opacity: .42; } /* scale ticks and sleepers: solid, quieter than the lines they measure */
-.dpl-col .n { display: flex; justify-content: space-between; gap: .75rem; padding-top: 1rem; border-top: var(--hair) solid var(--line-strong); font-family: var(--mono); font-size: var(--fs-label); letter-spacing: .12em; color: var(--fg-3); }
-.dpl-col h3 { margin: 1.375rem 0 .75rem; font-weight: 400; }
-.dpl-col p { max-width: 46ch; font-size: var(--fs-small); color: var(--fg-2); }
-@media (min-width: 601px) and (max-width: 960px) { /* hc5: to 960 px; from 961 px Platform's §04 is the ruled row of three (platform.css) */
-  .dpl { grid-template-columns: minmax(0, 1fr); }
-  .dpl-col { display: grid; grid-template-columns: minmax(0, 21.25rem) minmax(0, 1fr); grid-template-rows: auto auto 1fr; column-gap: clamp(1.5rem, 4vw, 3rem); }
-  .dpl-plate { grid-column: 1; grid-row: 1 / -1; align-self: start; margin: 0; } /* its box is the drawing's: the labels are placed in it */
-  .dpl-col > :not(.dpl-plate) { grid-column: 2; }
+/* ---------- Platform §04, Deployment (10 Dec 2026): an open row of three, each part named above its plate; the dedicated
+   server is the large one (44 / 28 / 28). Plates are paper on the paper-2 chapter; ink lines, 15 px labels ---------- */
+.dpl { display: grid; row-gap: 2rem; border-top: var(--hair) solid var(--line-strong); }
+.dpl-col { display: grid; grid-template-rows: auto 1fr; row-gap: 0; min-width: 0; padding-top: 1.125rem; }
+.dpl-col h3 { margin: 0 0 1.125rem; font-weight: 400; }
+.dpl-plate { display: grid; place-items: center; padding: 1.75rem 0; background: var(--paper); }
+.dpl-plate > svg, .dpl-plate > .hp-labs { grid-area: 1 / 1; width: 92%; }
+.dpl-plate > .hp-labs { position: relative; inset: auto; aspect-ratio: 300 / 112; }
+.dpl-plate .hp-lab { transform: translate(var(--tx, 0%), var(--ty, 0%)); font-size: var(--fs-small); }
+.dpl-plate :is(.hp-i, .hp-h) { stroke-opacity: 1; stroke-width: calc(1.25 * var(--stroke)); }
+.dpl-plate .hp-strong { stroke-width: calc(1.5 * var(--stroke)); }
+.dpl-plate .hp-fine { stroke-opacity: .7; }
+.dpl-plate .dp-tick { stroke-opacity: .5; stroke-width: var(--stroke); }
+.dpl-plate .hp-rec { fill-opacity: 1; }
+@media (min-width: 601px) { .dpl { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: clamp(1.25rem, 2.4vw, 2.25rem); } .dpl-col:first-child { grid-column: 1 / -1; } }
+@media (min-width: 961px) {
+  .dpl, #mcp .ch-head { display: grid; grid-template-columns: minmax(0, 42fr) minmax(0, 29fr) minmax(0, 29fr); column-gap: clamp(1.25rem, 2.4vw, 2.25rem); }
+  .dpl { grid-template-rows: auto auto; }
+  .dpl-col, .dpl-col:first-child { grid-column: auto; grid-row: span 2; grid-template-rows: subgrid; }
+  #mcp .ch-head { align-items: end; }
+  #mcp .ch-line { grid-column: 2 / -1; margin: 0 0 .35em; }
 }
-@media (max-width: 600px) { .dpl { grid-template-columns: minmax(0, 1fr); } .dpl-plate { max-width: 20rem; margin-bottom: 1.125rem; } }
+
+/* ---------- Platform §03, §05 (10 Dec 2026): the pipeline on a full-width plate under a split head; the mode dial on a plate
+   beside the head and the table, the modes set as a register. Paper-3 plates, shapes filled paper, ink lines ---------- */
+:is(#pipeline, #mcp, #modes, #marketplace) { --ch-gap: clamp(1.75rem, 3vw, 2.75rem); }
+#pipeline .pipe-fig { padding: clamp(1rem, 2.6vw, 2.25rem) clamp(.75rem, 3.4vw, 3rem) clamp(.75rem, 2vw, 1.5rem); background: var(--paper-3); }
+#pipeline .lc-pipe > .figure-cap { margin-top: .875rem; }
+#pipeline .lcp :is(.ln, .cp, .cpk, .bd, .rec, .ap, .blk:not(.blk--dim)) { opacity: 1; }
+#pipeline .lcp :is(.ln, .cp, .cpk) { stroke-width: calc(1.25 * var(--stroke)); }
+#pipeline .lcp :is(.ln, .bd) { fill: var(--paper); }
+#pipeline .lcp :is(.bd, .ap) { stroke-width: var(--stroke-2); }
+#pipeline .lcp .rec { stroke-width: calc(1.5 * var(--stroke)); }
+#pipeline .lcp .ln3 { opacity: .5; }
+#pipeline .lcp .tk2 { opacity: .65; }
+#modes .modes-head { margin-bottom: var(--ch-gap); }
+#modes .sec-plate--dial { position: relative; align-items: center; justify-content: center; padding: 2.25rem 1rem 3.25rem; background: var(--paper-3); }
+#modes .sec-plate--dial > .hp-art { max-width: 27rem; }
+#modes .sec-plate--dial > .hp-cap { position: absolute; left: 1.125rem; bottom: .875rem; margin: 0; }
+#modes .sp-face { fill: var(--paper); stroke-opacity: 1; stroke-width: calc(1.5 * var(--stroke)); }
+#modes .sp-ptr { stroke-opacity: 1; stroke-width: var(--stroke-2); }
+#modes .hp-ap { stroke-opacity: .7; }
+#modes .sec-plate--dial .hp-lab { font-size: var(--fs-small); color: var(--fg); }
+#modes .ledger .lab { font: 400 var(--fs-heading)/1.2 var(--serif); letter-spacing: var(--track-heading); }
+@media (min-width: 601px) {
+  #modes > .container { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); grid-template-rows: auto 1fr; column-gap: var(--col-gap, clamp(1rem, 2.2vw, 2rem)); }
+  #modes .modes-body { display: contents; }
+  #modes .ch-head { grid-column: 1 / span 7; align-self: center; }
+  #modes .modes-body > .sec-plate--dial { grid-column: 8 / -1; grid-row: 1; width: auto; margin: 0 0 var(--ch-gap); }
+  #modes .modes-body > .ledger-wrap { grid-column: 1 / -1; grid-row: 2; }
+  #modes .ledger td { padding-block: 1.125rem; vertical-align: baseline; font-size: var(--fs-small); }
+}
+@media (min-width: 961px) {
+  #pipeline .ch-head { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); column-gap: var(--col-gap, clamp(1rem, 2.2vw, 2rem)); align-items: end; }
+  #pipeline .ch-line { margin: 0 0 .35em; }
+  #pipeline .pipe-svg text.pp-l { font-size: calc(1.14 * var(--pu)); }
+}
+@media (min-width: 1100px) {
+  #modes .ch-head { align-self: start; }
+  #modes .modes-body > .sec-plate--dial { grid-row: 1 / span 2; margin: 0; }
+  #modes .modes-body > .ledger-wrap { grid-column: 1 / span 7; align-self: end; }
+}
+@media (max-width: 960px) { #pipeline .pipe-fig { aspect-ratio: auto; } #pipeline .pipe-svg { margin-bottom: calc(-34 / 1200 * 100%); } }
+
+/* ---------- Platform §06, Third parties (10 Dec 2026): the copy beside its plate; the plate's two halves stacked at every
+   width (supply and the stack above, the record line and its readers below), on paper, in ink and khaki ---------- */
+@media (max-width: 600px) {
+  #pipeline .lane-v--pipe { --lc-ground: var(--paper); isolation: isolate; }
+  #pipeline .lane-v--pipe::before { content: ""; position: absolute; z-index: -1; inset: 0 auto 0 0; width: calc(var(--lv-gw) + 1.5rem); background: var(--paper-3); }
+}
+#marketplace .sec-plate--market { margin: 0; }
+#marketplace .sp-panels { grid-template-columns: minmax(0, 1fr); row-gap: 0; padding: 2.75rem clamp(1rem, 3.4vw, 2.75rem) clamp(1.25rem, 3.4vw, 2.75rem); background: var(--paper); }
+#marketplace .sp-half + .sp-half { margin-top: calc(-130% / 6); }
+#marketplace .sp-half .hp-lab--khaki { transform: translate(0, calc(-100% - .625em)); font-size: var(--fs-small); }
+#marketplace .hp-h { stroke-opacity: .9; stroke-width: calc(1.25 * var(--stroke)); }
+#marketplace .hp-h.hp-strong { stroke-opacity: 1; stroke-width: calc(1.5 * var(--stroke)); }
+#marketplace .hp-h.hp-faint { stroke: currentColor; stroke-opacity: .4; }
+#marketplace .hp-rec { fill-opacity: 1; }
+#marketplace .hp-k { stroke-width: calc(2 * var(--stroke)); stroke-dasharray: 0 calc(6.5 * var(--dash-u)); stroke-opacity: 1; }
+#marketplace .sp-kb circle, #marketplace .sp-rail { stroke-width: calc(1.5 * var(--stroke)); }
+@media (min-width: 961px) {
+  #marketplace > .container { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 8fr); column-gap: clamp(2rem, 4vw, 3.5rem); align-items: start; }
+  #marketplace .ch-head { margin: 0; }
+}
 
 @media (prefers-reduced-motion: reduce) {
   .arch-layer, .arch-layer::before, .arch-layer::after, .arch-motion { transition: none; }
