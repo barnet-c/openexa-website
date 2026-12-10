@@ -152,6 +152,22 @@ body[data-page="home"] :is(#lifecycles, #economics) { --ch-gap: clamp(1.75rem, 3
   .lc-reg > li { padding-block: .25rem; }
   .lc-next .ch-note { margin-top: clamp(1.125rem, 1.7vw, 1.5rem); }
 }
+/* 01, the record strip (10 Dec 2026, candidate): the live lifecycle's proof in three figures from the one session record */
+.lc-proof { margin-top: clamp(2.5rem, 5vw, 4.5rem); padding-top: clamp(1.25rem, 2vw, 1.75rem); border-top: var(--hair) solid var(--line-strong); }
+.lc-figs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.5rem clamp(1.5rem, 4vw, 4rem); margin: 0; }
+.lc-figs > div { display: flex; flex-direction: column; justify-content: space-between; gap: 1rem; }
+.lc-figs dt { max-width: 24ch; font-size: var(--fs-body); line-height: 1.35; color: var(--fg-2); text-wrap: balance; }
+.lc-figs dd { margin: 0; font: 400 clamp(3.5rem, 7vw, 6.25rem)/.86 var(--serif); letter-spacing: -.03em; font-variant-numeric: lining-nums tabular-nums; color: var(--fg); }
+.lc-figs dd i { margin: 0 .08em; font-style: normal; color: var(--fg-3); }
+.lc-proof-q { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: .75rem 2rem; margin: clamp(1.5rem, 2.6vw, 2.25rem) 0 0; font-size: var(--fs-small); line-height: 1.45; color: var(--fg-3); }
+.lc-proof-q .link-arrow { font-size: var(--fs-small); }
+@media (max-width: 760px) {
+  .lc-figs { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .lc-figs > div { flex-direction: row; align-items: center; padding: .875rem 0; border-bottom: var(--hair) solid var(--line); }
+  .lc-figs > div:first-child { padding-top: 0; }
+  .lc-figs dt { max-width: 18ch; }
+  .lc-figs dd { font-size: clamp(2.75rem, 13vw, 3.5rem); }
+}
 @media (max-width: 600px) {
   .lc-live-txt { grid-template-columns: minmax(0, 1fr); row-gap: .5rem; }
   .lc-plate { width: 86%; }
