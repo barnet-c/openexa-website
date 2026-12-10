@@ -48,7 +48,10 @@
 .nf-plate .nf-ahead { opacity: .55; }
 .nf-plate .nf-ahead .ln { stroke-dasharray: calc(2 * var(--dash-u)) calc(4 * var(--dash-u)); }
 .nf-plate .nf-rest { stroke: currentColor; stroke-dasharray: calc(2 * var(--dash-u)) calc(4 * var(--dash-u)); opacity: .45; }
-.nf-plate .nf-rail { stroke: currentColor; stroke-width: var(--stroke); }
+.nf-plate .nf-rail { stroke: currentColor; stroke-width: calc(var(--stroke) * 1.5); }
+/* 10 Dec: the engraving a step heavier, as Home's ring (lines at 1.25, the dot fields and the gates' faces clearer) */
+.nf-plate :is(.ln, .ln2, .tk, .tk2) { stroke-width: calc(var(--stroke) * 1.25); }
+.nf-plate .ln { opacity: .95; } .nf-plate .ln2 { opacity: .7; } .nf-plate .tk { opacity: .8; } .nf-plate .tk2 { opacity: .62; }
 .nf-plate .nf-o, .nf-plate .nf-tok { fill: currentColor; }
 .nf-plate .nf-tok { opacity: 0; } /* the proposal itself shows only while it walks */
 .nf-plate .nf-rj { stroke: var(--reject); stroke-width: var(--stroke-2); }

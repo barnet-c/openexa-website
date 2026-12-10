@@ -195,8 +195,8 @@ SMALL = (160, 320)
 # with the window (site.css: root 100vw / 120), so 6rem is 5vw and 4rem 3.34vw there (award a2: rem inside sizes is
 # 16 px, so at 3840 the team got the 160w file for a 192 px circle). Each list says its own size, so an advisor on a
 # 2x laptop or a 3x phone takes the 160w file (it took the 320w).
-SIZES = "(max-width: 600px) 64px, (max-width: 1024px) 80px, (min-width: 1921px) 5vw, 96px"
-SIZES_ADV = "(max-width: 600px) 48px, (max-width: 960px) 56px, (min-width: 1921px) 3.34vw, 64px"
+SIZES = "(max-width: 600px) 80px, (max-width: 960px) 96px, (min-width: 1921px) 6.67vw, 128px"
+SIZES_ADV = "(max-width: 600px) 56px, (max-width: 960px) 64px, (min-width: 1921px) 4.17vw, 80px"
 def subject(path):
     im = Image.open(path).convert("RGBA"); box = im.getchannel("A").point(lambda v: 255 if v > 12 else 0).getbbox()
     return im, box

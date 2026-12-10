@@ -29,12 +29,12 @@
 /* ---------- research index: the shelf (the list, and the plate that shows the pointed note's figure) ---------- */
 .rs-shelf { position: relative; --rs-gap: clamp(1rem, 2.2vw, 2rem); }
 .rs-shelf + .section { border-top: var(--hair) solid var(--line); }
-/* r2/cut/a1: the two research notes and the series are one contents page, one row rhythm; the series opens on a
-   stronger rule */
-.rs-shelf > #series { border-top: 0; padding-top: 0; }
+/* 10 Dec 2026 (overnight UI): the two parts have their heads again (the site's chapter step), each over its register;
+   one shelf still: no rule between them, the plate beside both */
+.rs-shelf > .section { --ch-gap: clamp(1.75rem, 3vw, 2.75rem); }
+.rs-shelf > #series { border-top: 0; padding-top: clamp(3.5rem, 6vw, 5.5rem); }
 .rs-shelf > #notes { padding-bottom: 0; }
-.rs-shelf > #notes .post:last-child { border-bottom: 0; } /* the series opens on its own rule */
-.rs-shelf > #series .posts-list { border-top-color: var(--line-strong); }
+.rs-shelf .posts-list { border-top-color: var(--line-strong); }
 /* r5 (r5-art moderate): display heads break between phrases (build_research PH), as Home's do. A phrase is one unit
    that wraps inside itself only where its column is narrower than it, so no zoom or text size scrolls sideways */
 :is(.research-page, .article-page) :is(h1, h2, h3) .ph { display: inline-block; baseline-source: first; } /* the ten titles too (PHRASES); hc23: a phrase wrapping inside itself (row 04 at 320) keeps the numeral on its first line */
@@ -56,7 +56,7 @@
 /* one number per row (E-5), set like a contents page: the numeral, the title's first line and the read time share one
    baseline; the section head above says the kind (Research notes · The series), so the rows do not repeat it */
 .research-page .posts-list .post > a { align-items: baseline; }
-.research-page .post-n { padding-top: 0; }
+.research-page .post-n { padding-top: 0; font: 500 var(--fs-small)/1.4 var(--mono); letter-spacing: .02em; } /* the register's numeral (UI direction 6) */
 .research-page .post-meta { padding-top: 0; }
 /* hc3: a subtitle is Inter (the serif only at display sizes): the caption step in a row or a card, the text's under a title */
 .research-page .post-main h3 .title-sub, .article-page .pager-card h3 .title-sub { display: block; margin-top: .5rem; font: 400 var(--fs-small)/1.4 var(--sans); letter-spacing: 0; color: var(--fg-3); }
@@ -77,13 +77,13 @@
      left, the hedge right, one baseline); it changes with the note, pointed at, focused or scrolled to */
   .research-page .rs-cap { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: .25rem 1.5rem; } /* (0,2,0): after the stacked .figcap grid */
   .rs-cap .figcap-h { flex-basis: 100%; } /* integrate hc6 (system's HC6 item 2 request): the stamp's one slot, the line under the title at the left (was margin-left: auto, the far end) */
-  .research-page .posts-list .post > a { grid-template-columns: 3.5rem minmax(0, 1fr) auto; gap: 1.25rem; }
+  .research-page .posts-list .post > a { grid-template-columns: 2.25rem minmax(0, 1fr) auto; gap: 1.25rem; }
   .research-page .post-main h3 { max-width: 31ch; } /* hc29: 1ch wider for --track-heading (system's request), note 10's second line whole again */
 }
 @media (scripting: enabled) and (min-width: 760px) and (max-width: 1023.98px) {
   .research-page .posts-list .post > a { grid-template-columns: 2.5rem minmax(0, 1fr); gap: .875rem; }
   .research-page .post-meta { grid-column: 2; padding-top: 0; }
-  .research-page :is(.post-main h3, .post-n) { font-size: 1.45rem; } /* a3: the numeral at the title's size (21.6 beside 23.2) */
+  .research-page .post-main h3 { font-size: 1.45rem; }
   .rs-stage { aspect-ratio: 1; }
 }
 /* phones: the plate is a strip pinned to the foot of the screen while the list is read; it settles after the last note.
@@ -119,13 +119,15 @@
 @media (scripting: enabled) and (max-width: 759.98px) and (min-height: 560px) {
   .research-page .posts-list .post > a { scroll-margin-bottom: calc(var(--rs-strip-h, 3.5rem) + 1rem); }
 }
-/* phones, with or without JavaScript: the read time and the arrow sit in the margin under the numeral, so each row is
-   a line shorter (a contents page's marginal figure, not a fifth line under the dek) */
+/* phones, with or without JavaScript (10 Dec 2026): the numeral and the read time on one line, the title under it at
+   the row's full width, the arrow at the far edge (they stood in a 44 px side rail that took the title's width) */
 @media (max-width: 759.98px) {
-  .research-page .posts-list .post > a { grid-template-columns: 2.75rem minmax(0, 1fr); grid-template-rows: auto 1fr; row-gap: .625rem; }
-  .research-page .post-n { grid-area: 1 / 1; }
-  .research-page .post-main { grid-area: 1 / 2 / span 2; }
-  .research-page .post-meta { grid-area: 2 / 1; align-self: start; flex-direction: column; align-items: flex-start; gap: .25rem; }
+  .research-page .posts-list .post > a { grid-template-columns: auto minmax(0, 1fr) 1.125rem; gap: .375rem .5rem; }
+  .research-page .post-meta { display: contents; }
+  .research-page .post-meta > span { grid-area: 1 / 2; }
+  .research-page .post-meta > span::before { content: "·"; margin-right: .5rem; }
+  .research-page .post-meta .arr { grid-area: 1 / 3 / span 2; align-self: center; }
+  .research-page .post-main { grid-area: 2 / 1 / auto / 3; }
   /* a wrapped arrow link keeps its arrow after the last word, not stranded at the right edge */
   .research-page .row-links .link-arrow { display: inline; line-height: 1.6; }
   .research-page .row-links .link-arrow .arr { display: inline; vertical-align: -.125rem; margin-left: .35em; }
@@ -219,6 +221,14 @@
   .rs-coll a:hover h3 { color: var(--accent); }
 }
 .rs-blog-side .row-links { margin-top: 1.75rem; gap: .875rem 2rem; }
+/* 10 Dec 2026: the close on phones: the first demo across the row at 48 px, the other two side by side under it, a
+   smaller globe under them (the third button wrapped alone over 175 px of empty field). site.css draws the band */
+@media (max-width: 600px) {
+  body[data-page="research"] .cta-band { --gw: 40vw; --gx: -8vw; --gy: -19vw; padding-block: 3.5rem 5.25rem; }
+  body[data-page="research"] .cta-band .row { display: grid; grid-template-columns: 1fr 1fr; gap: .75rem; margin-top: 1.75rem; }
+  body[data-page="research"] .cta-band .btn { min-height: 3rem; justify-content: center; padding-inline: .5rem; }
+  body[data-page="research"] .cta-band .btn:first-child { grid-column: 1 / -1; }
+}
 @media (max-width: 960px) { .rs-blog { row-gap: 1.75rem; } .rs-coll a { padding-block: 1.125rem; } }
 /* phones: one shape for the three rows: the title, its size under it, the arrow at the right edge */
 @media (max-width: 600px) {
@@ -338,6 +348,20 @@
 /* the end matter keeps the text's measure: its rules stop where the lines stop */
 .article-page .article > :is(.article-end, .note-run, .note-disc) { max-width: 39.2rem; }
 .article-page .pager-card h3 .t-head { display: block; }
+/* 10 Dec 2026 (overnight UI): the ending is one ruled row, no boxes: two equal halves, both titles
+   at the item step (the blind review, 10 Dec: the two must read as a pair); the green rule draws on the band's top edge. The same block stands in blog.css
+   (verify_editorial: the notes and the posts end one way) */
+.article-page .section--tight { --pg: clamp(2.5rem, 3.4vw, 3rem); padding-block: var(--pg); }
+.article-page .pager { grid-template-columns: repeat(2, minmax(0, 1fr)); border: 0; }
+.article-page .pager-card { padding: 0 clamp(1.25rem, 2.6vw, 2.5rem) 0 0; background: none; border: 0; }
+.article-page .pager-card::before { top: calc(-1 * var(--pg) - var(--hair)); }
+.article-page .pager-card.next { padding: 0 0 0 clamp(1.25rem, 2.6vw, 2.5rem); border-left: var(--hair) solid var(--line-strong); }
+.article-page .pager-card h3 { font-size: var(--fs-item); line-height: 1.14; }
+@media (max-width: 700px) {
+  .article-page .pager { grid-template-columns: 1fr; row-gap: 1.5rem; }
+  .article-page .pager-card.next { padding: 1.5rem 0 0; border-left: 0; border-top: var(--hair) solid var(--line-strong); }
+  .article-page .pager-card.next::before { top: calc(-1 * var(--hair)); }
+}
 .note-disc a { border-bottom: var(--hair) solid var(--line-strong); transition: border-color .25s var(--ease); white-space: nowrap; }
 @media (hover: hover) { .note-disc a:hover { border-color: var(--fg); } }
 @media (hover: hover) {
