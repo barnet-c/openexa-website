@@ -112,43 +112,50 @@ body[data-page="home"] .beat-0 .hero-sub + .hero-cta { margin-top: clamp(1.625re
 
 @media (hover: hover) and (pointer: fine) { body[data-page="home"] .story-stage.is-grab { cursor: grab; } body[data-page="home"] .story-stage.is-grabbing { cursor: grabbing; user-select: none; } }
 
-/* 01 (hc30r HOME-3): under one green rule, what is live on the left and what is next on the right */
-.lc-two { border-top: calc(2 * var(--hair)) solid var(--accent); }
-.lc-live { --lc-pw: clamp(9rem, 14vw, 12.5rem); --lc-pt: clamp(1.5rem, 2.6vw, 2.5rem); position: relative; display: grid; grid-template-columns: var(--lc-pw) minmax(0, 1fr); grid-template-rows: 1fr auto auto auto 1fr; column-gap: clamp(1.75rem, 3.6vw, 3.75rem); padding: var(--lc-pt) 0; border-bottom: var(--hair) solid var(--line); }
-.lc-plate { grid-column: 1; grid-row: 1 / -1; align-self: center; display: block; width: 100%; height: auto; }
-.lc-plate .lc-r1 { stroke-width: var(--stroke-2); }
-.lc-plate .lc-pane { fill: var(--bg); fill-opacity: .8; stroke: currentColor; stroke-opacity: .55; stroke-width: var(--stroke); stroke-linejoin: round; }
+/* 01 (9 Dec 2026, overnight UI): under one green rule, the live lifecycle on a plate (7 of 12) and the five to come as a
+   numbered register beside it (5 of 12), its rows sharing the plate's height; the one statement set large under the plate */
+body[data-page="home"] :is(#lifecycles, #economics) { --ch-gap: clamp(1.75rem, 3vw, 2.75rem); }
+.lc-two { --lc-pt: clamp(1.25rem, 2.2vw, 2rem); border-top: calc(2 * var(--hair)) solid var(--accent); }
+.lc-live { position: relative; padding-top: var(--lc-pt); }
+.lc-stage { position: relative; display: grid; place-items: center; aspect-ratio: 16 / 9; background: var(--paper-3); }
+.lc-no { font: 500 var(--fs-small)/1 var(--mono); letter-spacing: .04em; font-variant-numeric: tabular-nums; color: var(--fg-3); }
+.lc-stage .lc-no { position: absolute; top: clamp(.75rem, 1.4vw, 1.125rem); left: clamp(.875rem, 1.5vw, 1.25rem); color: var(--fg-2); }
+.lc-plate { --lc-ground: var(--paper); display: block; width: 80%; height: auto; }
+.lc-plate .lc-r1 { stroke-width: calc(1.25 * var(--stroke-2)); }
+.lc-plate .lc-pane { fill: var(--paper); stroke: currentColor; stroke-width: calc(1.25 * var(--stroke)); stroke-linejoin: round; }
 @media (forced-colors: active) { .lc-plate .lc-pane { fill: Canvas; } }
 [data-reveal].will-reveal.is-in:not(.is-cut) .lc-plate .lc-pane.dr { animation-name: dr-in, lc-pane-in; }
 @keyframes lc-pane-in { from { fill-opacity: 0; } }
-.lc-plate .lc-mo { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; vector-effect: none; opacity: .55; }
-.lc-plate .lc-mo2 { opacity: .36; } .lc-plate .lc-mo3 { opacity: .2; }
+.lc-plate .lc-mo { fill: none; stroke: currentColor; stroke-width: 2.5; stroke-linecap: round; vector-effect: none; opacity: .9; }
+.lc-plate .lc-mo2 { opacity: .55; } .lc-plate .lc-mo3 { opacity: .3; }
 .lc-plate .lc-rec { fill: var(--accent); }
-.lc-live .h4 { grid-column: 2; grid-row: 2; margin: 0; max-width: 25ch; line-height: 1.15; color: var(--fg); }
+.lc-live-txt { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; column-gap: 1.5rem; margin-top: clamp(1.125rem, 1.7vw, 1.5rem); }
+.lc-live .h4 { margin: 0; line-height: 1.15; color: var(--fg); }
 .lc-live .h4 a { text-decoration: underline; text-decoration-color: transparent; text-decoration-thickness: var(--hair); text-underline-offset: .2em; transition: text-decoration-color var(--dur-feedback) var(--ease-out); }
+.lc-live .h4 a::before { content: ""; position: absolute; top: var(--lc-pt); left: 0; right: 0; aspect-ratio: 16 / 9; transition: background-color var(--dur-move) var(--ease); }
 .lc-live .h4 .arr { display: inline-block; width: .5em; height: .5em; margin-left: .3em; vertical-align: .08em; transition: transform var(--dur-move) var(--ease); }
-@media (hover: hover) { .lc-live .h4 a:hover { text-decoration-color: currentColor; } .lc-live .h4 a:hover .arr { transform: translateX(.2em); } }
-.lc-live-st { grid-column: 2; grid-row: 3; margin-top: .375rem; font-size: var(--fs-small); line-height: 1.3; color: var(--khaki-ink); }
-.lc-live-line { grid-column: 2; grid-row: 4; margin-top: 1rem; max-width: 36ch; font-size: var(--fs-body); line-height: 1.5; color: var(--fg-2); }
-.lc-reg { margin: 0; padding: 0; list-style: none; }
-.lc-reg > li { display: grid; grid-template-columns: 1.75rem minmax(0, 1fr) auto; column-gap: .875rem; align-items: baseline; padding: .875rem 0 .9375rem; border-bottom: var(--hair) solid var(--line); }
-.lc-reg .lc-ring { align-self: center; }
-.lc-reg .h4 { margin: 0; line-height: 1.15; color: var(--fg-2); }
-.lc-reg li > span { font-size: var(--fs-small); line-height: 1.3; color: var(--khaki-ink); white-space: nowrap; }
-@media (min-width: 761px) { .lc-live .h4 a::before { content: ""; position: absolute; top: 0; bottom: 0; left: 0; width: calc(var(--lc-pw) + 1rem); } }
+@media (hover: hover) { .lc-live .h4 a:hover { text-decoration-color: currentColor; } .lc-live .h4 a:hover .arr { transform: translateX(.2em); } .lc-live .h4 a:hover::before { background: rgba(14, 21, 18, .05); } }
+.lc-live-st { display: flex; align-items: center; gap: .5rem; margin: 0; font-size: var(--fs-small); line-height: 1.3; color: var(--fg-2); }
+.lc-live-st::before { content: ""; flex: none; width: .5rem; height: .5rem; border-radius: 50%; background: var(--accent); }
+.lc-live-line { grid-column: 1 / -1; margin: clamp(.875rem, 1.4vw, 1.25rem) 0 0; font: 400 clamp(1.75rem, 3.05vw, 2.75rem)/1.08 var(--serif); letter-spacing: var(--track-display); color: var(--fg); text-wrap: balance; }
+.lc-next { margin-top: clamp(1.75rem, 4vw, 2.5rem); }
+.lc-reg { margin: 0; padding: 0; list-style: none; border-top: var(--hair) solid var(--line-strong); }
+.lc-reg > li { display: grid; grid-template-columns: 2.125rem minmax(0, 1fr) auto; column-gap: .625rem; align-items: baseline; align-content: center; padding: .875rem 0 .9375rem; border-bottom: var(--hair) solid var(--line); }
+.lc-reg .h4 { margin: 0; line-height: 1.15; color: var(--fg); }
+.lc-reg .is-road .h4 { color: var(--fg-2); }
+.lc-reg li > span:last-child { font-size: var(--fs-small); line-height: 1.3; color: var(--khaki-ink); white-space: nowrap; }
 @media (min-width: 1000px) {
-  .lc-two { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); column-gap: clamp(3rem, 6vw, 6rem); }
-  .lc-live { --lc-pw: min(100%, clamp(17rem, 26vw, 25rem)); display: block; padding-bottom: 0; border-bottom: 0; }
-  .lc-plate { width: var(--lc-pw); margin-bottom: clamp(1.5rem, 2.4vw, 2.25rem); }
-  .lc-live .h4 a::before { top: var(--lc-pt); bottom: auto; width: var(--lc-pw); aspect-ratio: 200 / 112.3; }
-  .lc-reg > li { padding: 1.125rem 0 1.1875rem; }
+  .lc-two { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); grid-template-rows: auto auto; column-gap: clamp(2.5rem, 5vw, 4.5rem); }
+  .lc-live, .lc-next { display: grid; grid-row: span 2; grid-template-rows: subgrid; }
+  .lc-next { margin-top: 0; padding-top: var(--lc-pt); }
+  .lc-reg { display: grid; grid-auto-rows: minmax(0, 1fr); }
+  .lc-reg > li { padding-block: .25rem; }
+  .lc-next .ch-note { margin-top: clamp(1.125rem, 1.7vw, 1.5rem); }
 }
-@media (max-width: 760px) {
-  .lc-live { --lc-pw: 7.5rem; grid-template-rows: 1fr auto auto 1fr auto; column-gap: 1.125rem; padding: 1.375rem 0 1.25rem; }
-  .lc-plate { grid-row: 1 / 5; }
-  .lc-live-line { grid-column: 1 / -1; grid-row: 5; margin-top: 1.125rem; }
-  .lc-reg > li { grid-template-columns: 1.375rem minmax(0, 1fr) auto; column-gap: .75rem; padding: .75rem 0 .8125rem; }
-  .lc-reg .lc-ring { width: 1.375rem; height: 1.375rem; }
+@media (max-width: 600px) {
+  .lc-live-txt { grid-template-columns: minmax(0, 1fr); row-gap: .5rem; }
+  .lc-plate { width: 86%; }
+  .lc-reg > li { grid-template-columns: 1.75rem minmax(0, 1fr) auto; padding: .75rem 0 .8125rem; }
 }
 
 
@@ -229,6 +236,7 @@ body[data-page="home"] #economics .cost-row:first-child { padding-top: 0; }
    through the measured heights, in rem + vw, so a stand-in follows its chapter between the widths it was measured at.
    The lab's is everything but its stage (--cis) plus the stage as swarm.css sizes it (--cis-st) */
 body[data-page="home"] main > .story ~ section:not(.cta-band) { content-visibility: auto; contain-intrinsic-size: auto var(--cis, 46rem); }
+body[data-page="home"] main > #lifecycles, body[data-page="home"] main > #economics { content-visibility: visible; contain-intrinsic-size: none; } /* 9 Dec 2026: rebuilt; drawn from the start, so they need no stand-in */
 body[data-page="home"] #lifecycles { --cis: 43.611rem; } body[data-page="home"] #lc01 { --cis: 48.867rem; } body[data-page="home"] #economics { --cis: calc(31.528rem + 35vw); } body[data-page="home"] #governance { --cis: 51.156rem; } body[data-page="home"] #research { --cis: 36.944rem; }
 @media (min-width: 330.02px) { body[data-page="home"] #governance { --cis: 47.179rem; } body[data-page="home"] #research { --cis: 34.686rem; } }
 @media (min-width: 350.02px) { body[data-page="home"] #lifecycles { --cis: 38.956rem; } body[data-page="home"] #lc01 { --cis: 45.843rem; } body[data-page="home"] #governance { --cis: 46.03rem; } body[data-page="home"] #research { --cis: 32.427rem; } }
