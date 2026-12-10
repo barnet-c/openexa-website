@@ -343,47 +343,16 @@ body[data-page="home"] .beat-4 :is(.body-lg, .beat-more) { translate: 0 calc(var
 @media (forced-colors: active) and (prefers-color-scheme: light) { .story-gl, .story-2d { filter: invert(1) hue-rotate(180deg); } }
 
 body[data-page="home"] .hero-stats span { margin-top: .5rem; font: 400 var(--fs-small)/1.4 var(--sans); letter-spacing: 0; text-transform: none; color: rgba(245, 242, 236, .72); }
-body[data-page="home"] .hero-stats > div:last-child > span { text-wrap: balance; }
-body[data-page="home"] .hero-stats span span { display: inline; margin: 0; }
-body[data-page="home"] .hero-stats .live { margin: 0 .5em 0 0; vertical-align: .08em; }
-body[data-page="home"] .hero-stats .hs-sep { display: none; }
-body[data-page="home"] .hero-stats .hs-l2 { display: block; }
-@media (min-width: 961px) and (min-aspect-ratio: 23/20) { body[data-page="home"] .hero-stats { grid-template-columns: auto auto auto 1fr; column-gap: 1.0625rem; /* 9 Dec 2026: was 1.1875rem; IBM Plex Sans sets the four labels 5 px wider than Inter did, and at 1440 px the row passed 56% of the window, the line the globe and the film keep clear. 2 px off each gap gives the row the width it had */ width: fit-content; max-width: min(60%, 45rem); } body[data-page="home"] .hero-stats .hs-l2 { white-space: nowrap; } }
-@media (min-width: 600px) and (max-aspect-ratio: 23/20) { body[data-page="home"] .hero-stats { grid-template-columns: auto auto auto 1fr; column-gap: 1.5rem; } body[data-page="home"] .hero-stats .hs-l2 { white-space: nowrap; } }
-@media (min-width: 961px) and (min-aspect-ratio: 23/20), (min-width: 600px) and (max-aspect-ratio: 23/20) {
-  body[data-page="home"] .hero-stats > div:last-child { padding-left: .5rem; }
-  body[data-page="home"] .hero-stats > div:last-child > span { text-indent: calc(-.375rem - .375em); }
-  body[data-page="home"] .hero-stats > div:last-child .live { margin-right: .375em; }
-  body[data-page="home"] .hero-stats .hs-l2 { text-indent: 0; }
-}
-@media (min-width: 961px) and (max-width: 1279.98px) and (min-aspect-ratio: 23/20) { /* 9 Dec 2026: below 1280 px the row of four ran 65 px and more under the film; here the copy column holds three figures and the live lifecycle takes a line of its own, as on phones. From 1280 px the row of four stands as it was */
-  body[data-page="home"] .hero-stats { grid-template-columns: repeat(3, auto); justify-content: start; gap: .875rem 1.75rem; max-width: calc(54% - 1.5rem); }
-  body[data-page="home"] .hero-stats > div:last-child { grid-column: 1 / -1; display: flex; align-items: baseline; gap: .625rem; padding-left: 0; }
-  body[data-page="home"] .hero-stats > div:last-child > span { margin-top: 0; text-indent: 0; }
-  body[data-page="home"] .hero-stats > div:last-child .live { margin-right: .5em; }
-  body[data-page="home"] .hero-stats :is(.hs-sep, .hs-l2) { display: inline; }
-}
-@media (min-width: 600px) and (max-width: 960.98px) and (min-aspect-ratio: 23/20) {
-  body[data-page="home"] .hero-stats { grid-template-columns: repeat(3, auto); justify-content: start; gap: .875rem 1.75rem; }
-  body[data-page="home"] .hero-stats > div:last-child { grid-column: 1 / -1; display: flex; align-items: baseline; gap: .625rem; }
-  body[data-page="home"] .hero-stats > div:last-child > span { margin-top: 0; }
-  body[data-page="home"] .hero-stats :is(.hs-sep, .hs-l2) { display: inline; }
-}
+/* 9 Dec 2026 (owner): three figures. The fourth, "01 Lifecycle live", is gone from the hero; the proof scene carries it */
+@media (min-width: 961px) and (min-aspect-ratio: 23/20) { body[data-page="home"] .hero-stats { grid-template-columns: repeat(3, auto); justify-content: start; column-gap: 2.25rem; width: fit-content; max-width: min(60%, 45rem); } }
+@media (min-width: 600px) and (max-aspect-ratio: 23/20) { body[data-page="home"] .hero-stats { grid-template-columns: repeat(3, auto); justify-content: start; column-gap: 2.25rem; } }
+@media (min-width: 600px) and (max-width: 960.98px) and (min-aspect-ratio: 23/20) { body[data-page="home"] .hero-stats { grid-template-columns: repeat(3, auto); justify-content: start; gap: .875rem 1.75rem; } }
 @media (max-width: 599.98px) {
-  body[data-page="home"] .hero-stats { grid-template-columns: repeat(3, 1fr); gap: .625rem 1rem; }
-  body[data-page="home"] .hero-stats > div:last-child { grid-column: 1 / -1; display: flex; align-items: baseline; gap: .625rem; }
+  body[data-page="home"] .hero-stats { grid-template-columns: repeat(3, auto); justify-content: space-between; gap: .625rem 1rem; }
   body[data-page="home"] .hero-stats b { font-size: 1.45rem; }
   body[data-page="home"] .hero-stats span { margin-top: .3125rem; }
-  body[data-page="home"] .hero-stats > div:last-child span { margin-top: 0; }
-  body[data-page="home"] .hero-stats :is(.hs-sep, .hs-l2) { display: inline; }
 }
-@media (max-width: 389.98px) { body[data-page="home"] .hero-stats .hs-sep { display: none; } body[data-page="home"] .hero-stats .hs-l2 { display: block; } }
-@media (scripting: enabled) and (max-width: 599.98px) and (min-height: 740px) {
-  html:not(.no-webgl) body[data-page="home"] .beat-0 .hero-stats { display: grid; margin-top: .75rem; }
-  html:not(.no-webgl) body[data-page="home"] .beat-0 .hero-stats > div:not(:last-child) { display: block; }
-  html:not(.no-webgl) body[data-page="home"] .beat-0 .hero-stats b { font: 400 1.45rem/1 var(--serif); letter-spacing: var(--track-figure); }
-  html:not(.no-webgl) body[data-page="home"] .beat-0 .hero-stats .live { width: .375rem; height: .375rem; margin: 0 .5em 0 0; vertical-align: .08em; }
-}
+@media (scripting: enabled) and (max-width: 599.98px) and (min-height: 740px) { html:not(.no-webgl) body[data-page="home"] .beat-0 .hero-stats { display: grid; margin-top: .75rem; } }
 
 /* The hero video (beat 0): the intro film on the right of the opening scene, the globe centred behind it. It reads as one
    of the site's figures, not a YouTube card: a hairline frame, no shadow, the still toned into the scene's ink (its own

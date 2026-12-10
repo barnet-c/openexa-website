@@ -1975,7 +1975,7 @@ COUNT_ROWS = [  # page, viewport, the row's value cells, the record-derived cell
     # Platform's swarm row left the pages. The principle is unchanged: no figure ever shows a value it does not end on.
     # hc5 (integrate): Home §04's 3 and 5 left the site (HC5 item 2); Home's figures are the first screen's four (owner,
     # 2 Nov: exactly as v2 set them), read here in their place
-    ("index.html", (1440, 900), ".hero-stats b", ["5–50K", "90%", "6", "01"]),
+    ("index.html", (1440, 900), ".hero-stats b", ["5–50K", "90%", "6"]),
     ("company.html", (1440, 900), ".crew-stats b", ["3", "10", "100+"]),
 ]
 STATIC_TEXTS = """async (sel) => { const norm = s => s.replace(/\\s+/g, ' ').trim();

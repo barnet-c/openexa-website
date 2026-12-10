@@ -37,11 +37,10 @@
 .beat h2 .nb { white-space: nowrap; } /* 'One autonomous' stays on one line */
 .beat .body-lg { margin-top: 1.375rem; max-width: 46ch; } /* hc4: the lede step (--fs-body, .body-lg's), as the sub-line above it (was 1.04rem) */
 .beat .hero-cta { margin-top: 1.875rem; }
-.hero-stats { display: grid; grid-template-columns: 1fr 1fr .8fr 1.45fr; gap: 1.25rem; margin-top: 2.125rem; padding-top: 1.25rem; border-top: var(--hair) solid rgba(245, 242, 236, .14); max-width: min(52%, 40rem); }
+.hero-stats { display: grid; grid-template-columns: repeat(3, auto); justify-content: start; gap: 1.25rem 2rem; margin-top: 2.125rem; padding-top: 1.25rem; border-top: var(--hair) solid rgba(245, 242, 236, .14); max-width: min(52%, 40rem); }
 .hero-stats b { display: block; font-family: var(--serif); font-weight: 400; font-size: var(--fs-item); line-height: 1; letter-spacing: var(--track-figure); white-space: nowrap; }
 .hero-stats span { display: block; margin-top: .5625rem; font-family: var(--mono); font-size: var(--mono-tick); letter-spacing: .12em; text-transform: uppercase; color: rgba(245, 242, 236, .58); line-height: 1.4; }
 /* Lifecycle 01: a numeral like its neighbours, with the live dot */
-.hero-stats .live { display: inline-block; width: .375rem; height: .375rem; margin-left: .5625rem; border-radius: 50%; background: var(--signal-bright); vertical-align: .62em; animation: pulse 2s var(--ease-move) 3; } /* three beats, then still, as .badge i (WCAG 2.2.2; award a1: it was the one CSS animation on the site that never stopped) */
 /* the chapter mark: absent at rest; inside a hand-over the incoming scene's numeral rises above the copy column and rolls over */
 .story-num { position: absolute; left: var(--story-in-l); top: calc(var(--nav-h) + clamp(1rem, 4.5vh, 3rem)); opacity: 0; pointer-events: none; color: var(--paper); will-change: opacity, transform; }
 .story-num b, .story-num span { display: block; overflow: hidden; transform-origin: 0 0; }
@@ -142,7 +141,6 @@ button.story-lab:focus-visible { outline: var(--hair) solid var(--signal-bright)
   @media (prefers-reduced-motion: no-preference) { .story-bar .story-motion::before, .story-bar .story-motion::after { transition: clip-path var(--dur-move) var(--ease-out); } }
   @media (forced-colors: active) { .story-bar .story-motion::before, .story-bar .story-motion::after { forced-color-adjust: none; background: ButtonText; } }
 }
-.story.is-scrolled .hero-stats .live, .story.is-paused .hero-stats .live { animation-play-state: paused; } /* its loop (transform, opacity) stops once S0 has gone, and with Pause motion */
 /* the hand-off (hc29): §01 is the paper and rises over the stage; .story-paper, empty and unseen on Home, tracks its top (site.js, story.js) */
 .story-paper { position: absolute; left: 0; right: 0; bottom: 0; z-index: 4; height: 0; overflow: hidden; visibility: hidden; background: var(--paper); color: var(--ink); pointer-events: none; }
 .story-next-target:focus { outline: none; } /* the chapter the keys stepped into from the last scene: focus moves there, no ring on the section */
@@ -173,11 +171,6 @@ button.story-lab:focus-visible { outline: var(--hair) solid var(--signal-bright)
   html:not(.no-webgl) .beat .body-lg { font-size: .94rem; }
   html:not(.no-webgl) .beat h2 { font-size: clamp(1.7rem, 7vw, 2.2rem); }
   html:not(.no-webgl) .beat-0 .hero-stats { display: block; max-width: 100%; margin-top: 1rem; padding-top: .75rem; }
-  html:not(.no-webgl) .beat-0 .hero-stats > div:not(:last-child) { display: none; }
-  html:not(.no-webgl) .beat-0 .hero-stats > div:last-child { display: flex; align-items: baseline; gap: .625rem; }
-  html:not(.no-webgl) .beat-0 .hero-stats > div:last-child b { flex: none; font: 500 var(--mono-tick)/1.4 var(--mono); letter-spacing: .12em; color: var(--paper); }
-  html:not(.no-webgl) .beat-0 .hero-stats > div:last-child .live { width: .3125rem; height: .3125rem; margin-left: .4375rem; vertical-align: .15em; }
-  html:not(.no-webgl) .beat-0 .hero-stats > div:last-child span { margin-top: 0; }
 }
 @media (min-width: 600px) and (min-height: 740px) {
   html.story-compact:not(.no-webgl) .beat .body-lg { font-size: .94rem; }
@@ -290,7 +283,7 @@ button.story-lab:focus-visible { outline: var(--hair) solid var(--signal-bright)
   .beat-0 .hero-kicker { margin-bottom: .625rem; font-size: 1.02rem; }
   .beat-0 .hero-sub { margin-top: .75rem; font-size: clamp(.98rem, 2.6vw, 1.15rem); }
   .beat-0 .hero-cta, .beat .hero-cta { margin-top: 1.125rem; }
-  .hero-stats { max-width: 100%; grid-template-columns: repeat(4, auto); justify-content: space-between; gap: .75rem .875rem; margin-top: 1.125rem; padding-top: .875rem; }
+  .hero-stats { max-width: 100%; grid-template-columns: repeat(3, auto); justify-content: space-between; gap: .75rem .875rem; margin-top: 1.125rem; padding-top: .875rem; }
   .hero-stats b { font-size: clamp(1.15rem, 4.6vw, 1.6rem); }
   .hero-stats span { margin-top: .375rem; }
   .story-lab.gate .k { display: none; }
@@ -315,13 +308,13 @@ button.story-lab:focus-visible { outline: var(--hair) solid var(--signal-bright)
 @media (min-width: 600px) and (max-aspect-ratio: 23/20) { .story-lab { font-size: clamp(.625rem, .5rem + .4vw, .8rem); } }
 /* hc13r SYS-1: upright tablets' scene heads take the chapter step (38.4 px at 768-909), so Home has one H2 size there too */
 @media (min-width: 600px) and (max-aspect-ratio: 23/20) { .beat h2 { font-size: var(--fs-display); } }
-@media (max-width: 400px) { .hero-stats { grid-template-columns: repeat(2, auto); justify-content: start; gap: .75rem 1.625rem; } .story-lab.day { padding: .125rem 0; min-width: 0; } }
+@media (max-width: 400px) { .story-lab.day { padding: .125rem 0; min-width: 0; } }
 /* 400% zoom on a desktop */
 html.story-tiny .story .beat-0 { padding-top: calc(var(--nav-h) + 1.75rem); }
 html.story-tiny .story .beat [data-split] .wi { transform: none; }
 html.story-tiny .story .beat-0 .hero-kicker { display: block; }
 html.story-tiny .story .beat-0 .hero-stats { display: grid; }
-@media (prefers-reduced-motion: reduce) { .hero-stats .live { animation: none; } .story-lab, .story-leader, .story-node, .story-insp.is-on, .story-idx button, .story-idx button::after, .story-num i { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .story-lab, .story-leader, .story-node, .story-insp.is-on, .story-idx button, .story-idx button::after, .story-num i { transition: none; } }
 /* print: the overture prints as its static sequence, ink on white */
 @media print {
   .story-bar, .story-paper, .story-insp, .story-leaders { display: none !important; }

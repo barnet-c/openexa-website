@@ -20,7 +20,7 @@ def meta(s, name, prop=False):
     return m.group(1) if m else ""
 
 KIND = {"company.html": "AboutPage", "access.html": "ContactPage"}
-CRUMB = {"platform.html": "Platform", "lifecycles.html": "Lifecycles", "evidence.html": "Proof", "trust.html": "Trust & governance",
+CRUMB = {"platform.html": "Architecture", "lifecycles.html": "Lifecycles", "evidence.html": "Proof", "trust.html": "Trust & governance",
          "company.html": "Company", "access.html": "Request access"}
 def card_alt(s, name=""):
     """award a1: the share card's alt text describes the card (build_og.py): the page's headline, then its picture, the
