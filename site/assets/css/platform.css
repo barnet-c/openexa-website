@@ -504,9 +504,11 @@ body[data-page="platform"] main .layer p { text-wrap: pretty; }
 #lc01 .lane-v--steps { --lc-ground: var(--paper); isolation: isolate; }
 #lc01 .lane-v--steps::before { content: ""; position: absolute; z-index: -1; inset: 0 auto 0 0; width: calc(var(--lv-gw) + 2 * var(--lv-in, .5rem)); background: var(--paper-3); }
 #lc01 .lane-v--steps > li { min-height: 4rem; padding-bottom: .875rem; }
+@media (max-width: 600px) { #lc01 .lane-v--steps::before { content: none; } } /* blind review, 10 Dec: on phones the band ran into the step names; the drawings stand on the page there */
 #lc01 .lcp :is(.ln, .ln2) { opacity: 1; fill: var(--paper); stroke-width: calc(1.25 * var(--stroke)); }
 #lc01 .lcp :is(.tk, .tk2, .bead) { opacity: .8; }
 #lc01 .lcp .blk { opacity: 1; }
+#lc01 .lane-v--steps > li::before { opacity: .8; } /* the dotted spine reads on the band */
 
 @media (min-width: 601px) {
   #lc01 .lane-v--steps { --s: 1.25; --lv-in: 1.25rem; --lv-gw: calc(6.5rem * var(--s)); --lv-x: calc(3.25rem * var(--s)); --lv-cg: clamp(2.5rem, 3.4vw, 3.25rem); padding: 1.5rem 0 .5rem var(--lv-in); border-top: var(--hair) solid var(--line-strong); border-bottom: var(--hair) solid var(--line); }
