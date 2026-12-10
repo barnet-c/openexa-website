@@ -333,10 +333,10 @@
   .cost.is-dec .cost-blk :is(.is-gone, .is-rest, .is-part)::before { inset: calc(-1 * var(--hair)); box-shadow: none; opacity: clamp(0, (var(--t) * .875 + .125 - var(--scene-p)) * 9999, 1); }
   /* the word arrives when its row has emptied, in one step, by a clip (the scene rule: text never changes opacity on scroll; integrate hc30r) */
   .cost.is-dec .cost-db em { clip-path: inset(0 calc((1 - clamp(0, (var(--scene-p) - .9999) * 99999, 1)) * 100%) 0 0); }
-  /* the long rows empty in the middle of the screen; the last are done by the time the totals under them are well in view */
-  .cost.is-dec .pf-ck > div:nth-child(1) { --scene-range: cover 12% cover 52%; }
-  .cost.is-dec .pf-ck > div:nth-child(2) { --scene-range: cover 12% cover 46%; }
-  .cost.is-dec .pf-ck > div:nth-child(n + 3) { --scene-range: cover 9% cover 30%; }
+  /* 10 Dec 2026: the totals lead now, so each row has emptied by the time a reader stands on the section's heading */
+  .cost.is-dec .pf-ck > div:nth-child(1) { --scene-range: cover 8vh cover 30vh; }
+  .cost.is-dec .pf-ck > div:nth-child(2) { --scene-range: cover 6vh cover 24vh; }
+  .cost.is-dec .pf-ck > div:nth-child(n + 3) { --scene-range: cover 5vh cover 15vh; }
 } }
 /* until proof.js builds the rows the figure stands at their size (proofchart.css's holder, with this view's geometry) */
 @media (scripting: enabled) {

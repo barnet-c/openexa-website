@@ -430,16 +430,15 @@ html:active-view-transition-type(lift) .blog-page [style*="view-transition-name:
 .blog-article .article-end p a { display: inline-flex; align-items: center; gap: .3em; color: var(--fg); border-bottom: var(--hair) solid var(--line-strong); }
 .blog-article .article-end p a .arr { width: .8125rem; height: .8125rem; }
 @media (hover: hover) { .blog-article .article-end p a:hover { border-color: currentColor; } }
-/* 10 Dec 2026 (overnight UI): the ending is one ruled row, no boxes: the way back takes a third, the next read two thirds
-   with its title at the item step; the green rule draws on the band's top edge. The same block stands in research.css
+/* 10 Dec 2026 (overnight UI): the ending is one ruled row, no boxes: two equal halves, both titles
+   at the item step (the blind review, 10 Dec: the two must read as a pair); the green rule draws on the band's top edge. The same block stands in research.css
    (verify_editorial: the notes and the posts end one way) */
 .article-page .section--tight { --pg: clamp(2.5rem, 3.4vw, 3rem); padding-block: var(--pg); }
-.article-page .pager { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); border: 0; }
+.article-page .pager { grid-template-columns: repeat(2, minmax(0, 1fr)); border: 0; }
 .article-page .pager-card { padding: 0 clamp(1.25rem, 2.6vw, 2.5rem) 0 0; background: none; border: 0; }
 .article-page .pager-card::before { top: calc(-1 * var(--pg) - var(--hair)); }
 .article-page .pager-card.next { padding: 0 0 0 clamp(1.25rem, 2.6vw, 2.5rem); border-left: var(--hair) solid var(--line-strong); }
-.article-page .pager-card:first-child h3 { font: 500 var(--fs-body)/1.4 var(--sans); letter-spacing: 0; }
-.article-page .pager-card.next h3 { font-size: var(--fs-item); line-height: 1.14; }
+.article-page .pager-card h3 { font-size: var(--fs-item); line-height: 1.14; }
 @media (max-width: 700px) {
   .article-page .pager { grid-template-columns: 1fr; row-gap: 1.5rem; }
   .article-page .pager-card.next { padding: 1.5rem 0 0; border-left: 0; border-top: var(--hair) solid var(--line-strong); }
