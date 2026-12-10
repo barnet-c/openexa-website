@@ -4554,7 +4554,7 @@ STRIP = r"""(() => { const rail = document.querySelector('.rs-rail'), plate = do
   const cur = document.querySelector('.posts-list .post.is-current');
   const lines = el => { const rg = document.createRange(); rg.selectNodeContents(el); const ys = []; for (const r of rg.getClientRects()) if (r.width > 1 && !ys.some(y => Math.abs(y - r.bottom) < 4)) ys.push(r.bottom); return ys.length; };
   return { rail: Math.round(rail.getBoundingClientRect().height * 2) / 2, vh: innerHeight, lines: lines(cap), two: !!(plate && plate.classList.contains('is-two')),
-    t: t ? t.textContent : '', h: hd ? hd.textContent : '', s: cur ? cur.dataset.capS || '' : null, full: cur ? cur.dataset.capT || '' : null, noplate: !!document.querySelector('.no-plate') }; })()"""
+    t: t ? t.textContent : '', h: hd ? hd.textContent : '', w: [cap, t, hd].map(e => e ? Math.round(e.getBoundingClientRect().width * 10) / 10 : 0), face: document.fonts.check('13px "IBM Plex Sans"'), s: cur ? cur.dataset.capS || '' : null, full: cur ? cur.dataset.capT || '' : null, noplate: !!document.querySelector('.no-plate') }; })()"""
 STRIP_ROWS = r"""[...document.querySelectorAll('.posts-list .post')].map(li => [li.dataset.capS || '', li.dataset.capT || '', (li.querySelector('a') || li).textContent.trim().replace(/\s+/g, ' ').slice(0, 30)])"""
 
 
@@ -4590,7 +4590,7 @@ async def research_strip(b):
             if r["noplate"]: bad.append(f"{tag}: no plate (WebGL off?)"); continue
             if abs(r["rail"] - 56) > 1: bad.append(f"{tag}: the strip is {r['rail']:g} px tall (56 expected; {r['rail'] / r['vh'] * 100:.1f}% of the screen)")
             want = 2 if w < 390 else 1
-            if r["lines"] != want: bad.append(f"{tag}: the caption runs on {r['lines']} line(s), {want} expected ({r['t']!r} · {r['h']!r})")
+            if r["lines"] != want: bad.append(f"{tag}: the caption runs on {r['lines']} line(s), {want} expected ({r['t']!r} · {r['h']!r}; widths of the row, the phrase, the hedge {r['w']} px, the text face loaded: {r['face']})")
             if (w < 390) != r["two"]: bad.append(f"{tag}: .rs-plate.is-two is {r['two']} at {w} px")
             if r["s"] is not None and r["t"] != r["s"]: bad.append(f"{tag}: the caption reads {r['t']!r}, the row's phrase is {r['s']!r}")
             if not r["h"]: bad.append(f"{tag}: the caption has no hedge")
