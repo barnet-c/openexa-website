@@ -144,7 +144,7 @@ page404 = f'''<!DOCTYPE html>
             <p class="lede">The address may be wrong, or&nbsp;the&nbsp;page may have&nbsp;moved.</p>
             <div class="row mt-3">
               <a class="btn" href="index.html">Go to the home page <svg class="arr" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true" focusable="false"><path d="M2 8h11M9 4l4 4-4 4"/></svg></a>
-              <a class="btn btn--ghost" href="platform.html">The platform</a>
+              <a class="btn btn--ghost" href="platform.html">The architecture</a>
             </div>
             <nav class="nf-more" aria-label="More of the site">
               <ul>
