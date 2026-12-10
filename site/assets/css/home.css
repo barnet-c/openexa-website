@@ -123,7 +123,7 @@ body[data-page="home"] :is(#lifecycles, #economics) { --ch-gap: clamp(1.75rem, 3
 .lc-plate { --lc-ground: var(--paper); display: block; width: 80%; height: auto; }
 .lc-plate .lc-r1 { stroke-width: calc(1.25 * var(--stroke-2)); }
 .lc-plate .lc-pane { fill: var(--paper); stroke: currentColor; stroke-width: calc(1.25 * var(--stroke)); stroke-linejoin: round; }
-@media (forced-colors: active) { .lc-plate .lc-pane { fill: Canvas; } }
+@media (forced-colors: active) { .lc-plate .lc-pane { fill: Canvas; } .lc-stage { outline: var(--hair) solid CanvasText; outline-offset: calc(-1 * var(--hair)); } .lc-live-st::before { forced-color-adjust: none; background: CanvasText; } }
 [data-reveal].will-reveal.is-in:not(.is-cut) .lc-plate .lc-pane.dr { animation-name: dr-in, lc-pane-in; }
 @keyframes lc-pane-in { from { fill-opacity: 0; } }
 .lc-plate .lc-mo { fill: none; stroke: currentColor; stroke-width: 2.5; stroke-linecap: round; vector-effect: none; opacity: .9; }
