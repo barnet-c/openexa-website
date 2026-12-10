@@ -323,6 +323,10 @@ body { position: relative; background: #0E1512; color: #F5F2EC; font-family: 'IB
 .card-plate { position: absolute; left: 700px; top: 118px; width: 440px; height: 410px; display: flex; flex-direction: column; justify-content: center; font-family: 'IBM Plex Sans', sans-serif; }
 .card-plate .hero-plate, .card-plate .pf-record { width: 100%% !important; max-width: none !important; margin: 0 !important; }
 .card-plate .hp-cap { margin-top: 10px; }
+/* 10 Dec 2026: on its page the Lifecycles ring stands on a paper plate; a card is ink, so here it keeps the card's ground */
+.card-plate .hero-plate--rings .hp-art { background: none; aspect-ratio: auto; }
+.card-plate .hero-plate--rings .hp-art > svg, .card-plate .hero-plate--rings .hp-labs { width: 100%% !important; }
+.card-plate .hero-plate--rings :is(.lc-pane, .lr-dot) { fill: #0E1512; }
 .card-plate .hp-cap .fc-h { font-size: 15px; text-align: left; color: rgba(245,242,236,.56); }
 .card-plate .pf-record::before { content: none; } /* a2: Proof's record line runs edge to edge on the H1's baseline; a card has no such baseline (it struck through the headline) */
 /* a2: a still card: the page's drawing in the right-hand field, where the globe was; the copy keeps its 700 px */
