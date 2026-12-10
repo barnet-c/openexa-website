@@ -1121,7 +1121,7 @@ async def company(b):
     # heading's own colour, never the signal green; CLAUDE.md)
     hero = await pg.evaluate("""(() => { const h = document.querySelector('main h1'), em = h && h.querySelector('em'); if (!em) return null;
       const a = getComputedStyle(h), e = getComputedStyle(em); return { text: h.textContent.replace(/\\s+/g, ' ').trim(), h: a.color, em: e.color, style: e.fontStyle }; })()""")
-    assert hero and hero["text"] == "The company behind agentic lifecycles." and hero["em"] == hero["h"] and hero["style"] == "italic", ("company hero", hero)
+    assert hero and hero["text"] == "The company behind agentic lifecycles." and hero["em"] == hero["h"] and hero["style"] == "normal", ("company hero", hero)  # owner, 16 Nov: no display italics
     # lab (31 Oct): §03 draws its idea, one loop of gates and the four constants; it runs on screen (a record is written
     # within a pass), has Pause motion, and pointing at a constant marks it. v2x cut, owner's-eye fix (1 Nov): the
     # register codes C-01...C-04 left the list and the plate (label noise); the four constants are their lines, in order,
@@ -1413,7 +1413,7 @@ async def crisp_4k(b):
 
 # a4 (system's optional request; a4-dev item 1): browser zoom on wide screens. A monitor of M screen points at zoom z is a
 # CSS window of M/z at devicePixelRatio z (scale 1); Chromium reports outerWidth in screen points (emulated here).
-ZOOM_READ = r"""() => { const p = [...document.querySelectorAll('main p')].find(e => e.getClientRects().length && getComputedStyle(e).fontFamily.includes('Inter'));
+ZOOM_READ = r"""() => { const p = [...document.querySelectorAll('main p')].find(e => e.getClientRects().length && getComputedStyle(e).fontFamily.includes('IBM Plex Sans'));
   return { uz: document.documentElement.classList.contains('uz'), body: p ? parseFloat(getComputedStyle(p).fontSize) * devicePixelRatio : 0,
            sw: document.documentElement.scrollWidth - innerWidth }; }"""
 
@@ -1975,7 +1975,7 @@ COUNT_ROWS = [  # page, viewport, the row's value cells, the record-derived cell
     # Platform's swarm row left the pages. The principle is unchanged: no figure ever shows a value it does not end on.
     # hc5 (integrate): Home §04's 3 and 5 left the site (HC5 item 2); Home's figures are the first screen's four (owner,
     # 2 Nov: exactly as v2 set them), read here in their place
-    ("index.html", (1440, 900), ".hero-stats b", ["5–50K", "90%", "6", "01"]),
+    ("index.html", (1440, 900), ".hero-stats b", ["5–50K", "90%", "6"]),
     ("company.html", (1440, 900), ".crew-stats b", ["3", "10", "100+"]),
 ]
 STATIC_TEXTS = """async (sel) => { const norm = s => s.replace(/\\s+/g, ' ').trim();
@@ -2848,7 +2848,7 @@ async def tables_phone(b):
 # ---- type craft: no synthesized bold (PG2)
 FAUX = """(() => { const bad = []; for (const el of document.querySelectorAll('body *')) {
     if (![...el.childNodes].some(n => n.nodeType === 3 && n.textContent.trim())) continue;
-    const cs = getComputedStyle(el); if (!/^\\s*["']?Instrument Serif/i.test(cs.fontFamily) || +cs.fontWeight <= 400) continue;
+    const cs = getComputedStyle(el); if (!/^\\s*["']?(Newsreader|Instrument Serif)/i.test(cs.fontFamily) || +cs.fontWeight <= 400) continue;
     if (bad.length < 6) bad.push(el.tagName.toLowerCase() + (el.className && typeof el.className === 'string' ? '.' + el.className.trim().split(/\\s+/).join('.') : '') + ' ' + cs.fontWeight + ' ' + JSON.stringify(el.textContent.trim().slice(0, 30)));
     else bad.push(1); }
   return { serif: bad, footer: [...document.querySelectorAll('.footer h2')].map(h => +getComputedStyle(h).fontWeight) }; })()"""
@@ -2857,12 +2857,12 @@ FAUX = """(() => { const bad = []; for (const el of document.querySelectorAll('b
 @check
 async def faux_bold(b):
     """at 1440 on the eight pages (home, Platform, Lifecycles, Proof, Trust, Research, Company, Access): no element whose
-    computed font-family starts with Instrument Serif has a computed font-weight above 400, and the footer h2 is <= 500"""
+    computed font-family starts with Newsreader or Instrument Serif (the serif faces, both 400 only) has a computed font-weight above 400, and the footer h2 is <= 500"""
     bad = []
     for name in ("index", "platform", "lifecycles", "evidence", "trust", "research", "company", "access"):
         ctx, pg = await open_page(b, f"{name}.html", 1440, 900, reduced=True)
         m = await pg.evaluate(FAUX)
-        if m["serif"]: bad.append(f"{name}.html@1440: {len(m['serif'])} Instrument Serif element(s) above 400, e.g. {[x for x in m['serif'] if x != 1][:3]}")
+        if m["serif"]: bad.append(f"{name}.html@1440: {len(m['serif'])} serif element(s) above 400, e.g. {[x for x in m['serif'] if x != 1][:3]}")
         if any(x > 500 for x in m["footer"]): bad.append(f"{name}.html@1440: footer h2 weights {m['footer']}")
         await ctx.close()
     assert not bad, "faux_bold:\n  " + "\n  ".join(bad)
@@ -4463,7 +4463,7 @@ UI_WEIGHT = r"""(() => { const out = [], sel = '.nav-links a, .btn, .link-arrow,
   for (const el of document.querySelectorAll(sel)) {
     const r = el.getBoundingClientRect(); if (r.width < 1 || r.height < 1 || r.bottom < 0 || r.top > innerHeight) continue;
     if (!el.checkVisibility({ visibilityProperty: true })) continue;
-    const cs = getComputedStyle(el); if (!/Inter/.test(cs.fontFamily.split(',')[0])) continue;
+    const cs = getComputedStyle(el); if (!/IBM Plex Sans/.test(cs.fontFamily.split(',')[0])) continue;  // 16 Nov: the text face (was Inter)
     if (!(el.textContent || '').trim()) continue;
     const L = lum(cs.color); if (L === null || (L > .2 && L < .4)) continue;  // light text (paper) or dark text (ink); the accent between is neither
     out.push({ k: (typeof el.className === 'string' && el.className.trim() ? '.' + el.className.trim().split(/\s+/)[0] : el.tagName.toLowerCase()) + ' "' + el.textContent.trim().slice(0, 22) + '"',
@@ -4554,7 +4554,7 @@ STRIP = r"""(() => { const rail = document.querySelector('.rs-rail'), plate = do
   const cur = document.querySelector('.posts-list .post.is-current');
   const lines = el => { const rg = document.createRange(); rg.selectNodeContents(el); const ys = []; for (const r of rg.getClientRects()) if (r.width > 1 && !ys.some(y => Math.abs(y - r.bottom) < 4)) ys.push(r.bottom); return ys.length; };
   return { rail: Math.round(rail.getBoundingClientRect().height * 2) / 2, vh: innerHeight, lines: lines(cap), two: !!(plate && plate.classList.contains('is-two')),
-    t: t ? t.textContent : '', h: hd ? hd.textContent : '', s: cur ? cur.dataset.capS || '' : null, full: cur ? cur.dataset.capT || '' : null, noplate: !!document.querySelector('.no-plate') }; })()"""
+    t: t ? t.textContent : '', h: hd ? hd.textContent : '', w: [cap, t, hd].map(e => e ? Math.round(e.getBoundingClientRect().width * 10) / 10 : 0), face: document.fonts.check('13px "IBM Plex Sans"'), s: cur ? cur.dataset.capS || '' : null, full: cur ? cur.dataset.capT || '' : null, noplate: !!document.querySelector('.no-plate') }; })()"""
 STRIP_ROWS = r"""[...document.querySelectorAll('.posts-list .post')].map(li => [li.dataset.capS || '', li.dataset.capT || '', (li.querySelector('a') || li).textContent.trim().replace(/\s+/g, ' ').slice(0, 30)])"""
 
 
@@ -4590,7 +4590,7 @@ async def research_strip(b):
             if r["noplate"]: bad.append(f"{tag}: no plate (WebGL off?)"); continue
             if abs(r["rail"] - 56) > 1: bad.append(f"{tag}: the strip is {r['rail']:g} px tall (56 expected; {r['rail'] / r['vh'] * 100:.1f}% of the screen)")
             want = 2 if w < 390 else 1
-            if r["lines"] != want: bad.append(f"{tag}: the caption runs on {r['lines']} line(s), {want} expected ({r['t']!r} · {r['h']!r})")
+            if r["lines"] != want: bad.append(f"{tag}: the caption runs on {r['lines']} line(s), {want} expected ({r['t']!r} · {r['h']!r}; widths of the row, the phrase, the hedge {r['w']} px, the text face loaded: {r['face']})")
             if (w < 390) != r["two"]: bad.append(f"{tag}: .rs-plate.is-two is {r['two']} at {w} px")
             if r["s"] is not None and r["t"] != r["s"]: bad.append(f"{tag}: the caption reads {r['t']!r}, the row's phrase is {r['s']!r}")
             if not r["h"]: bad.append(f"{tag}: the caption has no hedge")

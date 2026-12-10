@@ -1231,8 +1231,15 @@
     }
   }
   const showN = () => {
-    const capped = popCap && popCap < target, txt = capped ? `${fmtN(target)} · capped to ${fmtN(popCap)} on this device` : fmtN(target);
-    put(el.nOut, txt);
+    // 9 Dec 2026: a device limit is said once in the lab's caption; in the slider's label it wrapped and pushed the two labels apart
+    const capped = popCap && popCap < target;
+    put(el.nOut, fmtN(target));
+    const host = root.querySelector('.figure-cap .fc-h') || (root.parentElement && root.parentElement.querySelector('.figure-cap .fc-h'));
+    if (host) {
+      let note = host.querySelector('[data-sw-capnote]');
+      if (!note && capped) { note = document.createElement('span'); note.setAttribute('data-sw-capnote', ''); host.appendChild(note); }
+      if (note) { const s = capped ? ` · ${fmtN(popCap)} agents drawn on this device` : ''; if (note.textContent !== s) note.textContent = s; }
+    }
     if (el.n) el.n.setAttribute('aria-valuetext', capped ? `${fmtN(target)} agents, capped to ${fmtN(popCap)} on this device` : `${fmtN(target)} agents`);
   };
   const showStrict = () => {

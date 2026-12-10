@@ -1,202 +1,202 @@
 {
  "access.html": {
-  "date": "2026-11-12",
-  "sha": "4ff8e9285cfdf249"
+  "date": "2026-12-09",
+  "sha": "26a67e1a23c80a61"
  },
  "blog/agents-decide-code-executes.html": {
-  "date": "2026-12-02",
-  "sha": "45d521ba0e389ef4"
+  "date": "2026-12-09",
+  "sha": "84c88dcbbb3a0887"
  },
  "blog/an-optimization-algorithm-for-sparse-mean-reverting-portfolio-selection.html": {
-  "date": "2026-11-09",
-  "sha": "0ba8b4d6fe4ff3d5"
+  "date": "2026-12-09",
+  "sha": "f446b7f995932b16"
  },
  "blog/automation-financial-frictions-and-the-long-run-labor-share.html": {
-  "date": "2026-11-09",
-  "sha": "62d45f0ac20be5bd"
+  "date": "2026-12-09",
+  "sha": "7bad19a80560a329"
  },
  "blog/buying-high-and-selling-low-stock-repurchases-and-persistent-asymmetric-information.html": {
-  "date": "2026-11-09",
-  "sha": "60ca8f0d86161773"
+  "date": "2026-12-09",
+  "sha": "a463cc9ace7bcfd9"
  },
  "blog/cardinality-constrained-portfolios-optimization-approach-algorithm.html": {
-  "date": "2026-11-09",
-  "sha": "566de394566b3833"
+  "date": "2026-12-09",
+  "sha": "0dcd91ad6ff0992b"
  },
  "blog/contracting-in-the-presence-of-judicial-agency.html": {
-  "date": "2026-11-09",
-  "sha": "87fc8a9ba6f1efb5"
+  "date": "2026-12-09",
+  "sha": "b0b2ae03670f5160"
  },
  "blog/dynamic-estimation-of-stochastic-gold-exposure.html": {
-  "date": "2026-11-09",
-  "sha": "9a6609bc1adc4582"
+  "date": "2026-12-09",
+  "sha": "8921f8c18bfa906b"
  },
  "blog/dynamic-futures-portfolio-in-a-regime-switching-market.html": {
-  "date": "2026-11-09",
-  "sha": "d549fa693bc3f8b6"
+  "date": "2026-12-09",
+  "sha": "351a606f9400d682"
  },
  "blog/dynamic-futures-portfolio-under-a-multifactor-gaussian-framework.html": {
-  "date": "2026-11-09",
-  "sha": "0093cfae500d6de7"
+  "date": "2026-12-09",
+  "sha": "88b12fc496e3233b"
  },
  "blog/employee-stock-options-exercise-timing-hedging-and-valuation.html": {
-  "date": "2026-11-09",
-  "sha": "ed605647e74719d2"
+  "date": "2026-12-09",
+  "sha": "18bc272c12ab362d"
  },
  "blog/empowering-the-future-ai-copilots-and-autonomous-intelligent-agents-leading-the-way.html": {
-  "date": "2026-11-09",
-  "sha": "03dc5ca8861cea22"
+  "date": "2026-12-09",
+  "sha": "503e72d252bb1a0e"
  },
  "blog/encoding-market-view-via-a-randomized-brownian-bridge.html": {
-  "date": "2026-11-09",
-  "sha": "2968cc13f7b55cf3"
+  "date": "2026-12-09",
+  "sha": "ef6a63e4053365c5"
  },
  "blog/esg-a-panacea-for-market-power.html": {
-  "date": "2026-11-09",
-  "sha": "0890b2893ce45b80"
+  "date": "2026-12-09",
+  "sha": "eaa776fa83310eeb"
  },
  "blog/examining-the-drawdown-risk-of-sector-etfs-2022.html": {
-  "date": "2026-11-09",
-  "sha": "30d18be977146a67"
+  "date": "2026-12-09",
+  "sha": "f4970367ac09c27b"
  },
  "blog/in-search-gen-ai-business-model.html": {
-  "date": "2026-11-09",
-  "sha": "fecdb195bec2a758"
+  "date": "2026-12-09",
+  "sha": "afba6e3a94afde7d"
  },
  "blog/index.html": {
-  "date": "2026-12-03",
-  "sha": "23708a87df7b3efb"
+  "date": "2026-12-09",
+  "sha": "8c15d7b84bdc39de"
  },
  "blog/let-ai-propose-let-proven-systems-act.html": {
-  "date": "2026-12-02",
-  "sha": "37614092845f68ae"
+  "date": "2026-12-09",
+  "sha": "73d90fba73d4a8c4"
  },
  "blog/leveraged-etfs-price-dynamics-and-options-valuation.html": {
-  "date": "2026-11-09",
-  "sha": "4fc40d6a0e1d3575"
+  "date": "2026-12-09",
+  "sha": "18ec8c8ddcf0896e"
  },
  "blog/modern-trends-in-financial-engineering.html": {
-  "date": "2026-11-09",
-  "sha": "e2cbc9adf3fc4cbf"
+  "date": "2026-12-09",
+  "sha": "d515155d8da48847"
  },
  "blog/multiscale-analysis-volatility-asymmetry-of-cryptocurrency-prices.html": {
-  "date": "2026-12-01",
-  "sha": "b990792b54a3974d"
+  "date": "2026-12-09",
+  "sha": "4390bd48bb3ab306"
  },
  "blog/multiscale-decomposition-and-analysis-of-sector-etf-price-dynamics.html": {
-  "date": "2026-11-09",
-  "sha": "47ce7f6328baebb6"
+  "date": "2026-12-09",
+  "sha": "ca16c4d76b0eff5c"
  },
  "blog/multiscale-financial-signal-processing.html": {
-  "date": "2026-11-09",
-  "sha": "947ba396e58e42e3"
+  "date": "2026-12-09",
+  "sha": "6624ea8074d48fb5"
  },
  "blog/optimal-execution-for-high-frequency-trading.html": {
-  "date": "2026-11-09",
-  "sha": "db4c6b48f92ba574"
+  "date": "2026-12-09",
+  "sha": "f64a56394878631e"
  },
  "blog/ordering-information-content-using-the-quantile-function.html": {
-  "date": "2026-11-09",
-  "sha": "75194c470feb1d82"
+  "date": "2026-12-09",
+  "sha": "5dfd2d74afb59124"
  },
  "blog/predatory-mortgage-lending.html": {
-  "date": "2026-11-09",
-  "sha": "9c6cd252b53dbb8e"
+  "date": "2026-12-09",
+  "sha": "f3af6c55092de250"
  },
  "blog/rel-val-a-new-approach-to-relative-value-analysis-of-securities-and-cryptocurrencies.html": {
-  "date": "2026-11-09",
-  "sha": "c40b040f9889433b"
+  "date": "2026-12-09",
+  "sha": "9a3834dfe00a9e8c"
  },
  "blog/stochastic-storage-cost-model-for-grains-futures.html": {
-  "date": "2026-11-09",
-  "sha": "f06183f1028a5228"
+  "date": "2026-12-09",
+  "sha": "8b56d80d61c060d6"
  },
  "blog/tearsheet-how-to-use-tearsheet-in-the-face-of-volatile-crypto-and-bond-markets-as-a-means-of-capital-preservation-and-asset-appreciation.html": {
-  "date": "2026-11-09",
-  "sha": "b5cf04e4bf89959e"
+  "date": "2026-12-09",
+  "sha": "a36cac8da079ae87"
  },
  "blog/the-drawdown-risk-and-portfolio-concentration-of-sector-etfs.html": {
-  "date": "2026-11-09",
-  "sha": "38680d94d24ea394"
+  "date": "2026-12-09",
+  "sha": "e4caeadd54730522"
  },
  "blog/the-labor-market-for-bankers-and-regulators.html": {
-  "date": "2026-12-01",
-  "sha": "6366922dd039e88e"
+  "date": "2026-12-09",
+  "sha": "1017cdf5d1ba2f17"
  },
  "blog/the-real-effects-of-financial-markets.html": {
-  "date": "2026-11-09",
-  "sha": "471ce99cd242a315"
+  "date": "2026-12-09",
+  "sha": "c9eef33e4c5554e0"
  },
  "blog/why-banks-exist-unveiling-the-vital-role-of-credit-in-the-financial-system.html": {
-  "date": "2026-11-09",
-  "sha": "e683683e5eb312d0"
+  "date": "2026-12-09",
+  "sha": "7f21a0481b297363"
  },
  "company.html": {
-  "date": "2026-12-01",
-  "sha": "138efbf89837cc58"
+  "date": "2026-12-09",
+  "sha": "75edc99be51cf628"
  },
  "evidence.html": {
-  "date": "2026-11-12",
-  "sha": "e064ad00634c93c0"
+  "date": "2026-12-09",
+  "sha": "68c6304fcc3d57bb"
  },
  "index.html": {
-  "date": "2026-12-06",
-  "sha": "4196fe855270af24"
+  "date": "2026-12-09",
+  "sha": "ba40b642b860ee9c"
  },
  "lifecycles.html": {
-  "date": "2026-11-12",
-  "sha": "530becc1ba85bbcb"
+  "date": "2026-12-09",
+  "sha": "24691d1d51e1daac"
  },
  "platform.html": {
-  "date": "2026-11-12",
-  "sha": "47d0c1d9a03fc985"
+  "date": "2026-12-09",
+  "sha": "48947154af942b06"
  },
  "research.html": {
-  "date": "2026-12-01",
-  "sha": "a757a0c83b5dbb42"
+  "date": "2026-12-09",
+  "sha": "471efb3a12ee9eef"
  },
  "research/01-compounding-error.html": {
-  "date": "2026-11-10",
-  "sha": "ea8a1a08460f79d0"
+  "date": "2026-12-09",
+  "sha": "aca39d6e9862f946"
  },
  "research/02-post-training-and-audit.html": {
-  "date": "2026-11-10",
-  "sha": "5c3f568dbdf1d599"
+  "date": "2026-12-09",
+  "sha": "bd181b2c65a3e6d4"
  },
  "research/03-not-tasks-lifecycles.html": {
-  "date": "2026-11-10",
-  "sha": "71dcf927d3eacaec"
+  "date": "2026-12-09",
+  "sha": "df848bd53fee31b2"
  },
  "research/04-five-thousand-small-agents.html": {
-  "date": "2026-11-10",
-  "sha": "4ca735384bf2b6f5"
+  "date": "2026-12-09",
+  "sha": "dcb1ee8344a6e5f1"
  },
  "research/05-agents-decide-code-executes.html": {
-  "date": "2026-11-10",
-  "sha": "f825192814b82bb9"
+  "date": "2026-12-09",
+  "sha": "3fc8a5a757dd88b5"
  },
  "research/06-post-training-on-a-rulebook.html": {
-  "date": "2026-11-10",
-  "sha": "9d3ddaaa48a17a2b"
+  "date": "2026-12-09",
+  "sha": "f5f333f2527754fd"
  },
  "research/07-the-execution-council.html": {
-  "date": "2026-11-10",
-  "sha": "738270eafbe771b1"
+  "date": "2026-12-09",
+  "sha": "a0917bff9709369d"
  },
  "research/08-a-ledger-nobody-can-edit.html": {
-  "date": "2026-11-12",
-  "sha": "d4cae919f8cc4a80"
+  "date": "2026-12-09",
+  "sha": "2cd2e09f7f3bbeb0"
  },
  "research/09-lifecycle-01-ten-sessions.html": {
-  "date": "2026-11-10",
-  "sha": "c420b0c85866befd"
+  "date": "2026-12-09",
+  "sha": "2492228f27fa4328"
  },
  "research/10-master-and-copy.html": {
-  "date": "2026-11-12",
-  "sha": "cbc98e6bab729963"
+  "date": "2026-12-09",
+  "sha": "99e3e17cc436a95b"
  },
  "trust.html": {
-  "date": "2026-11-12",
-  "sha": "12cbd321867ce38e"
+  "date": "2026-12-09",
+  "sha": "9b150151ca4c2969"
  }
 }

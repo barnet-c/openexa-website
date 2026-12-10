@@ -418,8 +418,8 @@ html:active-view-transition-type(lift) .blog-page [style*="view-transition-name:
   .bpg .bpr-h { margin: 0; align-self: end; } .bpg .bpr-d { margin: 0; align-self: start; }
 }
 @media (forced-colors: active) { .bpc-b, .bp-sw { forced-color-adjust: none; background: CanvasText; } }
-.blog-article :is(p, li, figcaption) :is(em, i) { font-family: var(--serif); font-style: italic; font-size: 1.08em; line-height: 1; letter-spacing: 0; }
-.blog-article :is(blockquote, h2, h3) :is(em, i) { font-family: var(--serif); font-style: italic; font-size: 1em; }
+.blog-article :is(p, li, figcaption) :is(em, i) { font-style: italic; } /* 16 Nov: the text face's own italic (IBM Plex Sans), no serif italic */
+.blog-article :is(blockquote, h2, h3) :is(em, i) { font-style: normal; }
 .blog-article .article-end { display: grid; grid-template-columns: 1.125rem minmax(0, 1fr); align-items: start; gap: .75rem .875rem; font: 400 var(--fs-small)/1.55 var(--sans); letter-spacing: 0; text-transform: none; }
 .blog-article .article-end .mark { margin-top: calc(2 * var(--hair)); }
 .blog-article .article-end p { max-width: 60ch; margin: 0; color: var(--fg-3); }

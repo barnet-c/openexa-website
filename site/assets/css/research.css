@@ -16,7 +16,7 @@
 /* the H1 in two lines ("The thinking / behind the swarm.") on the plate step (--h1-plate); the phone rule caps it */
 .research-hero h1.display-1 { font-size: var(--h1-plate); }
 @media (min-width: 961px) {
-  .research-hero h1.display-1 { line-height: .97; max-width: 7.2em; } /* two lines at every width ("The thinking / behind the swarm."): at 4K one line ran into the drawing */
+  .research-hero h1.display-1 { line-height: .97; max-width: 7.75em; } /* two lines at every width ("The thinking / behind the swarm."): at 4K one line ran into the drawing */
 }
 /* tablets and phones (hc21): the words first, where every page's start, then the figure in the room the hero keeps at its foot,
    as a post (title, meta, drawing). hc29: the index's book stands at the foot, --bk-w wide, its keys in the band above it */
@@ -94,7 +94,7 @@
     --fg: var(--paper); --fg-2: rgba(245, 242, 236, .78); --fg-3: rgba(245, 242, 236, .56); --line: rgba(245, 242, 236, .14); --accent: var(--signal-bright);
     box-shadow: 0 calc(-1 * var(--hair)) 0 var(--line); padding-bottom: env(safe-area-inset-bottom);
   }
-  .rs-plate { display: grid; grid-template-columns: 2.75rem minmax(0, 1fr); align-items: center; column-gap: 1rem; min-height: 3.5rem; }
+  .rs-plate { display: grid; grid-template-columns: 2.75rem minmax(0, 1fr); align-items: center; column-gap: .75rem; min-height: 3.5rem; } /* 9 Dec 2026: was 1rem; with the two below, the longest phrase and its hedge have 16 px to spare on one line at 390 px (they had 6, and Linux sets the face wider: the row wrapped there) */
   .rs-stage { width: 2.75rem; height: 2.75rem; border-radius: 0; }
   .rs-stage .fs-still { display: none; } /* figure.js bins the lattice to 2 px cells here; the still waits for it */
   .rs-caption { padding-block: .5rem; overflow: hidden; }
@@ -102,10 +102,10 @@
   .rs-shelf.is-reading .rs-rail { transform: none; }
   /* what is drawn (the row's short phrase), a middle dot, the hedge (whole); a hedge that takes a second line leaves its
      dot in the clipped margin. Held at the longest caption's height (research.js): a swap moves nothing */
-  .research-page .rs-cap { display: flex; flex-wrap: wrap; align-items: baseline; align-content: center; gap: 0; font-size: var(--fs-small); margin-left: -.875em; min-height: var(--rs-c-h, 0px); }
-  .rs-cap > * { margin-left: .875em; line-height: 1.4; }
+  .research-page .rs-cap { display: flex; flex-wrap: wrap; align-items: baseline; align-content: center; gap: 0; font-size: var(--fs-small); margin-left: -.75em; min-height: var(--rs-c-h, 0px); }
+  .rs-cap > * { margin-left: .75em; line-height: 1.4; letter-spacing: -.02em; } /* 16 Nov: IBM Plex Sans sets "Illustrative · roadmap" 6 px wider than Inter did; the row stays one line at 390 */
   .rs-cap .figcap-h { position: relative; white-space: nowrap; }
-  .rs-cap .figcap-t:not(:empty) + .figcap-h::before { content: "·"; position: absolute; right: 100%; width: .875em; text-align: center; }
+  .rs-cap .figcap-t:not(:empty) + .figcap-h::before { content: "·"; position: absolute; right: 100%; width: .75em; text-align: center; }
   .rs-plate.is-two .rs-cap .figcap-t { flex-basis: 100%; } /* hc23 (research.js): one wraps, all wrap */
 }
 /* a short window (a phone held sideways, a desktop zoomed to 400 %): the strip is not pinned, so the list is never read

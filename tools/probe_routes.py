@@ -44,7 +44,7 @@ WANT = dict(CFG["globalHeaders"])
 if u.scheme == "http": WANT["Content-Security-Policy"] = WANT["Content-Security-Policy"].replace("; upgrade-insecure-requests", "")
 CACHE = {r["route"]: r["headers"]["Cache-Control"] for r in CFG["routes"] if "headers" in r}
 FILES = [  # one file per cache route and per extra MIME type: path, header, expected value
-    ("/assets/fonts/inter-var-latin.woff2", "Cache-Control", CACHE.get("/assets/fonts/*")),
+    ("/assets/fonts/ibm-plex-sans-var-latin.woff2", "Cache-Control", CACHE.get("/assets/fonts/*")),
     ("/assets/img/og/index.jpg", "Cache-Control", CACHE.get("/assets/img/og/*")),
     ("/assets/img/favicon.svg", "Cache-Control", CACHE.get("/assets/img/*")),
     ("/site.webmanifest", "Content-Type", CFG["mimeTypes"][".webmanifest"]),
