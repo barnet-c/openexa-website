@@ -360,7 +360,7 @@
   .cost.cost[data-cost-view] .pf-ck { order: 0; }
   .cost.cost[data-cost-view] .cost-rows { order: -1; display: grid; grid-template-columns: calc(var(--lw) + var(--cg)) minmax(0, 1fr); gap: 0; margin: 0 0 clamp(1.25rem, 2.2vw, 2rem); padding-bottom: clamp(1.375rem, 2.4vw, 2.25rem); border-bottom: var(--hair) solid var(--line-strong); }
   .cost.cost[data-cost-view] .cost-row { flex-direction: column; align-items: flex-start; gap: .625rem; }
-  .cost.cost[data-cost-view] .cost-lab b { color: var(--fg-2); }
+  .cost.cost[data-cost-view] .cost-lab b { font: 400 var(--fs-heading)/1.15 var(--serif); letter-spacing: var(--track-heading); color: var(--fg-2); }
   .cost.cost[data-cost-view] .cost-val { font-size: clamp(3.75rem, 7.4cqi, 6.25rem); line-height: .86; letter-spacing: -.03em; text-align: left; }
   .cost.cost[data-cost-view] .pf-ck dt { font: 400 var(--fs-heading)/1.15 var(--serif); letter-spacing: var(--track-heading); }
   .cost.cost[data-cost-view] .pf-ck dd { margin-top: .3em; }
