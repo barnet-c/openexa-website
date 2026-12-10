@@ -1013,7 +1013,7 @@ index_page = f'''<!DOCTYPE html>
       <section class="section" id="notes" data-chapter="Research notes" data-chapter-short="Notes" data-n="01">
         <div class="container">
           <div class="rs-col">
-            <h2 class="sr-only">Research notes</h2>
+            <div class="ch-head" data-reveal><h2 class="display-2 ch-title">Research notes.</h2></div>
             <ol class="posts-list" data-reveal>
 {chr(10).join(rows[:2])}
             </ol>
@@ -1024,7 +1024,7 @@ index_page = f'''<!DOCTYPE html>
       <section class="section" id="series" data-chapter="The series" data-n="02">
         <div class="container">
           <div class="rs-col">
-            <h2 class="sr-only">The series</h2>
+            <div class="ch-head" data-reveal><h2 class="display-2 ch-title">The series.</h2></div>
             <ol class="posts-list" data-reveal start="3">
 {chr(10).join(rows[2:])}
             </ol>

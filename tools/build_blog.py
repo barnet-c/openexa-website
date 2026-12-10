@@ -850,7 +850,7 @@ def video(i, v):
     img = f"{PFX}assets/img/videos/{vid}"
     return f'''          <li class="vid"><figure>
             <a class="vid-media" href="https://www.youtube.com/watch?v={vid}" data-yt="{vid}" data-yt-title="{esc(title)}" target="_blank" rel="noopener" aria-label="Play the film: {esc(title)} ({int(m)} min {int(sec)} s)">
-              <img src="{img}-480.webp" srcset="{img}-480.webp 480w, {img}-960.webp 960w" sizes="(max-width: 600px) 46vw, (max-width: 1080px) 30vw, 18vw" alt="" width="960" height="540" loading="lazy" decoding="async">
+              <img src="{img}-480.webp" srcset="{img}-480.webp 480w, {img}-960.webp 960w" sizes="(max-width: 600px) 46vw, 30vw" alt="" width="960" height="540" loading="lazy" decoding="async">
               {PLAY}<span class="vid-len" aria-hidden="true">{length}</span>
             </a>
             <figcaption><span class="vid-n">{i:02d}</span><h3>{esc(smart(title))}</h3></figcaption>

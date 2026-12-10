@@ -160,6 +160,7 @@
 .blog-page .blog-lead .blog-card-body { grid-column: 8 / -1; display: grid; grid-template-columns: minmax(0, auto) auto; justify-content: start; align-content: end; align-items: last baseline; gap: .25rem 1rem; padding: 0 0 .125rem; }
 .blog-page .blog-lead .br-date { grid-area: 1 / 1 / 2 / -1; }
 .blog-page .blog-lead h3 { grid-area: 2 / 1; max-width: 20ch; }
+@media (min-width: 961px) { .blog-page .blog-lead h3 { max-width: none; font-size: clamp(1.75rem, 2.8vw, 2.5rem); line-height: 1.08; } .blog-page .blog-lead .br-date { margin-bottom: .5rem; } } /* 10 Dec 2026: the lead's title carries its half of the row (was the rows' 23 px under an empty field) */
 .blog-page .blog-lead .br-min { grid-area: 2 / 2; }
 .blog-lead:focus-visible .br-min { color: var(--accent); }
 .blog-page .blog-lead::after { right: auto; width: calc((100% - 11 * clamp(1rem, 2.2vw, 2rem)) / 12 * 7 + 6 * clamp(1rem, 2.2vw, 2rem)); }
@@ -191,8 +192,10 @@ html:active-view-transition-type(lift) .blog-page [style*="view-transition-name:
 }
 
 .blog-page .cta-band .row { margin-top: clamp(1.75rem, 3vw, 2.5rem); }
+/* 10 Dec 2026: on phones the close ends with its action (it ran 140 px of empty field on); a smaller globe beside the button */
+@media (max-width: 600px) { .blog-page .cta-band { --gw: 40vw; --gx: -8vw; --gy: -19vw; padding-block: 3.5rem 3rem; } .blog-page .cta-band .btn { min-height: 3rem; } }
 
-@media (max-width: 1080px) {
+@media (max-width: 760px) { /* 10 Dec 2026: was 1080; a tablet keeps the rail's four small tiles under the two leads */
   .blog-page .series-rail { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .blog-page .series-rail > li:nth-child(2n)::before { width: 0; }
   .series-rail > li:nth-child(3) { --rd: 0ms; }
@@ -334,6 +337,7 @@ html:active-view-transition-type(lift) .blog-page [style*="view-transition-name:
 @media (min-width: 601px) and (max-width: 960px) { .blog-post .blog-article { font-size: 1.125rem; } }
 .blog-article > :is(p, ul, ol, blockquote, figure, h2, h3, .article-end) { max-width: var(--measure); }
 .blog-article > p { hyphens: manual; }
+.blog-post .blog-article > h2:not(.h3) { max-width: 30ch; font-size: clamp(1.6rem, 1.1rem + 1.9vw, 2.3rem); line-height: 1.12; } /* 10 Dec 2026: a post's section head is a clear step over its text, as a note's (was 25.6 over 19 px) */
 .blog-article > ol { list-style: decimal outside; }
 .blog-article > ul { list-style: "\2013\2002" outside; }
 .blog-article > :is(ol, ul) > li::marker { color: var(--fg-3); font-variant-numeric: tabular-nums; }
@@ -426,6 +430,21 @@ html:active-view-transition-type(lift) .blog-page [style*="view-transition-name:
 .blog-article .article-end p a { display: inline-flex; align-items: center; gap: .3em; color: var(--fg); border-bottom: var(--hair) solid var(--line-strong); }
 .blog-article .article-end p a .arr { width: .8125rem; height: .8125rem; }
 @media (hover: hover) { .blog-article .article-end p a:hover { border-color: currentColor; } }
+/* 10 Dec 2026 (overnight UI): the ending is one ruled row, no boxes: the way back takes a third, the next read two thirds
+   with its title at the item step; the green rule draws on the band's top edge. The same block stands in research.css
+   (verify_editorial: the notes and the posts end one way) */
+.article-page .section--tight { --pg: clamp(2.5rem, 3.4vw, 3rem); padding-block: var(--pg); }
+.article-page .pager { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); border: 0; }
+.article-page .pager-card { padding: 0 clamp(1.25rem, 2.6vw, 2.5rem) 0 0; background: none; border: 0; }
+.article-page .pager-card::before { top: calc(-1 * var(--pg) - var(--hair)); }
+.article-page .pager-card.next { padding: 0 0 0 clamp(1.25rem, 2.6vw, 2.5rem); border-left: var(--hair) solid var(--line-strong); }
+.article-page .pager-card:first-child h3 { font: 500 var(--fs-body)/1.4 var(--sans); letter-spacing: 0; }
+.article-page .pager-card.next h3 { font-size: var(--fs-item); line-height: 1.14; }
+@media (max-width: 700px) {
+  .article-page .pager { grid-template-columns: 1fr; row-gap: 1.5rem; }
+  .article-page .pager-card.next { padding: 1.5rem 0 0; border-left: 0; border-top: var(--hair) solid var(--line-strong); }
+  .article-page .pager-card.next::before { top: calc(-1 * var(--hair)); }
+}
 .post-mp { display: none; }
 @media (min-width: 1440px) {
   .blog-post .has-mp > .blog-article { grid-column: 4 / span 6; }
@@ -456,29 +475,63 @@ html:active-view-transition-type(lift) .blog-page [style*="view-transition-name:
 
 /* 2026-12-01: the AI collection opens with Ajit's 2026 posts under their own head ("The Operational Boundary Series."), as a
    rail at the series' tile size; the Gen-AI series follows under its own head, over 2024. */
-.blog-2026 { margin-bottom: clamp(3.5rem, 8vh, 5.5rem); }
+.blog-2026 { margin-bottom: clamp(3rem, 4.4vw, 4rem); }
+/* 10 Dec 2026 (overnight UI): the two 2026 posts lead the collection, a column each: the plate at the column's width,
+   the date and the title under it at the item step, no rail. Phones show both plates too (they showed none). */
+.blog-2026 .blog-ai { display: block; }
+.blog-page .blog-2026 .series-rail { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: clamp(1.25rem, 2.2vw, 2rem); row-gap: 2.25rem; }
+.blog-page .blog-2026 .series-rail > li { padding: 0; }
+.blog-page .blog-2026 .series-rail > li::before, .blog-2026 .sr-date::before { content: none; }
+.blog-2026 .sr-date { order: 1; height: auto; margin: 1.125rem 0 .375rem; line-height: 1.4; }
+.blog-page .blog-2026 .series-card h3 { order: 2; margin: 0; font-size: var(--fs-item); line-height: 1.1; }
+.blog-page .blog-2026 .series-card .blog-thumb { display: block; }
+@media (max-width: 640px) { .blog-page .blog-2026 .series-rail { grid-template-columns: 1fr; } }
+/* the paper plates' ink (UI direction 3): the lines that carry a drawing at full strength, the large plates a step heavier;
+   on a paper-2 collection a plate is the page's own paper; a plate that is a link tints when pointed at */
+.blog-page :is(.blog-plate, .blog-panel-art, .blog-econ-art) :is(.pa, .po) { stroke-opacity: .92; }
+.blog-page :is(.blog-plate, .blog-panel-art, .blog-econ-art) :is(.pb, .pd) { stroke-opacity: .62; }
+.blog-page :is(.blog-plate, .blog-panel-art, .blog-econ-art) .pr { stroke-opacity: .46; }
+.blog-page :is(.blog-plate, .blog-panel-art, .blog-econ-art) .pk { fill-opacity: .86; }
+.blog-page :is(.blog-2026, .blog-lead, .blog-panel) .bp-art { --u: calc(var(--stroke) * 1.25px); }
+.blog-page :is(.blog-2026, .blog-lead, .blog-panel) .pg { stroke-width: calc(var(--stroke-2) * 1.25px); }
+.is-paper-2 :is(.blog-plate, .blog-panel-art) { background: var(--paper); }
+.blog-page .blog-thumb.blog-plate::after { content: ""; position: absolute; inset: 0; background: rgba(14, 21, 18, .05); opacity: 0; transition: opacity var(--dur-feedback) var(--ease-out); }
+.blog-card:focus-visible .blog-plate::after { opacity: 1; }
+@media (hover: hover) { .blog-card:hover .blog-plate::after { opacity: 1; } }
 
 /* 2026-11-30: "Let AI Propose, Let Proven Systems Act": its diagram (the doc's, redrawn in the site's ink) and its
    industry map (the site's ledger table; under 600 px each row stacks as on Platform). */
 .blog-article .post-dg .dg-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }
 .blog-article .post-dg svg.dg { display: block; width: 100%; min-width: 34rem; height: auto; font-family: var(--sans); }
-.post-dg .dg-box { fill: var(--paper); stroke: var(--line-strong); stroke-width: 1; }
-.post-dg .dg-ex { fill: color-mix(in srgb, var(--accent) 9%, var(--paper)); stroke: var(--accent); stroke-width: 1.5; }
-.post-dg .dg-ln path { fill: none; stroke: var(--fg-3); stroke-width: 1; }
-.post-dg .dg-ln .dg-go { stroke: var(--accent); stroke-width: 1.5; }
-.post-dg .dg-ar { fill: var(--fg-3); }
-.post-dg .dg-n { font-size: 13px; font-weight: 600; fill: var(--fg); }
-.post-dg .dg-b, .post-dg .dg-l { font-size: 11.5px; fill: var(--fg-3); }
+@media (min-width: 601px) { .blog-article .post-dg svg.dg { min-width: 0; } } /* from tablets it fits its column whole (it was cut by 28 px at 1024) */
+/* 10 Dec 2026: redrawn on 600 units (was 720) so its words are 14 and 12.7 px in the column (were 10 and 9); the boxes
+   and links in ink, the one path to action in green at 2 */
+.post-dg .dg-box { fill: var(--paper); stroke: var(--fg); stroke-width: 1.25; }
+.post-dg .dg-ex { fill: color-mix(in srgb, var(--accent) 9%, var(--paper)); stroke: var(--accent); stroke-width: 2; }
+.post-dg .dg-ln path { fill: none; stroke: var(--fg); stroke-width: 1.25; }
+.post-dg .dg-ln .dg-go { stroke: var(--accent); stroke-width: 2; }
+.post-dg .dg-ar { fill: var(--fg); }
+.post-dg .dg-ar--go { fill: var(--accent); }
+.post-dg .dg-n { font-size: 15px; font-weight: 600; fill: var(--fg); }
+.post-dg .dg-b, .post-dg .dg-l { font-size: 13.5px; fill: var(--fg-2); }
 .post-dg .dg-b--ex { fill: var(--fg-2); }
 .post-dg .dg-l--go { fill: var(--accent); }
 .blog-article > .table-scroll { max-width: var(--measure); margin: 2.1em 0 2.3em; }
-.blog-article .post-map { min-width: 0; table-layout: fixed; } /* fits the measure: no sideways scroll on a desk */
-.blog-article .post-map :is(th, td) { padding: .875rem .625rem; overflow-wrap: break-word; hyphens: auto; }
-.blog-article .post-map :is(th, td):first-child { padding-left: 0; }
-.blog-article .post-map :is(th, td):last-child { padding-right: 0; }
-.blog-article .post-map td { color: var(--fg-2); line-height: 1.5; }
+.blog-article .post-map { min-width: 0; } /* fits the measure: no sideways scroll on a desk */
+.blog-article .post-map td { color: var(--fg-2); line-height: 1.5; overflow-wrap: break-word; }
 .blog-article .post-map td:first-child { color: var(--fg); }
 @media (max-width: 600px) { .blog-article .post-map :is(th, td) { padding: 0; } }
+/* 10 Dec 2026: from 601 px a row is the industry's name over its four cells (it was a fifth 118 px column, and the
+   words broke in pieces: "inter-preter", "hal-luci-nation") */
+@media (min-width: 601px) {
+  .blog-article .post-map, .post-map > * { display: block; }
+  .post-map tr { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); column-gap: 1.375rem; border-bottom: var(--hair) solid var(--line); }
+  .post-map thead tr { align-items: end; border-bottom-color: var(--line-strong); }
+  .blog-article .post-map :is(th, td) { padding: 0 0 1.125rem; border: 0; }
+  .blog-article .post-map th { padding-bottom: .75rem; }
+  .blog-article .post-map th:first-child { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .blog-article .post-map td:first-child { grid-column: 1 / -1; padding: 1.125rem 0 .375rem; }
+}
 
 /* 2026-12-01: "Agents Decide, Code Executes": the post is the paper's abstract; the paper itself is a download below it. */
 .blog-article > .post-abs-h:first-child { margin-top: 0; }
@@ -499,26 +552,30 @@ html:active-view-transition-type(lift) .blog-page [style*="view-transition-name:
 /* 2026-12-02: the video series (blog index, after the AI collection): six films as stills at the series' tile size,
    five to a row. A still opens the film in a pop-up (blog.js: a <dialog> about 60% of the screen, closed by its X, Esc
    or a click outside); the YouTube player inside it carries its own "Watch on YouTube". */
-.vid-grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); column-gap: clamp(1rem, 2vw, 1.75rem); row-gap: clamp(2rem, 4.5vh, 2.75rem); }
+.vid-grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); column-gap: clamp(1rem, 1.95vw, 1.75rem); row-gap: clamp(2rem, 3.4vw, 3rem); } /* 10 Dec 2026: six films, three by two (was five and one) */
 .vid-grid > .vid { min-width: 0; }
 .vid figure { margin: 0; }
 .vid-media { position: relative; display: block; width: 100%; aspect-ratio: 16 / 9; overflow: hidden; border: var(--hair) solid var(--line-strong); border-radius: .125rem; background: #0E1512; }
 .vid-media img { display: block; width: 100%; height: 100%; object-fit: cover; transition: scale .6s var(--ease-out); }
 .vid-media::after { content: ""; position: absolute; inset: 0; background: linear-gradient(to top, rgba(11, 17, 15, .38), rgba(11, 17, 15, 0) 45%); pointer-events: none; }
-.vid-play { position: absolute; left: 50%; top: 50%; z-index: 1; display: grid; place-items: center; width: 2.5rem; height: 2.5rem; translate: -50% -50%; border: var(--hair) solid rgba(245, 242, 236, .7); border-radius: 50%; background: rgba(11, 17, 15, .55); color: #F5F2EC; transition: border-color .3s var(--ease-out), color .3s var(--ease-out), background-color .3s var(--ease-out), scale .3s var(--ease-out); }
-.vid-play svg { width: .875rem; height: .875rem; translate: .0625rem 0; }
-.vid-len { position: absolute; right: .375rem; bottom: .375rem; z-index: 1; padding: .15em .45em; border-radius: .125rem; background: rgba(11, 17, 15, .72); color: #F5F2EC; font: 400 var(--mono-tick)/1.4 var(--mono); letter-spacing: .06em; font-variant-numeric: tabular-nums; }
+.vid-play { position: absolute; left: 50%; top: 50%; z-index: 1; display: grid; place-items: center; width: clamp(2.5rem, 4.4vw, 3.5rem); height: clamp(2.5rem, 4.4vw, 3.5rem); translate: -50% -50%; border: var(--hair) solid rgba(245, 242, 236, .7); border-radius: 50%; background: rgba(11, 17, 15, .55); color: #F5F2EC; transition: border-color .3s var(--ease-out), color .3s var(--ease-out), background-color .3s var(--ease-out), scale .3s var(--ease-out); }
+.vid-play svg { width: 32%; height: 32%; translate: 6% 0; }
+.vid-len { position: absolute; right: .5rem; bottom: .5rem; z-index: 1; padding: .15em .45em; border-radius: .125rem; background: rgba(11, 17, 15, .72); color: #F5F2EC; font: 400 var(--fs-small)/1.4 var(--mono); letter-spacing: .04em; font-variant-numeric: tabular-nums; }
 .vid-media:focus-visible { outline: calc(2 * var(--hair)) solid var(--accent); outline-offset: .25rem; }
 .vid-media:focus-visible .vid-play { border-color: var(--signal-bright); color: var(--signal-bright); background: rgba(11, 17, 15, .75); scale: 1.06; }
 @media (hover: hover) {
   .vid-media:hover img { scale: 1.03; }
   .vid-media:hover .vid-play { border-color: var(--signal-bright); color: var(--signal-bright); background: rgba(11, 17, 15, .75); scale: 1.06; }
 }
-.vid figcaption { display: flex; gap: .625rem; align-items: baseline; margin-top: .75rem; }
-.vid-n { flex: none; font: 400 var(--mono-tick)/1.4 var(--mono); letter-spacing: .1em; color: var(--fg-3); font-variant-numeric: tabular-nums; }
-.vid h3 { margin: 0; font: 400 clamp(1.05rem, .95rem + .35vw, 1.25rem)/1.2 var(--serif); letter-spacing: var(--track-heading); text-wrap: balance; }
-@media (max-width: 1080px) { .vid-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
-@media (max-width: 600px) { .vid-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: 1.625rem; } }
+.vid figcaption { display: flex; gap: .875rem; align-items: baseline; margin-top: 1rem; }
+.vid-n { flex: none; font: 500 var(--fs-small)/1.4 var(--mono); letter-spacing: .04em; color: var(--fg-3); font-variant-numeric: tabular-nums; }
+.vid h3 { margin: 0; font: 400 var(--fs-heading)/1.18 var(--serif); letter-spacing: var(--track-heading); text-wrap: balance; }
+@media (max-width: 600px) { /* two by three; the number stands over the title, which takes the column's width */
+  .vid-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: 1.75rem; }
+  .vid figcaption { display: block; margin-top: .625rem; }
+  .vid-n { display: block; margin-bottom: .125rem; }
+  .vid h3 { font-size: var(--fs-body); line-height: 1.25; }
+}
 /* the pop-up */
 .vid-dlg { width: min(60vw, calc((100vh - 10rem) * 16 / 9)); max-width: none; max-height: none; margin: auto; padding: 0; border: 0; background: transparent; color: #F5F2EC; overflow: visible; }
 .vid-dlg::backdrop { background: rgba(11, 17, 15, .82); }
