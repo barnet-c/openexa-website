@@ -777,7 +777,7 @@ def check_csp_markup():
 # The footer (contracts §1.15-1.16; CLAUDE.md: "Legal/Reg D-style disclosures stay in every footer"). chrome_sync keeps every
 # page equal to index.html; this pins what index.html (and so every page) must say.
 FOOTER_COLUMNS = [
-    ("Product", [("platform.html", "Architecture"), ("lifecycles.html", "Lifecycles"), ("evidence.html", "Proof"), ("trust.html", "Trust & governance")]),
+    ("Product", [("platform.html", "Security Architecture"), ("lifecycles.html", "Lifecycles"), ("evidence.html", "Proof"), ("trust.html", "Trust & governance")]),
     ("Company", [("company.html", "About OpenEXA"), ("research.html", "Research"), ("blog/index.html", "Blog"), ("https://sentiment.openexa.com/", "Sentiment desk ↗")]),
     ("Access", [("access.html", "Request access"), ("access.html#managers", "For managers"), ("access.html#lifecycles", "Bring a lifecycle")]),
 ]
@@ -996,7 +996,7 @@ def check_decisions():
     if plain(h1("index.html")) != "Security by design. Agents decide. Code executes.": fail(  # owner, 3 Dec 2026: three lines
         "index.html", "decisions: the h1 is not the CEO's headline:", plain(h1("index.html")))
     ch = h1("company.html")
-    if plain(ch) != "The company behind agentic lifecycles." or not re.search(r"<em>\s*agentic lifecycles\.\s*</em>", ch): fail("company.html", "decisions: the h1 is not 'The company behind <em>agentic lifecycles.</em>':", ch[:100])
+    if plain(ch) != "Making agentic lifecycles secure from start to settlement." or not re.search(r"<em>\s*from start to settlement\.\s*</em>", ch): fail("company.html", "decisions: the h1 is not 'Making agentic lifecycles secure <em>from start to settlement.</em>' (owner, 15 Dec 2026):", ch[:100])
     for rel in pages:
         t = visible((ROOT / rel).read_text(encoding="utf-8"))
         if re.search(r"\$\s?22\s?(?:T\b|tn\b|trillion)", t, re.I): fail(rel, "decisions: '$22 trillion' / '$22T' (the CEO's word is 'Trillions')")
