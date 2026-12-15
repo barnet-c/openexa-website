@@ -1,76 +1,11 @@
 /* OpenEXA · Home: page rules after site.css, scoped to index.html (tokens only; budget 12,000 B gzip). */
 
-@media (scripting: enabled) {
-  html:not(.story-ready):not(.no-webgl) body[data-page="home"] .story-static-mark { opacity: 0; animation: home-mark-net 1ms 4s forwards; }
-  html.story-failed:not(.story-ready):not(.no-webgl) body[data-page="home"] .story-static-mark { animation-delay: 0s; }
-}
 @keyframes home-mark-net { to { opacity: .45; } }
 html.sb-keep { scrollbar-gutter: stable; }
 
-
-body[data-page="home"] .story-idx ol { align-items: center; }
-body[data-page="home"] .story-idx button { min-width: 2.875rem; padding-right: .75rem; }
-body[data-page="home"] .story-idx button::before, body[data-page="home"] .story-idx button i { right: .75rem; bottom: auto; top: calc(50% + .364 * var(--fs-small)); height: calc(var(--stroke) * 1px); }
-body[data-page="home"] .story-idx button::before { background: rgba(245, 242, 236, .3); }
-body[data-page="home"] .story-idx button i { background: rgba(245, 242, 236, .86); }
-
-@media (max-width: 759.98px) and (min-aspect-ratio: 23/20) {
-  body[data-page="home"] .story-idx ol { gap: 0; }
-  body[data-page="home"] .story-idx button { min-width: 2.125rem; padding-right: .625rem; }
-  body[data-page="home"] .story-idx button::before, body[data-page="home"] .story-idx button i { right: .625rem; }
-}
-
-body[data-page="home"] .story-lab.cap { display: flex; flex-wrap: wrap; column-gap: 1.5em; font: 400 var(--fs-small)/1.45 var(--sans); letter-spacing: 0; text-transform: none; text-wrap: balance; color: rgba(245, 242, 236, .78); }
-body[data-page="home"] .story-lab.cap .fc-h { text-align: left; color: rgba(245, 242, 236, .6); }
-
-@media (max-width: 599.98px) { body[data-page="home"] .story-lab:is(.layer, .day) { pointer-events: none; } }
-
-@media (scripting: enabled) and (max-width: 599.98px) {
-  html:not(.no-webgl) body[data-page="home"] .beat-0 .display-1 { font-size: clamp(2.1rem, 9.4vw, 3.4rem); }
-}
-@media (min-width: 600px) { html.story-compact body[data-page="home"] .beat-0 .hero-sub { font-size: 1rem; } }
-@media (scripting: enabled) and (max-width: 599.98px) and (min-height: 800px) {
-  html:not(.no-webgl) body[data-page="home"] .beat-0 .hero-sub { font-size: .94rem; }
-}
-body[data-page="home"] .beat-0.is-tight .hero-sub, body[data-page="home"] .story .beat.is-tight .body-lg { display: block; position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
-@media (max-height: 600px) and (min-aspect-ratio: 23/20) {
-  html body[data-page="home"] .story .story-ui .beat-0 .display-1 { font-size: clamp(1.9rem, 10vh, 3.4rem); }
-}
-@media (max-width: 639.98px) and (max-height: 600px) and (min-aspect-ratio: 23/20) {
-  html body[data-page="home"] .story .story-ui .beat h2 { font-size: clamp(1.3rem, 7vh, 1.7rem); max-width: none; }
-}
-
-
-body[data-page="home"] .beat-4 .body-lg a { color: var(--fg); text-decoration: underline; text-decoration-thickness: var(--hair); text-underline-offset: .1875rem; text-decoration-color: var(--line-strong); transition: text-decoration-color var(--dur-feedback) var(--ease-out); }
-@media (hover: hover) { body[data-page="home"] .beat-4 .body-lg a:hover { text-decoration-color: var(--accent); } }
-
 body[data-page="home"] h2 .ph { white-space: nowrap; }
 
-@media (min-width: 600px) and (max-aspect-ratio: 23/20) {
-  html.story-compact body[data-page="home"] .beat-0 .display-1 { font-size: clamp(2.3rem, 9.6vw, 4.2rem); }
-}
-@media (min-width: 600px) and (min-height: 900px) and (max-aspect-ratio: 23/20) {
-  html.story-compact body[data-page="home"] .story .beat h2 { font-size: var(--fs-display); }
-  html.story-compact body[data-page="home"] .story .beat .body-lg { margin-top: .75rem; font-size: clamp(.94rem, 2.3vw, 1.02rem); line-height: 1.55; }
-  html.story-compact body[data-page="home"] .story .beat-0 .hero-sub { margin-top: .75rem; font-size: clamp(1rem, 2.6vw, 1.15rem); }
-}
-
-@media (scripting: enabled) and (min-width: 600px) {
-  html:not(.no-webgl):not(.story-tiny) body[data-page="home"] .story { height: calc(100vh + 343vh + var(--paper-slack, 0px)); height: calc(100svh + 343svh + var(--paper-slack, 0px)); }
-}
 @property --paper-slack { syntax: "<length>"; inherits: false; initial-value: 0px; }
-@media (scripting: enabled) and (max-width: 599.98px) and (min-aspect-ratio: 23/20) {
-  html:not(.no-webgl):not(.story-tiny) body[data-page="home"] .story { height: calc(100vh + 322vh + var(--paper-slack, 0px)); height: calc(100svh + 322svh + var(--paper-slack, 0px)); }
-}
-@media screen and (scripting: enabled) {
-  html:not(.no-webgl):not(.story-tiny) body[data-page="home"] main > .story + .section { z-index: 1; margin-top: calc(-1 * var(--paper-slack, 0px)); background: var(--paper); }
-  html:not(.no-webgl):not(.story-tiny) body[data-page="home"] .story-paper { opacity: 0; }
-  html:not(.no-webgl):not(.story-tiny) body[data-page="home"] .story.is-covered .beat { visibility: hidden; opacity: 0 !important; }
-  html:not(.no-webgl):not(.story-tiny) body[data-page="home"] .story.is-covered .story-labels { visibility: hidden; } /* hc30r: under the paper the scene's names are out of the tab order and out of any reading of the screen, whatever frame the stage stopped on */
-}
-@media (scripting: enabled) and (max-width: 599.98px) and (max-aspect-ratio: 23/20) {
-  html:not(.no-webgl):not(.story-tiny) body[data-page="home"] .story { height: calc(100vh + 230vh + var(--paper-slack, 0px)); height: calc(100svh + 230svh + var(--paper-slack, 0px)); }
-}
 
 body[data-page="home"] #governance .chain-list > li { grid-template-columns: 3.3em 4.8em 9.4em minmax(0, 1fr) auto; }
 @media (max-width: 760px) { body[data-page="home"] #governance .chain-list > li { grid-template-columns: 3.3em minmax(0, 1fr) auto; } }
@@ -84,11 +19,6 @@ body[data-page="home"] #governance .chain-more:focus-visible { outline: calc(2 *
 @media (max-width: 600px) {
   body[data-page="home"] #governance .chain-list > li { grid-template-columns: 3.3em auto minmax(0, 1fr) auto; grid-template-areas: "i who ev flag" "i what what what"; column-gap: .625rem; padding-bottom: 1.75rem; }
 }
-
-
-body[data-page="home"] main > .story + .section { padding-top: clamp(1.75rem, 3.4vw, 3rem); }
-html:is(.story-ready, .story-wait):not(.no-webgl):not(.story-tiny):not(.story-failed) body[data-page="home"] main > .story + .section { padding-top: var(--sec-open); }
-
 
 @media (max-width: 600px) {
   body[data-page="home"] #governance .chain-list [contenteditable] { font-size: inherit; }
@@ -107,10 +37,6 @@ body[data-page="home"] .ch-note { margin-top: 1rem; font-size: var(--fs-small); 
 body[data-page="home"] .ch-link { margin-top: clamp(2rem, 3.4vw, 3.25rem); }
 body[data-page="home"] .is-dark .ch-note { color: rgba(245, 242, 236, .6); }
 body[data-page="home"] main .figure-cap { padding-left: 0; }
-
-body[data-page="home"] .beat-0 .hero-sub + .hero-cta { margin-top: clamp(1.625rem, 3.2vh, 2.25rem); }
-
-@media (hover: hover) and (pointer: fine) { body[data-page="home"] .story-stage.is-grab { cursor: grab; } body[data-page="home"] .story-stage.is-grabbing { cursor: grabbing; user-select: none; } }
 
 /* 01 (9 Dec 2026, overnight UI): under one green rule, the live lifecycle on a plate (7 of 12) and the five to come as a
    numbered register beside it (5 of 12), its rows sharing the plate's height; the one statement set large under the plate */
@@ -174,7 +100,6 @@ body[data-page="home"] :is(#lifecycles, #economics) { --ch-gap: clamp(1.75rem, 3
   .lc-reg > li { grid-template-columns: 1.75rem minmax(0, 1fr) auto; padding: .75rem 0 .8125rem; }
 }
 
-
 body[data-page="home"] #governance .chain-row .ch-head { margin: 0; }
 @media (min-width: 961px) { body[data-page="home"] #governance .chain-row .ch-head { position: sticky; top: calc(var(--nav-h) + 2rem); } }
 
@@ -217,41 +142,17 @@ body[data-page="home"] .cta-band .row { margin-top: clamp(1.75rem, 3vw, 2.5rem);
 
 body[data-page="home"] .ch-link { font-size: var(--fs-small); }
 body[data-page="home"] main .figure-cap, body[data-page="home"] main .figure-cap .fc-h { font-size: var(--fs-small); }
-body[data-page="home"] .beat-0 .hero-kicker { font-size: var(--fs-body); }
-@media (max-width: 639.98px), (max-aspect-ratio: 23/20) { body[data-page="home"] .beat-0 .hero-kicker { font-size: clamp(.98rem, 2.6vw, 1.15rem); } }
-html.story-compact body[data-page="home"] .beat-0 .hero-kicker { font-size: .86rem; }
-@media (min-width: 600px) { html.story-compact body[data-page="home"] .beat-0 .hero-kicker { font-size: 1rem; } }
-@media (scripting: enabled) and (max-width: 599.98px) { html:not(.no-webgl) body[data-page="home"] .beat-0 .hero-kicker { font-size: .86rem; } }
-@media (scripting: enabled) and (max-width: 599.98px) and (min-height: 800px) { html:not(.no-webgl) body[data-page="home"] .beat-0 .hero-kicker { font-size: .94rem; } }
-@media (min-width: 600px) and (min-height: 900px) and (max-aspect-ratio: 23/20) { html.story-compact body[data-page="home"] .story .beat-0 .hero-kicker { font-size: clamp(1rem, 2.6vw, 1.15rem); } }
 
-@media (scripting: enabled) and (min-width: 1600px) and (min-height: 820px) and (min-aspect-ratio: 23/20) {
-  html:not(.no-webgl):not(.story-tiny) body[data-page="home"] .story .beat-0 { top: var(--nav-h); bottom: var(--story-bar-h); display: flex; flex-direction: column; justify-content: center; align-items: flex-start; }
-  html:not(.story-ready):not(.no-webgl) body[data-page="home"] .story .beat-0 { animation: home-static-beat0 1ms var(--story-net) forwards; }
-}
 @keyframes home-static-beat0 { to { position: relative; left: auto; right: auto; top: auto; bottom: auto; opacity: 1; transform: none; pointer-events: auto; padding-top: clamp(3.5rem, 9vh, 6rem); padding-bottom: clamp(3.5rem, 9vh, 6rem); } }
 
-@media (scripting: enabled) and (max-width: 599.98px) {
-  html:not(.no-webgl) body[data-page="home"] .beat-0 .display-1 { font-size: clamp(2.1rem, 11.25vw, 3.4rem); }
-}
-@media (scripting: enabled) and (max-width: 599.98px) and (min-height: 740px) {
-  html:not(.no-webgl) body[data-page="home"] .beat-0 .hero-sub, html:not(.no-webgl) body[data-page="home"] .beat-0 .hero-kicker,
-  html:not(.no-webgl) body[data-page="home"] .story .beat .body-lg { font-size: 1rem; line-height: 1.5; }
-}
-@media (max-width: 379.98px) {
-  body[data-page="home"] .story-idx button { min-width: 2.25rem; padding-right: .625rem; }
-  body[data-page="home"] .story-idx button::before, body[data-page="home"] .story-idx button i { right: .625rem; }
-  body[data-page="home"] .story-motion { white-space: nowrap; }
-}
-@media (max-width: 339.98px) { body[data-page="home"] .story-idx button { min-width: 2rem; } }
 body[data-page="home"] #economics .cost-row:first-child { padding-top: 0; }
 @container cost (max-width: 860px) { body[data-page="home"] #economics .cost-row:first-child .cost-bar { margin-top: .875rem; } }
-/* The chapters after the overture are laid out near the screen only; each stand-in (--cis) is the chapter's drawn content
+/* The chapters after the security section are laid out near the screen only; each stand-in (--cis) is the chapter's drawn content
    height, so the page is as long at load as drawn (verify_v9 home_standins). hc30r: re-measured for §01's two columns,
    the lab on its stage, §03 on Proof's grid of units and §05's tiles (work/home-hc30r/standins2.py, cisgen.py): lines
    through the measured heights, in rem + vw, so a stand-in follows its chapter between the widths it was measured at.
    The lab's is everything but its stage (--cis) plus the stage as swarm.css sizes it (--cis-st) */
-body[data-page="home"] main > .story ~ section:not(.cta-band) { content-visibility: auto; contain-intrinsic-size: auto var(--cis, 46rem); }
+body[data-page="home"] main > .hero ~ section:not(.cta-band, .sec) { content-visibility: auto; contain-intrinsic-size: auto var(--cis, 46rem); }
 body[data-page="home"] main > #lifecycles, body[data-page="home"] main > #economics { content-visibility: visible; contain-intrinsic-size: none; } /* 9 Dec 2026: rebuilt; drawn from the start, so they need no stand-in */
 body[data-page="home"] #lifecycles { --cis: 43.611rem; } body[data-page="home"] #lc01 { --cis: 48.867rem; } body[data-page="home"] #economics { --cis: calc(31.528rem + 35vw); } body[data-page="home"] #governance { --cis: 51.156rem; } body[data-page="home"] #research { --cis: 36.944rem; }
 @media (min-width: 330.02px) { body[data-page="home"] #governance { --cis: 47.179rem; } body[data-page="home"] #research { --cis: 34.686rem; } }
@@ -284,7 +185,7 @@ body[data-page="home"] #lc01 { --cis-st: clamp(20.625rem, min(32vw + 4.375rem, 1
 @media (prefers-reduced-motion: no-preference) and (max-width: 599.98px) { body[data-page="home"] #lc01 { --cis-m: 1.69375rem; } }
 @media (max-width: 640px) { body[data-page="home"] #lc01 { --cis-st: 18.25rem; } }
 @media (min-width: 1000px) and (min-height: 501px) { body[data-page="home"] #lc01 { --cis-st: clamp(26rem, 62svh, 46rem); } }
-@media print { body[data-page="home"] main > .story ~ section:not(.cta-band) { content-visibility: visible; } }
+@media print { body[data-page="home"] main > .hero ~ section:not(.cta-band, .sec) { content-visibility: visible; } }
 /* 02 (hc30r HOME-2): the lab stands on ink (swarm.css .swarm-live--stage). From 1200 px wide in a window at least 50rem
    tall (800 px; 12/5 holds that above 1920 px, where the rem grows with the width), with scripting: one screen, one
    scene. The head lies over the stage's top left, the lab's own head over its top right, the rail closes the screen;
@@ -308,32 +209,6 @@ body[data-page="home"] #lc01 .swarm-live > .figure-cap { margin-top: .875rem; }
   body[data-page="home"] #lc01 .swarm-live:not(.sw-on) .sw-gates { top: auto; bottom: 0; }
 }
 
-body[data-page="home"] .story-static-mark { height: auto; }
-@media (scripting: none) {
-  body[data-page="home"] .story .beat-0 { min-height: 100vh; min-height: 100svh; }
-  body[data-page="home"] .story-static-mark { opacity: 1; }
-}
-@media (scripting: none) and (max-width: 639.98px), (scripting: none) and (max-aspect-ratio: 23/20) {
-  body[data-page="home"] .story-static-mark { top: calc(var(--nav-h) + 1.5rem); right: 50%; width: min(60vw, 17.5rem); transform: translateX(50%); }
-  body[data-page="home"] .story .beat-0 { padding-top: calc(var(--nav-h) + 4rem + min(60vw, 17.5rem)); }
-}
-@media (scripting: none) and (min-aspect-ratio: 23/20) and (min-width: 640px) {
-  body[data-page="home"] .story-static-mark { top: calc(var(--nav-h) + (100svh - var(--nav-h)) / 2); width: min(34%, 28.75rem); transform: translateY(-50%); }
-  body[data-page="home"] .story .beat:not(.beat-0) { min-height: calc(min(46vw, 35rem) * .7 + 2 * clamp(3.5rem, 9vh, 6rem)); display: flex; flex-direction: column; justify-content: center; }
-}
-@media (scripting: none) and (min-width: 1921px) and (min-aspect-ratio: 23/20) {
-  body[data-page="home"] .story-static-mark { right: calc((100% - var(--max)) / 2 + var(--gutter)); }
-}
-html.no-webgl:not(.story-tiny) body[data-page="home"] .story .beat-0 { min-height: 100vh; min-height: 100svh; }
-
-body[data-page="home"] .story-lab.floor .u { color: rgba(245, 242, 236, .9); }
-body[data-page="home"] .story-lab.floor { line-height: 1.3; }
-body[data-page="home"] .story-lab.floor span { display: block; }
-body[data-page="home"] .story-lab.hedge { font: 400 var(--fs-small)/1.3 var(--sans); letter-spacing: 0; text-transform: none; text-align: right; color: rgba(245, 242, 236, .6); }
-body[data-page="home"] .story-lab.hedge span { display: block; }
-body[data-page="home"] .story-lab.hedge span:first-child { color: rgba(245, 242, 236, .74); }
-body[data-page="home"] .story-lab:is(.hedge, .floor).is-flush { text-align: left; }
-body[data-page="home"] .story-labels.has-insp .story-lab.hedge { opacity: 0 !important; }
 @media (max-width: 600px) {
   body[data-page="home"] .ph-dot { display: block; height: 0; overflow: hidden; }
 }
@@ -343,106 +218,169 @@ body[data-page="home"] #governance :is(.chain-try, .chain-restore) svg { flex: n
 body[data-page="home"] #governance :is(.chain-try, .chain-restore) svg path { vector-effect: non-scaling-stroke; stroke-width: var(--icon-stroke); }
 body[data-page="home"] .ch-head > :is(.ch-title, .ch-line) + .ch-link { margin-top: 1.5rem; }
 
-body[data-page="home"] .beat-4 .beat-more { margin-top: clamp(1.125rem, 2.4vh, 1.625rem); opacity: var(--bo, 1); }
-body[data-page="home"] .beat-4.is-bo0 .beat-more { visibility: hidden; }
-body[data-page="home"] .story .beat-4.is-tight .beat-more { display: none; }
-body[data-page="home"] .story-lab.key { font: 400 var(--fs-small)/1.3 var(--sans); letter-spacing: 0; text-transform: none; color: rgba(245, 242, 236, .6); }
-body[data-page="home"] .story-lab.key span:first-child { color: rgba(245, 242, 236, .74); }
-@media (max-width: 639.98px), (max-aspect-ratio: 23/20) { body[data-page="home"] .story-lab.key span { display: block; } }
-html.story-short body[data-page="home"] .story-lab.key { display: none; }
-@media (scripting: none) {
-  body[data-page="home"] .beat-4 .proof-list { margin-top: 2.125rem; }
-}
-@media (scripting: none) and (min-aspect-ratio: 23/20) and (min-width: 640px) {
-  body[data-page="home"] .beat-4 .proof-list { max-width: min(44%, 35rem); }
-}
-
-body[data-page="home"] .beat-4 :is(.body-lg, .beat-more) { translate: 0 calc(var(--bl, 0) * -.75rem); }
 @media (scripting: enabled) {
   body[data-page="home"] #governance .chain:not(.chain-ready) :is(.chain-acts, .chain-try)[hidden] { display: inline-flex !important; visibility: hidden; }
   body[data-page="home"] #governance .chain:not(.chain-ready) .chain-foot.is-static > .fc-h > span { display: inline; visibility: hidden; }
   body[data-page="home"] #governance .chain:not(.chain-ready) .chain-fallback { display: none; }
 }
 
-@media (forced-colors: active) and (prefers-color-scheme: light) { .story-gl, .story-2d { filter: invert(1) hue-rotate(180deg); } }
-
-body[data-page="home"] .hero-stats span { margin-top: .5rem; font: 400 var(--fs-small)/1.4 var(--sans); letter-spacing: 0; text-transform: none; color: rgba(245, 242, 236, .72); }
-/* 9 Dec 2026 (owner): three figures. The fourth, "01 Lifecycle live", is gone from the hero; the proof scene carries it */
-@media (min-width: 961px) and (min-aspect-ratio: 23/20) { body[data-page="home"] .hero-stats { grid-template-columns: repeat(3, auto); justify-content: start; column-gap: 2.25rem; width: fit-content; max-width: min(60%, 45rem); } }
-@media (min-width: 600px) and (max-aspect-ratio: 23/20) { body[data-page="home"] .hero-stats { grid-template-columns: repeat(3, auto); justify-content: start; column-gap: 2.25rem; } }
-@media (min-width: 600px) and (max-width: 960.98px) and (min-aspect-ratio: 23/20) { body[data-page="home"] .hero-stats { grid-template-columns: repeat(3, auto); justify-content: start; gap: .875rem 1.75rem; } }
-@media (max-width: 599.98px) {
-  body[data-page="home"] .hero-stats { grid-template-columns: repeat(3, auto); justify-content: space-between; gap: .625rem 1rem; }
-  body[data-page="home"] .hero-stats b { font-size: 1.45rem; }
-  body[data-page="home"] .hero-stats span { margin-top: .3125rem; }
+/* ==== THE FIRST SCREEN (15 Dec 2026, owner): on paper, so the film is its one dark object. The h1, one paragraph, two
+   buttons; the film's frame beside them; the three figures on one line under both. No canvas and no script: the page's
+   first paint is its finished first screen (home.js only swaps the still for the player when the film is asked for). */
+body[data-page="home"] .hero { position: relative; padding-top: var(--nav-h); }
+body[data-page="home"] .hero-grid {
+  display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); grid-template-rows: 1fr auto; column-gap: clamp(1rem, 2.2vw, 2rem); row-gap: clamp(1.75rem, 4.5vh, 3rem);
+  align-items: center; min-height: calc(100svh - var(--nav-h)); padding-block: clamp(2rem, 6vh, 4.5rem) clamp(1.5rem, 4vh, 2.75rem);
 }
-@media (scripting: enabled) and (max-width: 599.98px) and (min-height: 740px) { html:not(.no-webgl) body[data-page="home"] .beat-0 .hero-stats { display: grid; margin-top: .75rem; } }
-
-/* The hero video (beat 0): the intro film on the right of the opening scene, the globe centred behind it. It reads as one
-   of the site's figures, not a YouTube card: a hairline frame, no shadow, the still toned into the scene's ink (its own
-   colour comes back on hover), the site's play mark, a mono caption. home.js swaps in the player on click. Wide layouts
-   only (the copy takes the full width on phones and portrait screens). */
-body[data-page="home"] .hero-video { display: none; }
-@media (min-width: 961px) and (min-aspect-ratio: 23/20) {
-  html:not(.no-webgl):not(.story-tiny) body[data-page="home"] .story .beat-0 .hero-video {
-    display: block; position: absolute; right: 0; top: 50%; transform: translateY(-56.5%); width: min(46%, 46rem); margin: 0; opacity: var(--bo, 1); /* 1.15x the first size; -56.5% keeps its bottom-right corner where it was, so it grew up and to the left */
-  }
-  body[data-page="home"] .beat-0.is-active .hero-video { pointer-events: auto; }
-  body[data-page="home"] .beat-0.is-bo0 .hero-video { visibility: hidden; }
-  /* the still globe (before story.js) sits where the live one will: behind the film, a little wider than its diagonal */
-  body[data-page="home"] .story-static-mark { --cw: calc(min(100%, var(--max)) - 2 * var(--gutter)); --vw: min(calc(var(--cw) * .46), 46rem); right: calc((100% - var(--cw)) / 2 + var(--vw) / 2); translate: 50% 0; width: calc(var(--vw) * 1.28); }
-}
+body[data-page="home"] .hero-copy { grid-column: 1 / span 6; min-width: 0; }
+body[data-page="home"] .hero .nb { white-space: nowrap; }
+body[data-page="home"] .hero .hero-sub { --d: 80ms; } body[data-page="home"] .hero-video { --d: 120ms; } body[data-page="home"] .hero .hero-cta { --d: 140ms; } body[data-page="home"] .hero-stats { --d: 200ms; } body[data-page="home"] #lifecycles .ch-line { --d: 60ms; }
+body[data-page="home"] .hero .hero-sub { max-width: 38ch; margin-top: clamp(1.25rem, 3vh, 1.75rem); }
+body[data-page="home"] .hero .hero-cta { margin-top: clamp(1.5rem, 3.6vh, 2.25rem); }
+body[data-page="home"] .hero-video { grid-column: 7 / -1; min-width: 0; margin: 0; }
 body[data-page="home"] .hv-media, body[data-page="home"] .hero-video video {
-  position: relative; display: block; width: 100%; aspect-ratio: 16 / 9; border: var(--hair) solid rgba(245, 242, 236, .6); border-radius: .1875rem;
-  overflow: hidden; background: #0B110F;
-  /* 3 Dec 2026: a soft white frame, so the film reads as an object in front of the globe: an ivory line at its edge, a
-     wider, fainter ivory band outside it, and a shadow under it. No green: the globe behind it is green already */
-  box-shadow: 0 0 0 .3125rem rgba(245, 242, 236, .13), 0 0 0 calc(.3125rem + var(--hair)) rgba(245, 242, 236, .22),
-              0 1.75rem 3.5rem -1.25rem rgba(0, 0, 0, .7);
+  position: relative; display: block; width: 100%; aspect-ratio: 16 / 9; border: 0; border-radius: var(--r); overflow: hidden; background: #0B110F;
+  /* on paper the dark frame needs no line of its own: one ink hairline at its edge and a shadow under it */
+  box-shadow: 0 0 0 var(--hair) rgba(14, 21, 18, .7), 0 2rem 3.5rem -1.75rem rgba(14, 21, 18, .5), 0 .5rem 1.25rem -.625rem rgba(14, 21, 18, .25);
 }
-body[data-page="home"] .hv-media img { display: block; width: 100%; height: 100%; object-fit: cover; filter: saturate(.8) brightness(.88); transition: filter .5s var(--ease-out); }
-body[data-page="home"] .hv-media::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(11, 17, 15, 0) 40%, rgba(11, 17, 15, .5)); pointer-events: none; }
+body[data-page="home"] .hv-media img { display: block; width: 100%; height: 100%; object-fit: cover; transition: scale .9s var(--ease-out); }
+body[data-page="home"] .hv-media::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(11, 17, 15, 0) 45%, rgba(11, 17, 15, .42)); pointer-events: none; }
 body[data-page="home"] .hv-play {
-  position: absolute; left: 50%; top: 50%; z-index: 1; display: grid; place-items: center; width: 4rem; height: 4rem; translate: -50% -50%;
-  border: var(--hair) solid rgba(245, 242, 236, .55); border-radius: 50%; background: rgba(11, 17, 15, .45); color: var(--paper);
+  position: absolute; left: 50%; top: 50%; z-index: 1; display: grid; place-items: center; width: 4.25rem; height: 4.25rem; translate: -50% -50%;
+  border: var(--hair) solid rgba(245, 242, 236, .6); border-radius: 50%; background: rgba(11, 17, 15, .5); color: var(--paper);
   transition: border-color .3s var(--ease-out), color .3s var(--ease-out), background-color .3s var(--ease-out), scale .3s var(--ease-out);
 }
 body[data-page="home"] .hv-play svg { width: 1.25rem; height: 1.25rem; translate: .0625rem 0; }
-body[data-page="home"] .hv-media:focus-visible img { filter: none; }
-body[data-page="home"] .hv-media:focus-visible .hv-play { border-color: var(--signal-bright); color: var(--signal-bright); background: rgba(11, 17, 15, .7); scale: 1.06; }
+body[data-page="home"] .hv-media:focus-visible .hv-play { border-color: var(--signal-bright); color: var(--signal-bright); background: rgba(11, 17, 15, .72); scale: 1.06; }
 @media (hover: hover) {
-  body[data-page="home"] .hv-media:hover img { filter: none; }
-  body[data-page="home"] .hv-media:hover .hv-play { border-color: var(--signal-bright); color: var(--signal-bright); background: rgba(11, 17, 15, .7); scale: 1.06; }
+  body[data-page="home"] .hv-media:hover img { scale: 1.02; }
+  body[data-page="home"] .hv-media:hover .hv-play { border-color: var(--signal-bright); color: var(--signal-bright); background: rgba(11, 17, 15, .72); scale: 1.06; }
 }
-body[data-page="home"] .hv-media:focus-visible { outline: calc(2 * var(--hair)) solid var(--signal-bright); outline-offset: .25rem; }
-body[data-page="home"] .hero-video video { border-color: rgba(245, 242, 236, .6); }
-body[data-page="home"] .hv-cap { display: flex; justify-content: space-between; gap: 1rem; margin-top: 1.125rem; font: 400 var(--fs-small)/1.4 var(--sans); color: rgba(245, 242, 236, .5); } /* the stats labels' size: the first screen keeps four type sizes (verify_v9 first_screen_sizes) */
-body[data-page="home"] .hv-cap span:first-child { color: rgba(245, 242, 236, .72); }
-@media (prefers-reduced-motion: reduce) { body[data-page="home"] .hv-media img, body[data-page="home"] .hv-play { transition: none; } }
+body[data-page="home"] .hv-media:focus-visible { outline: calc(2 * var(--hair)) solid var(--signal); outline-offset: .25rem; }
 body[data-page="home"] .hero-video video { object-fit: contain; }
-body[data-page="home"] .hv-label { display: none; }
-body[data-page="home"] .hv-cap a { color: rgba(245, 242, 236, .72); text-decoration: underline; text-decoration-thickness: var(--hair); text-underline-offset: .22em; }
-body[data-page="home"] .hv-cap a:focus-visible { outline: calc(2 * var(--hair)) solid var(--signal-bright); outline-offset: .2rem; color: var(--paper); }
-@media (hover: hover) { body[data-page="home"] .hv-cap a:hover { color: var(--paper); } }
-/* Phones and portrait screens (5 Dec 2026): story.js puts the figure on the globe's centre (.is-over, --hv-x/-y/-w). Until
-   the film is asked for it is only the play mark and one line, so the globe stays the picture; then the film opens in
-   front of the globe in its frame (.is-playing, set by home.js). */
-html:not(.no-webgl) body[data-page="home"] .story .beat-0 .hero-video.is-over {
-  display: block; position: absolute; left: var(--hv-x, 50%); top: var(--hv-y, 0); width: var(--hv-w, 20rem); margin: 0; translate: -50% -50%; opacity: var(--bo, 1);
+body[data-page="home"] .hv-cap { display: flex; justify-content: space-between; gap: 1rem; margin-top: 1rem; font: 400 var(--fs-small)/1.4 var(--sans); color: var(--fg-2); } /* the figures' label size: the first screen keeps four type sizes (verify_v9 first_screen_sizes) */
+body[data-page="home"] .hv-cap .hv-len { color: var(--fg-3); }
+body[data-page="home"] .hv-cap a { color: var(--fg-2); text-decoration: underline; text-decoration-thickness: var(--hair); text-underline-offset: .22em; white-space: nowrap; }
+body[data-page="home"] .hv-cap a:focus-visible { color: var(--ink); }
+@media (hover: hover) { body[data-page="home"] .hv-cap a:hover { color: var(--ink); } }
+@media (prefers-reduced-motion: reduce) { body[data-page="home"] .hv-media img, body[data-page="home"] .hv-play { transition: none; } }
+/* the three figures: one line across the whole measure, a hairline over it, each figure at the head of a third */
+body[data-page="home"] .hero-stats { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); column-gap: clamp(1rem, 2.2vw, 2rem); padding-top: clamp(1rem, 2.4vh, 1.5rem); border-top: var(--hair) solid var(--line-strong); }
+body[data-page="home"] .hero-stats > div { display: flex; align-items: baseline; gap: .875rem; min-width: 0; }
+body[data-page="home"] .hero-stats b { font-family: var(--serif); font-weight: 400; font-size: var(--fs-item); line-height: 1; letter-spacing: var(--track-figure); white-space: nowrap; }
+body[data-page="home"] .hero-stats span { font: 400 var(--fs-small)/1.4 var(--sans); color: var(--fg-2); }
+/* portrait screens and phones: the copy, then the film at the full measure, then the figures */
+@media (max-width: 960.98px), (max-aspect-ratio: 23/20) {
+  body[data-page="home"] .hero-grid { grid-template-rows: none; align-content: center; row-gap: clamp(1.5rem, 4vh, 2.5rem); padding-block: clamp(1.5rem, 5vh, 3rem) clamp(1.5rem, 4vh, 2.5rem); }
+  body[data-page="home"] .hero-copy, body[data-page="home"] .hero-video { grid-column: 1 / -1; }
+  body[data-page="home"] .hero .hero-sub { max-width: 44ch; }
 }
-body[data-page="home"] .beat-0.is-active .hero-video.is-over { pointer-events: auto; }
-body[data-page="home"] .beat-0.is-bo0 .hero-video.is-over { visibility: hidden; }
-body[data-page="home"] .hero-video.is-over:not(.is-playing) .hv-media {
-  display: flex; flex-direction: column; align-items: center; gap: .75rem; width: max-content; max-width: 100%; margin: 0 auto; padding: .5rem .75rem;
-  aspect-ratio: auto; overflow: visible; border: 0; background: none; box-shadow: none; text-decoration: none;
+@media (max-width: 599.98px) {
+  body[data-page="home"] .hero-grid { min-height: 0; padding-block: 1.75rem 2rem; row-gap: 1.75rem; }
+  body[data-page="home"] .hero .hero-sub { margin-top: 1rem; }
+  body[data-page="home"] .hero .hero-cta { gap: .625rem; margin-top: 1.375rem; }
+  body[data-page="home"] .hv-cap { margin-top: .75rem; }
+  body[data-page="home"] .hv-cap .hv-len { display: none; }
+  body[data-page="home"] .hv-play { width: 3.5rem; height: 3.5rem; }
+  body[data-page="home"] .hero-stats { column-gap: .75rem; padding-top: 1rem; }
+  body[data-page="home"] .hero-stats > div { display: block; }
+  body[data-page="home"] .hero-stats b { display: block; font-size: 1.5rem; }
+  body[data-page="home"] .hero-stats span { display: block; margin-top: .375rem; }
 }
-body[data-page="home"] .hero-video.is-over:not(.is-playing) .hv-media img, body[data-page="home"] .hero-video.is-over:not(.is-playing) .hv-media::after { display: none; }
-body[data-page="home"] .hero-video.is-over:not(.is-playing) .hv-play { position: static; translate: none; width: 3.5rem; height: 3.5rem; background: rgba(11, 17, 15, .6); border-color: rgba(245, 242, 236, .7); }
-body[data-page="home"] .hero-video.is-over:not(.is-playing) .hv-label { display: block; font: 500 var(--fs-small)/1.3 var(--sans); color: var(--paper); text-shadow: 0 0 .5rem #0B110F, 0 0 1rem #0B110F; }
-/* 9 Dec 2026: the words are one tap away before the film plays too (they were reachable only once it was playing) */
-body[data-page="home"] .hero-video.is-over:not(.is-playing) .hv-cap { position: absolute; left: 0; right: 0; top: 100%; justify-content: center; margin-top: 0; }
-body[data-page="home"] .hero-video.is-over:not(.is-playing) .hv-cap > span { display: none; }
-body[data-page="home"] .hero-video.is-over:not(.is-playing) .hv-cap a { padding: .375rem .625rem; color: rgba(245, 242, 236, .78); text-shadow: 0 0 .5rem #0B110F, 0 0 1rem #0B110F; }
-body[data-page="home"] .hero-video.is-over .hv-len { display: none; }
-body[data-page="home"] .hero-video.is-over .hv-cap > * { white-space: nowrap; }
-body[data-page="home"] .hero-video.is-over.is-playing .hv-cap { position: absolute; left: 0; right: 0; top: 100%; margin-top: .625rem; text-shadow: 0 0 .5rem #0B110F; }
+@media (forced-colors: active) { body[data-page="home"] .hv-media, body[data-page="home"] .hero-video video { box-shadow: none; border: var(--hair) solid CanvasText; } }
+@media (forced-colors: active) { body[data-page="home"] .sec-pin.is-live .sec-steps > li.is-on::before { forced-color-adjust: none; background: Highlight; } }
+
+/* ==== 01 SECURITY (15 Dec 2026, owner: the Home's animation redrawn for safety and security). One drawing, five steps.
+   .sec-pin is as tall as the five steps take to scroll; .sec-stage stays under the nav while they pass (boundary.js sets
+   .is-live and --sec-steps). Without the script the stage is an ordinary two-column block: five steps, all open, beside
+   the still drawing. */
+body[data-page="home"] .sec { padding-block: 0; border-top: var(--hair) solid var(--line); }
+body[data-page="home"] .sec-stage { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); column-gap: clamp(1rem, 2.2vw, 2rem); align-items: center; padding-block: var(--sec-close) var(--sec-foot); }
+body[data-page="home"] .sec-pin.is-live { height: calc(100svh - var(--nav-h) + var(--sec-steps, 4) * var(--sec-step, 78svh)); }
+body[data-page="home"] .sec-pin.is-live .sec-stage { position: sticky; top: var(--nav-h); height: calc(100svh - var(--nav-h)); padding-block: clamp(1rem, 3.5vh, 2.5rem); }
+body[data-page="home"] .sec-copy { grid-column: 1 / span 5; min-width: 0; }
+body[data-page="home"] .sec-copy .ch-title { max-width: 16ch; font-size: min(var(--fs-display), max(1.875rem, 6.4vh)); }
+body[data-page="home"] .sec-steps { --sec-pad: clamp(.5rem, 1.7vh, .95rem); margin-top: clamp(1.5rem, 4vh, 2.75rem); border-top: var(--hair) solid var(--line-strong); }
+body[data-page="home"] .sec-steps > li { position: relative; display: grid; grid-template-columns: 2.75rem minmax(0, 1fr); border-bottom: var(--hair) solid var(--line); }
+body[data-page="home"] .sec-steps h3 { display: contents; }
+body[data-page="home"] .sec-n { grid-column: 1; padding-top: calc(var(--sec-pad) + .35em); font: 400 var(--fs-label)/1 var(--mono); letter-spacing: .04em; color: var(--fg-3); }
+body[data-page="home"] .sec-t { grid-column: 2; padding-block: var(--sec-pad); }
+body[data-page="home"] .sec-steps p { grid-column: 2; max-width: 40ch; padding-bottom: 1.125rem; margin-top: -.375rem; font-size: var(--fs-body); line-height: 1.5; color: var(--fg-2); text-wrap: pretty; }
+body[data-page="home"] .sec-steps button.sec-t { text-align: left; font: inherit; letter-spacing: inherit; color: inherit; cursor: pointer; }
+body[data-page="home"] .sec-more { margin-top: clamp(1.25rem, 3vh, 2rem); }
+@media (max-height: 679.98px) { body[data-page="home"] .sec-pin.is-live:not(.is-flat) .sec-more { display: none; } }
+/* live: one step open at a time; the others keep their line, dimmed. The open step's paragraph takes its height by
+   grid rows, so the list changes height without a jump. */
+body[data-page="home"] .sec-pin.is-live .sec-steps > li { grid-template-rows: auto 0fr; transition: grid-template-rows var(--dur-draw) var(--ease-move); }
+body[data-page="home"] .sec-pin.is-live .sec-steps > li.is-on { grid-template-rows: auto 1fr; }
+body[data-page="home"] .sec-pin.is-live .sec-steps p { min-height: 0; overflow: hidden; padding-bottom: 0; opacity: 0; transition: opacity var(--dur-move) var(--ease), padding-bottom var(--dur-draw) var(--ease-move); }
+body[data-page="home"] .sec-pin.is-live .sec-steps > li.is-on p { padding-bottom: 1.125rem; opacity: 1; transition-delay: .12s, 0s; }
+body[data-page="home"] .sec-pin.is-live .sec-steps > li:not(.is-on) .sec-t { color: var(--fg-3); }
+body[data-page="home"] .sec-pin.is-live .sec-t { transition: color var(--dur-move) var(--ease); }
+body[data-page="home"] .sec-pin.is-live .sec-steps > li::before { content: ""; position: absolute; left: 0; top: calc(-1 * var(--hair)); width: 100%; height: calc(2 * var(--hair)); background: var(--signal); transform: scaleX(0); transform-origin: left; transition: transform var(--dur-draw) var(--ease-move); }
+body[data-page="home"] .sec-pin.is-live .sec-steps > li.is-on::before { transform: scaleX(1); }
+body[data-page="home"] .sec-pin.is-live .sec-steps > li.is-on .sec-n { color: var(--signal-ink); }
+@media (hover: hover) { body[data-page="home"] .sec-pin.is-live .sec-steps > li:not(.is-on) button.sec-t:hover { color: var(--ink); } }
+body[data-page="home"] .sec-steps button.sec-t:focus-visible { outline-offset: -.125rem; }
+/* the plate */
+body[data-page="home"] .sec-fig { grid-column: 6 / -1; min-width: 0; margin: 0; }
+body[data-page="home"] .sec-plate { position: relative; aspect-ratio: 1 / 1; max-height: calc(100svh - var(--nav-h) - 6.5rem); margin-inline: auto; background: var(--paper-3); overflow: hidden; }
+body[data-page="home"] .sec-pin:not(.is-live) .sec-plate { max-height: none; }
+/* pinned, side by side: the figure is as wide as its square plate, at the measure's right edge, so its caption sits under the plate */
+body[data-page="home"] .sec-pin.is-live:not(.is-flat) .sec-fig { justify-self: end; width: min(100%, calc(100svh - var(--nav-h) - 6.5rem)); }
+body[data-page="home"] .sec-cv { position: absolute; inset: 0; width: 100%; height: 100%; display: none; }
+body[data-page="home"] .sec-pin.is-live .sec-cv { display: block; }
+body[data-page="home"] .sec-still { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+body[data-page="home"] .sec-pin.is-live .sec-still { display: none; }
+body[data-page="home"] .sec-layers { max-width: 62ch; margin-top: .75rem; font: 400 var(--fs-small)/1.5 var(--sans); color: var(--fg-2); }
+body[data-page="home"] .sec-pin.is-live .sec-layers { position: absolute; width: var(--hair); height: var(--hair); margin: calc(-1 * var(--hair)); padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+body[data-page="home"] .sec-cap { display: flex; align-items: center; flex-wrap: wrap; gap: .375rem 1.25rem; margin-top: .75rem; font: 400 var(--fs-small)/1.4 var(--sans); color: var(--fg-3); }
+body[data-page="home"] .sec-key { display: flex; flex-wrap: wrap; gap: .25rem 1.125rem; color: var(--fg-2); }
+body[data-page="home"] .sec-key .k { display: inline-flex; align-items: center; gap: .5em; white-space: nowrap; }
+body[data-page="home"] .sec-key .k::before { content: ""; flex: none; width: .5rem; height: .5rem; border: calc(1.5 * var(--hair)) solid var(--ink); border-radius: 50%; }
+body[data-page="home"] .sec-key .k-x::before { border-radius: 0; background: var(--signal); border-color: var(--signal); }
+body[data-page="home"] .sec-key .k-r::before { border-color: var(--reject); }
+body[data-page="home"] .sec-sch { margin-left: auto; }
+body[data-page="home"] .sec-motion { font: var(--w-ui) var(--fs-small)/1.4 var(--sans); color: var(--fg-2); text-decoration: underline; text-decoration-style: dotted; text-decoration-thickness: var(--hair); text-underline-offset: .22em; }
+@media (hover: hover) { body[data-page="home"] .sec-motion:hover { color: var(--ink); } }
+/* portrait screens and phones: the plate on top, the open step under it */
+@media (max-width: 960.98px), (max-aspect-ratio: 23/20) {
+  body[data-page="home"] .sec-stage { display: flex; flex-direction: column; align-items: stretch; }
+  body[data-page="home"] .sec-fig { order: 2; margin-top: clamp(1.25rem, 3vh, 2rem); }
+  body[data-page="home"] .sec-pin.is-live .sec-stage { justify-content: flex-start; padding-block: .75rem 1rem; }
+  body[data-page="home"] .sec-pin.is-live .sec-fig { order: 0; margin-top: 0; width: auto; }
+  body[data-page="home"] .sec-pin.is-live .sec-copy { order: 1; margin-top: clamp(.75rem, 2vh, 1.5rem); }
+  body[data-page="home"] .sec-pin.is-live .sec-plate { aspect-ratio: auto; height: min(42svh, 92vw); max-height: none; }
+  @media (min-width: 600px) { body[data-page="home"] .sec-pin.is-live .sec-plate { height: min(58svh, 92vw); } }
+  body[data-page="home"] .sec-lead { padding-block: var(--sec-close) clamp(.5rem, 2vh, 1.25rem); }
+  body[data-page="home"] .sec-pin.is-live .sec-steps { margin-top: 0; border-top: 0; }
+  body[data-page="home"] .sec-pin.is-live .sec-steps > li:not(.is-on) { position: absolute; width: var(--hair); height: var(--hair); margin: calc(-1 * var(--hair)); overflow: hidden; clip-path: inset(50%); white-space: nowrap; }  /* read by a screen reader, clipped from sight */
+  body[data-page="home"] .sec-pin.is-live .sec-steps > li { border-bottom: 0; }
+  body[data-page="home"] .sec-pin.is-live .sec-steps > li::before { content: none; }
+  body[data-page="home"] .sec-pin.is-live .sec-more { display: none; }
+  body[data-page="home"] :is(.sec-copy, .sec-lead) .ch-title { max-width: 22ch; }
+}
+/* a window too short to hold the pinned stage (boundary.js sets .is-flat; .is-measuring is its one-frame measure): the
+   section is not pinned, every step is open, the drawing shows the whole of itself */
+body[data-page="home"] .sec-pin.is-live.is-flat { height: auto; }
+body[data-page="home"] .sec-pin.is-live.is-flat .sec-stage { position: static; height: auto; padding-block: var(--sec-close) var(--sec-foot); }
+body[data-page="home"] .sec-pin.is-live:is(.is-flat, .is-measuring) .sec-steps > li { display: grid; position: relative; width: auto; height: auto; margin: 0; overflow: visible; clip-path: none; white-space: normal; grid-template-rows: auto 1fr; transition: none; }
+body[data-page="home"] .sec-pin.is-live:is(.is-flat, .is-measuring) .sec-steps > li p { padding-bottom: 1.125rem; opacity: 1; transition: none; }
+body[data-page="home"] .sec-pin.is-live.is-flat .sec-steps > li::before { content: none; }
+body[data-page="home"] .sec-pin.is-live.is-flat .sec-steps > li.is-on .sec-n { color: var(--fg-3); }
+body[data-page="home"] .sec-pin.is-live.is-flat .sec-steps { margin-top: clamp(1.25rem, 3vh, 2rem); border-top: var(--hair) solid var(--line-strong); }
+body[data-page="home"] .sec-pin.is-live.is-flat .sec-steps > li { border-bottom: var(--hair) solid var(--line); }
+@media (max-width: 599.98px) {
+  body[data-page="home"] .sec-steps > li { grid-template-columns: 2.25rem minmax(0, 1fr); }
+  body[data-page="home"] .sec-cap { gap: .25rem .875rem; }
+  body[data-page="home"] .sec-key { gap: .125rem .875rem; }
+}
+@media (prefers-reduced-motion: reduce) { body[data-page="home"] .sec-pin.is-live .sec-steps > li, body[data-page="home"] .sec-pin.is-live .sec-steps p, body[data-page="home"] .sec-pin.is-live .sec-steps > li::before, body[data-page="home"] .sec-pin.is-live .sec-t { transition: none; } }
+@media print {
+  body[data-page="home"] .sec-pin.is-live { height: auto; }
+  body[data-page="home"] .sec-pin.is-live .sec-stage { position: static; height: auto; }
+  body[data-page="home"] .sec-pin.is-live .sec-steps > li { display: grid; position: relative; width: auto; height: auto; margin: 0; overflow: visible; clip-path: none; white-space: normal; grid-template-rows: auto 1fr; }
+  body[data-page="home"] .sec-pin.is-live .sec-steps > li p { padding-bottom: 1.125rem; opacity: 1; }
+  body[data-page="home"] .sec-pin.is-live .sec-steps > li .sec-t { color: inherit; }
+  body[data-page="home"] .sec-pin.is-live .sec-still { display: block; }
+}

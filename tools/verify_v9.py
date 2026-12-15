@@ -1,7 +1,11 @@
-"""Visual + functional pass over v9: every page at 1440/390, story beats, live objects, form, no forbidden strings.
-The homepage systems are checked as one page: the overture reads the sessions record, the nav's chapter readout, the
-architecture explorer, the swarm lab's events reaching the ledger trace, the chain, the proof chart; then Proof, Trust
-and Platform, a phone, reduced motion, a starved requestAnimationFrame, no JavaScript and no WebGL.
+"""Visual + functional pass over v9: every page at 1440/390, live objects, form, no forbidden strings.
+The homepage systems are checked as one page: the first screen, the security drawing and its five steps, the sessions
+record, the nav's chapter readout, the swarm lab, the chain; then Proof, Trust and Platform, a phone, reduced motion,
+a starved requestAnimationFrame, no JavaScript and no canvas.
+15 Dec 2026: Home's WebGL overture (story.js, overture.css) and its loading curtain (loader.js) left the site; the first
+screen is plain markup on paper and section 01 is the security drawing (boundary.js, a 2D canvas, five steps moved by the
+scroll). The twelve overture checks and the loader check went with them; the boundary_* checks, home_first_paint and
+home_no_hscroll hold the new page (see "Home's security drawing" below).
 
 Round 1 (v2) adds one named check per guard from the director's list; each asserts an invariant that must hold in every
 sample (no tight wall-clock timings: those live in tools/verify_budget.py). Every check runs in its own context (a few
@@ -24,9 +28,9 @@ second with SwiftShader also drawing 2D canvases; Halt's drain and the record bu
 before the first navigation). --cores N pins the browser to N logical CPUs (inherited CPU affinity), as a small runner.
 Both modes are printed in the run header with the host's CPU load. Calibrated against CI run 40731155926 (1a6b9fb): with
 --cpu-throttle 4 this PC reproduced its 'home' failure (Locator.screenshot, 'waiting for element to be stable'), its
-load-dependent loader (5-7.7 s) and the overture's labels never coming to rest on phones; a shard's CI time is about
+load-dependent loader (5-7.7 s; the loader has since left the site); a shard's CI time is about
 1.2x its local --swiftshader --cpu-throttle 4 time plus a minute of set-up. Each check has a hard limit (--check-timeout, 600 s by
-default; 1200 s for the two long overture checks): a hung step becomes a named FAIL with the line it hung on, the check's contexts are closed (a leaked page running
+default; LIMITS names the ones that run longer by design): a hung step becomes a named FAIL with the line it hung on, the check's contexts are closed (a leaked page running
 WebGL slows every later check), and the run goes on. Screenshots of moving instruments are clipped page screenshots taken
 after that instrument's Pause control (or two equal boxes), with animations disabled, never Locator.screenshot.
 """
@@ -48,7 +52,7 @@ BASE = "http://127.0.0.1:8125"  # the URL argument replaces it
 SWIFTSHADER_ARGS = ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--disable-accelerated-2d-canvas"]
 GPU_ARGS = ["--use-angle=d3d11", "--enable-gpu", "--ignore-gpu-blocklist"]  # the real GPU (Windows; local comparison only)
 MODE = {"gl": "swiftshader", "throttle": 1.0, "cores": None, "check_timeout": 600.0}
-LIMITS = {"overture_phones": 1200, "overture_rest": 1200, "page_type_sizes": 1200}  # checks that run long on CI by design (s); the rest use the default
+LIMITS = {"page_type_sizes": 1200}  # checks that run long on CI by design (s); the rest use the default
 OUT = Path(str(SHOTS / 'v9'))
 OUT.mkdir(exist_ok=True)
 PAGES = ["index", "platform", "lifecycles", "evidence", "trust", "company", "research",
@@ -71,15 +75,17 @@ EVENTS = """(() => { const ev = window.__oxaEv = {settled: [], rejected: [], rec
   document.addEventListener('oxa:recorded', e => ev.recorded.push(Object.assign({at: performance.now()}, e.detail))); })();"""
 from rules import FORBIDDEN, PEOPLE, TEAM_NAMES, GONE  # the site's content rules (tools/rules.py)
 LAYOUT = """() => {
-  const vis = el => { const r = el.getBoundingClientRect(), s = getComputedStyle(el); return r.width > 0 && r.height > 0 && s.visibility !== 'hidden' && !el.closest('.beat[aria-hidden="true"]') && !el.closest('details:not([open]) > :not(summary)') && !el.closest('.table-scroll') && !el.closest('.blog-chips'); };
+  const vis = el => { const r = el.getBoundingClientRect(), s = getComputedStyle(el); return r.width > 0 && r.height > 0 && s.visibility !== 'hidden' && !el.closest('details:not([open]) > :not(summary)') && !el.closest('.table-scroll') && !el.closest('.blog-chips'); };
   const over = [...document.querySelectorAll('main h1, main h2, main h3, main p, main a, main button, main canvas, main table')].filter(vis).filter(el => { const r = el.getBoundingClientRect(); return r.left < -2 || r.right > innerWidth + 2; }).map(el => el.tagName + '.' + el.className);
   return { scrollWidth: document.documentElement.scrollWidth, clientWidth: document.documentElement.clientWidth, innerWidth, overflow: over.slice(0, 6), text: document.body.innerText };
 }"""
 
 # ---------------------------------------------------------------- shared helpers for the checks
-LOADED = "(() => { const l = document.querySelector('.loader'); return !l || document.documentElement.classList.contains('is-loaded'); })()"
-# v2x r2 (home, two-phase start): home.js adds loader, story and site at the first paint and the six instruments (swarm,
-# ledger, chain, arch, lane, proof) on 'oxa:loaded', so 'is-loaded' comes before they have run. A check that acts on an
+# site.js has run (it sets html.is-loaded when it starts; every page loads it, some after the first paint). Until 15 Dec 2026
+# Home had a loading curtain and this read "no .loader, or is-loaded", which was true at once on every other page.
+LOADED = "document.documentElement.classList.contains('is-loaded')"
+# v2x r2 (home, two-phase start): home.js adds boundary.js and site.js at the first paint and the instruments (swarm,
+# chain, proof) once site.js has sent 'oxa:loaded', so 'is-loaded' comes before they have run. A check that acts on an
 # instrument right after load waits for them: every script home.js lists has run (its load event, or failed). The live
 # ledger mounts only when it comes within 1.5 screens (ledger.js), so a check that uses it waits for its .lt-ready there.
 SCRIPTS_RAN = """(() => { const R = window.__oxaRan = window.__oxaRan || [];
@@ -91,17 +97,15 @@ HOME_ENGINES = """(() => { const tag = document.querySelector('script[data-after
 NUMW ="zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty".split()
 words = lambda n: NUMW[n] if 0 <= n < len(NUMW) else str(n)
 capw = lambda t: t[:1].upper() + t[1:]
-# the record's counts by the rule check_static, proof.js and story.js apply ('>N' with N >= floor is above it; a bare N must exceed it)
+# the record's counts by the rule check_static and proof.js apply ('>N' with N >= floor is above it; a bare N must exceed it)
 RECORD = """(() => { const el = document.getElementById('oxa-sessions'); if (!el) return null; const rec = JSON.parse(el.textContent);
   const S = rec.sessions || [], floor = +rec.floor, f = (x, k) => String(x[k] == null ? '' : x[k]).trim();
   const above = S.filter(x => { const m = f(x, 'value').match(/^(>=|≥|>)?\\s*(\\d+(?:\\.\\d+)?)$/); return !!m && (m[1] === '>' ? +m[2] >= floor : +m[2] > floor); }).length;
   return { total: S.length, above, floor, unit: rec.unit || 'bps', premium: S.filter(x => /^prem/i.test(f(x, 'regime'))).length,
-    discount: S.filter(x => /^disc/i.test(f(x, 'regime'))).length }; })()"""
-# statements pasted at the top of a function body: eff() = effective opacity (0 when hidden) of an element up to (not
-# including) `stop`; frames(n) = a promise for n animation frames
-EFF = "const eff = (el, stop) => { let o = 1; for (let e = el; e && e !== stop && e.nodeType === 1; e = e.parentElement) { const cs = getComputedStyle(e); if (cs.display === 'none' || cs.visibility === 'hidden') return 0; o *= +cs.opacity; } return o; };"
+    discount: S.filter(x => /^disc/i.test(f(x, 'regime'))).length,
+    confirmed: S.filter(x => /confirm/i.test(f(x, 'confirmation')) && !/pending|awaiting|unconfirm|^not\\b/i.test(f(x, 'confirmation'))).length }; })()"""
+# a statement pasted at the top of a function body: frames(n) = a promise for n animation frames
 FRAMES = "const frames = n => new Promise(r => { const f = k => k ? requestAnimationFrame(() => f(k - 1)) : r(); f(n); });"
-SHARED = {}
 
 # ---------------------------------------------------------------- run modes: every page throttled, every context tracked
 OPEN = []      # the real contexts the running check opened; the runner closes whatever it leaves open
@@ -214,25 +218,20 @@ async def run_one(c, b):
     raise CheckTimeout(f"timed out after {limit:.0f} s{where}")
 
 
-async def close_leftovers(drop_shared=False):
-    """close every context the last check left open (the shared homepage stays unless it may be wedged); False if one hung"""
-    if drop_shared:
-        SHARED.clear()
-    keep = {id(v[0]._ctx) for v in SHARED.values() if isinstance(v[0], ThrottledContext)}
+async def close_leftovers():
+    """close every context the last check left open; False if one hung"""
     ok = True
     for c in OPEN:
-        if id(c) in keep: continue
         try: await asyncio.wait_for(c.close(), 25)
         except asyncio.TimeoutError: ok = False
         except Exception: pass
-    OPEN[:] = [c for c in OPEN if id(c) in keep]
-    if not OPEN: CDP_KEEP.clear()
+    OPEN.clear(); CDP_KEEP.clear()
     return ok
 
 
 async def open_page(b, path, w, h, *, dpr=1, touch=False, reduced=False, js=True, init=None, errs=None, loaded=True):
-    """a fresh context at w x h, the page loaded: until the loader has finished and, on any page whose HTML starts its
-    scripts after the first paint (`script[data-after-paint]`: Home's six instruments, Lifecycles' gap.js and site.js),
+    """a fresh context at w x h, the page loaded: until site.js has run and, on any page whose HTML starts its
+    scripts after the first paint (`script[data-after-paint]`: Home's drawing and instruments, Lifecycles' gap.js and site.js),
     until every script that tag lists has run (HOME_ENGINES; true at once on a page without the tag). v2x r3: was Home
     only; Lifecycles moved its scripts after the paint (system r3, r3-perf), so a check acting on the desk right after
     'load' must not run before gap.js."""
@@ -246,74 +245,6 @@ async def open_page(b, path, w, h, *, dpr=1, touch=False, reduced=False, js=True
     if js and loaded: await until(pg, LOADED, 15000)
     if js and loaded: await until(pg, HOME_ENGINES, int(15000 * max(1.0, MODE["throttle"])))  # a check that needs them asserts them
     return ctx, pg
-
-
-async def shared_home(b):
-    """one homepage at 1440x900 that several checks borrow; each sets its own preconditions (scroll, scene)"""
-    if "home" not in SHARED: SHARED["home"] = await open_page(b, "index.html", 1440, 900)
-    return SHARED["home"][1]
-
-
-async def to_top_settled(pg):
-    """scroll to the top and wait until the overture rests on scene 00 (beat-0 whole, the index on 00)"""
-    await pg.evaluate("window.scrollTo({top: 0, behavior: 'instant'})")
-    ok = await until(pg, "(() => { const b = document.querySelector('.beat-0'), i = document.querySelector('.story-idx [aria-current]'); return +getComputedStyle(b).opacity > 0.98 && (!i || i.dataset.n === '00'); })()", 8000)
-    await pg.wait_for_timeout(500)
-    return ok
-
-
-# a frame counter the rest waits use (installed on demand): equal reads only count as 'at rest' when frames ran between
-# them, so a page whose frames take longer than the poll interval (CI's software GL) is never mistaken for one at rest
-FRAME_COUNTER = "(() => { if (window.__oxaF === undefined) { window.__oxaF = 0; const f = () => { window.__oxaF++; requestAnimationFrame(f); }; requestAnimationFrame(f); } return window.__oxaF; })()"
-SETTLED_SUPPORT = {}  # base URL -> whether its story.js exposes .story[data-settled] (OV-R2-1)
-
-
-async def has_settled(pg=None):
-    """does the overture under test expose .story[data-settled] (OV-R2-1)? Read once from its story.js"""
-    if BASE not in SETTLED_SUPPORT:
-        import urllib.request
-        try:
-            with urllib.request.urlopen(f"{BASE}/assets/js/story.js", timeout=30) as r: js = r.read().decode("utf-8", "replace")
-            SETTLED_SUPPORT[BASE] = bool(re.search(r"data-settled|dataset\.settled", js))
-        except Exception:
-            SETTLED_SUPPORT[BASE] = False
-    return SETTLED_SUPPORT[BASE]
-
-
-async def scene_rest(pg, n, timeout=None):
-    """click the overture's index button for scene n and wait until it rests there: the index on n, beat n whole and,
-    where the overture exposes it, .story[data-settled] (OV-R2-1); then the callouts unchanged across two reads with
-    at least two frames between them (round 2: under CI's software GL a frame can take longer than the poll, and three
-    equal reads with no frame between them passed a scene that was still moving). The limit is generous (30 s; 60 s
-    with --cpu-throttle): no wall-clock assertion here."""
-    timeout = timeout or (60000 if MODE["throttle"] > 1 else 30000)
-    settled = await has_settled(pg)
-    # v2x (30 Oct): story.js wires the index once its WebGL scene is built (begin(), after html.gl-ready), and since v2x it
-    # builds in slices after the first paint, so on a slow runner the loader (capped at 1.2 s) can lift first and an
-    # index click sent at once is lost. Wait for the overture to be wired (gl-ready, or the static no-webgl sequence);
-    # if it never is, the click goes anyway and the check fails as before. (Requested of home: wire the index earlier.)
-    await until(pg, "['gl-ready', 'no-webgl'].some(c => document.documentElement.classList.contains(c))", timeout)
-    await pg.evaluate(FRAME_COUNTER)
-    await pg.evaluate(f"document.querySelector('.story-idx [data-n=\"0{n}\"]').click()")
-    snap = """(() => { const i = document.querySelector('.story-idx [aria-current]'); const b = document.querySelector('.beat-%d');
-      return JSON.stringify([i && i.dataset.n, +(+getComputedStyle(b).opacity).toFixed(2), !!document.querySelector('.story[data-settled]'),
-        [...document.querySelectorAll('.story-labels .story-lab.is-on')].map(l => l.style.transform + '|' + getComputedStyle(l).opacity), window.__oxaF]); })()""" % n
-    t0, prev, same = time.monotonic(), None, 0
-    await pg.wait_for_timeout(250)  # the click's own frame
-    while time.monotonic() - t0 < timeout / 1000:
-        st = json.loads(await pg.evaluate(snap))
-        key, frames = json.dumps(st[:4]), st[4]
-        if not (st[0] == f"0{n}" and st[1] >= 0.95 and (st[2] or not settled)): same, prev = 0, (key, frames)
-        elif prev and key == prev[0]:
-            if frames - prev[1] >= 2: same, prev = same + 1, (key, frames)  # unchanged across frames: one step of rest
-        else: same, prev = 0, (key, frames)
-        if same >= 2: return True
-        await pg.wait_for_timeout(180)
-    return False
-
-
-async def story_end(pg):
-    return await pg.evaluate("(() => { const s = document.querySelector('.story'); return s.offsetTop + s.offsetHeight; })()")
 
 
 BOX = """(s) => { const e = document.querySelector(s); if (!e) return null; const r = e.getBoundingClientRect();
@@ -408,93 +339,55 @@ async def pages(b):
 
 @check
 async def home(b):
-    """the homepage systems as one page at 1440: beats, record-driven overture, nav, swarm, chain, proof (the running ledger
-    left Home on 1 Nov; hc5: §02 drew Platform's plate, still; hc11: that chapter left Home, whose hero's "See the stack"
-    goes to Platform: the explorer's keys, boundary and readout are checked on Platform §01, its one page: platform_spec;
-    hc13r: §03 #proof left Home, its parts closing the overture's scene 4 (the count with its hedge, the record, the regime
-    split, the way to Proof), and the chart's keyboard is checked on Proof, its one page: interior; Home's lab follows one
-    proposal by itself, quietly, once it is well in view, and rests in its follow view: HOME-2, also lab_act)"""
-    ctx = await b.new_context(viewport={"width": 1440, "height": 900})
-    await ctx.add_init_script(EVENTS)
-    pg = await ctx.new_page()
+    """the homepage systems as one page at 1440: the first screen, the security drawing's five steps, the sessions
+    record, the nav, the swarm lab, the chain (the running ledger left Home on 1 Nov; hc11: the stack chapter left Home,
+    whose hero's second button goes to Platform: the explorer's keys, boundary and readout are checked on Platform §01,
+    its one page: platform_spec; hc13r: Home draws no proof chart, the chart's keyboard is checked on Proof: interior;
+    Home's lab follows one proposal by itself, quietly, once it is well in view, and rests in its follow view: HOME-2,
+    also lab_act). 15 Dec 2026: the overture left Home. What the first part of this check held of it is read on the new
+    page: the first screen's parts whole and where they belong (it was: five beats, the stats clear of the globe), the
+    drawing's five steps walked in order by the scroll and its pause control (it was: the scene index and the story's
+    pause), the record's figures, hedge, split and way to Proof where they stand now, in #lifecycles (it was: scene 4),
+    and six chapters in order (it was five)."""
     errs = []
-    pg.on("pageerror", lambda e: errs.append(str(e)))
-    await pg.goto(f"{BASE}/index.html", wait_until="load")
-    await pg.wait_for_timeout(2600)
-    assert await pg.evaluate("document.documentElement.classList.contains('story-ready')")
-    t_loader = await pg.evaluate("performance.now()")
-    await pg.locator(".loader").wait_for(state="detached", timeout=15000)  # generous: CPU contention delays timers
-    t_loader = (await pg.evaluate("performance.now()")) - t_loader
-    print(f"loader removed within {t_loader / 1000 + 2.6:.1f}s of load")
+    ctx, pg = await open_page(b, "index.html", 1440, 900, init=EVENTS, errs=errs)
+    gone = await pg.evaluate("[...document.querySelectorAll('.loader, .story, canvas.story-gl')].length + (document.body.classList.contains('is-loading') ? 1 : 0)")
+    assert not gone, "a loading curtain or the overture is back on Home (.loader, .story or body.is-loading)"
+    hero = await pg.evaluate(HERO)
+    hi = hero_issues("index.html@1440x900", hero)
+    assert not hi, "home: the first screen:\n  " + "\n  ".join(hi)
+    await pg.screenshot(path=str(OUT / "home-first-screen.png"), animations="disabled")
+    # the security drawing: five steps, walked in order by the scroll; its pause control (the boundary_* checks hold the rest)
     for i in range(5):
-        await pg.locator(f'.story-idx [data-n="0{i}"]').click()
-        await pg.wait_for_timeout(1400)
-        await expect(pg.locator(f'.story-idx [data-n="0{i}"]')).to_have_attribute("aria-current", "step")
-        if i == 4:  # hc12: the ten columns above the floor stand with their hedge (HEDGE_S4)
-            assert await until(pg, HEDGE_S4, 3000), "scene 04 at 1440: no shown label says 'Exact value not published' inside the viewport"
-        await pg.screenshot(path=str(OUT / f"story-b{i}.png"))
-    # hero stats must not overlap the globe canvas region: check they sit under the copy (left half)
-    box = await pg.locator(".beat-0 .hero-stats").bounding_box()
-    assert box and box["x"] + box["width"] < 1440 * 0.56, ("hero stats intrude on the globe", box)
-    await pg.locator("[data-story-motion]").click()
-    await expect(pg.locator("[data-story-motion]")).to_have_text("Resume motion")
-    await pg.locator("[data-story-motion]").click()
-    # the overture reads the sessions record (#oxa-sessions): a column, a day tag and an ink copy per session; derived copy.
-    # Round 1 (OV4): the coda states the derived summary instead of repeating the tally, so the tally is checked against
-    # the record wherever it is written instead of against two literal copies. v2x cut (1 Nov): the beat-4 tally "Ten for
-    # ten." left the page; the derived count is now written as the coda ("Ten of ten above the floor.") and the first
-    # screen's fact ("ten sessions above 10 bps"), so every derived number the page writes ([data-story-n] above / total /
-    # floor / tally, in the case its data-story-as asks for) must equal the record, and the coda's above and total must be
-    # there at least once. hc6 (home, HC6 item 1): the coda is gone (no [data-story-n] is left on Home; the derive code
-    # stays for any future one); the derived count is written as §04's heading ("Ten of ten above the floor."), whose
-    # above and total must equal the record, in the case it is set (Words / words).
-    # hc29 (integrate, standing in for tests; home's request, the HC29 director's item 1): the ink copy of each day tag on
-    # the paper (.story-ink) went with the paper's record row (§01 itself is the paper now), so there is no ink copy to
-    # count (any ink copy the overture draws again must still be one per session); the day tags (one per session), the
-    # premium count and the derived copy stay checked against the record
-    st = await pg.evaluate("""(() => ({ days: document.querySelectorAll('.story-labels .story-lab.day').length,
-        prem: document.querySelectorAll('.story-labels .story-lab.day.is-prem').length, ink: document.querySelectorAll('.story-ink .story-lab').length,
-        n: [...document.querySelectorAll('[data-story-n]')].map(e => [e.dataset.storyN, e.dataset.storyAs || '', e.textContent]) }))()""")
+        g = await sec_to(pg, i)
+        on = [k for k, st in enumerate(g["steps"]) if st["on"]]
+        assert g["live"] and not g["flat"] and g["B"] and g["B"]["step"] == i and on == [i] and g["step"] == str(i + 1) and g["steps"][i]["cur"] == "step", \
+            (f"the security drawing at 1440: scrolled to step {i + 1}", {"live": g["live"], "flat": g["flat"], "OXA.boundary": g["B"], "data-step": g["step"], "is-on": on})
+        await pg.screenshot(path=str(OUT / f"security-s{i + 1}.png"), animations="disabled")
+    await pg.locator("[data-boundary-motion]").click()
+    await expect(pg.locator("[data-boundary-motion]")).to_have_text("Resume motion")
+    await pg.locator("[data-boundary-motion]").click()
+    await expect(pg.locator("[data-boundary-motion]")).to_have_text("Pause motion")
+    # the sessions record (#oxa-sessions, in #lifecycles): every figure the page derives from it equals it, the hedge
+    # stands in the claim's own line ("proof-of-concept", "not a forecast"), the regime split is the record's, the way to
+    # Proof is there, and Home draws no second chart (hc13r, HOME-1; the record stood in the overture's scene 4 until 15 Dec 2026)
     rc = await pg.evaluate(RECORD)
-    tally = capw(words(rc["above"])) + " for " + words(rc["total"]) + "."
-    def story_want(k, as_):
-        if k == "tally": return tally
-        v = rc.get(k)
-        if k not in ("above", "total", "floor") or v is None: return None
-        v = int(v) if float(v).is_integer() else v
-        return words(v) if as_ == "words" else capw(words(v)) if as_ == "Words" else str(v)
-    wrong = [(k, a, t, story_want(k, a)) for k, a, t in st["n"] if story_want(k, a) is not None and t != story_want(k, a)]
-    assert st["days"] == rc["total"] and st["prem"] == rc["premium"] and st["ink"] in (0, rc["total"]) and not wrong, (st, "record", rc, "differ", wrong)
-    # hc13r (home, HOME-1): §03's heading left with its band; the derived count is scene 4's lede, which must equal the record
-    h = await pg.evaluate("[...document.querySelectorAll('.beat-4 .body-lg [data-proof]')].map(e => [e.dataset.proof, e.textContent])")
-    assert h == [["above", capw(words(rc["above"]))], ["total", words(rc["total"])]], ("scene 4's lede: the derived count", h, "record", rc)
-    # hc13r (HOME-1): the overture carries the record (#oxa-sessions), the hedge inside the claim's own sentence (proof-of-concept,
-    # "not a forecast" -> #disclosures), the regime split in its static HTML and the way to Proof; Home draws no second chart
-    p4 = await pg.evaluate("""(() => { const b = document.querySelector('.beat-4'), l = b.querySelector('.body-lg');
-      return { rec: !!b.querySelector('#oxa-sessions'), charts: document.querySelectorAll('[data-proof-chart]').length,
-        hedge: !!l && /proof-of-concept/.test(l.textContent) && !!l.querySelector('a[href="#disclosures"]'), split: /Five premium, five discount\\./.test(b.textContent),
-        proof: !!b.querySelector('a[href="evidence.html"]') }; })()""")
-    assert p4 == {"rec": True, "charts": 0, "hedge": True, "split": True, "proof": True}, ("scene 4 carries the record, its hedge, the split and the way to Proof; no chart on Home", p4)
-    # the last beat is never carried under the bar by the stage's exit: it has faded, or (hc26r, home's HOME-3: it leaves by
-    # being clipped at the bar's edge, never faded) what still shows of it starts at the bar's foot (integrate hc26r)
-    await pg.evaluate("(() => { const s = document.querySelector('.story'); window.scrollTo({top: s.offsetTop + s.offsetHeight - innerHeight * 0.5, behavior: 'instant'}); })()")
-    B4 = r"""(() => { const b = document.querySelector('.beat-4'), o = +getComputedStyle(b).opacity, r = b.getBoundingClientRect(), nb = document.querySelector('.nav').getBoundingClientRect().bottom;
-      const k = +((getComputedStyle(b).clipPath.match(/inset\(\s*(-?[\d.]+)px/) || [0, 0])[1]), top = r.top + k;
-      return { o, top: Math.round(top * 10) / 10, bottom: Math.round(r.bottom), nb: Math.round(nb * 10) / 10, ok: o < 0.05 || r.bottom <= nb + 0.5 || top >= nb - 1 }; })()"""
-    op = await until(pg, f"({B4}).ok ? 'ok' : ''", 4000)
-    assert op, ("beat 4 drawn under the bar past the stage's end (faded, or clipped at the bar's foot)", await pg.evaluate(B4))
-    under = []
-    for f in (1.0, .9, .8, .7, .6, .5, .4, .3):  # through the stage's exit, where the beat crosses the bar
-        await pg.evaluate(f"(() => {{ const s = document.querySelector('.story'); window.scrollTo({{top: s.offsetTop + s.offsetHeight - innerHeight * {f}, behavior: 'instant'}}); }})()")
-        await pg.wait_for_timeout(450)
-        q = await pg.evaluate(B4)
-        if not q["ok"]: under.append((f, q))
-    assert not under, ("beat 4 drawn under the bar during the stage's exit (faded, or clipped at the bar's foot)", under[:3])
-    # the nav: the chapter readout replaced the fixed rail; its list names every chapter of the page (7 until hc11, 6 since
-    # §02 left, 5 since hc13r when §03 #proof left: counted from the page and pinned at 5); the readout names the chapter
-    # under the bar, and the bar takes a dark band's tone (hc13r: Home has no dark chapter now; its dark band is the close)
-    nch = await pg.evaluate("document.querySelectorAll('main section[data-chapter]').length")
-    assert nch == 5 and await pg.locator(".nav-ch-list a").count() == nch and await pg.locator(".chapters").count() == 0, ("the readout lists every chapter", nch)
+    num = lambda v: str(int(v)) if float(v).is_integer() else str(v)
+    figs = await pg.evaluate("[...document.querySelectorAll('#lifecycles .lc-figs [data-proof]')].map(e => [e.dataset.proof, e.textContent.trim()])")
+    assert figs == [["total", num(rc["total"])], ["floor", num(rc["floor"])], ["confirmed", num(rc["confirmed"])], ["total", num(rc["total"])]], ("#lifecycles: the three figures read from the record", figs, "record", rc)
+    p4 = await pg.evaluate("""(() => { const c = document.querySelector('#lifecycles'), q = c.querySelector('.lc-proof-q'), sp = c.querySelector('[data-proof="regimes"]');
+      return { rec: !!c.querySelector('#oxa-sessions'), charts: document.querySelectorAll('[data-proof-chart]').length,
+        hedge: !!q && /proof-of-concept/.test(q.textContent) && /not a forecast/.test(q.textContent), split: sp ? sp.textContent.trim() : null,
+        proof: !!q && !!q.querySelector('a[href="evidence.html"]') }; })()""")
+    split = capw(words(rc["premium"])) + " premium, " + words(rc["discount"]) + " discount."
+    assert p4 == {"rec": True, "charts": 0, "hedge": True, "split": split, "proof": True}, ("#lifecycles carries the record, its hedge, the split and the way to Proof; no chart on Home", p4, "the record's split", split)
+    # the nav: the chapter readout replaced the fixed rail; its list names every chapter of the page: six since 15 Dec 2026
+    # (security 01, the lab 02, lifecycles 03, governance 04, economics 05, research 06), numbered in order; the readout
+    # names the chapter under the bar, and the bar takes a dark band's tone
+    chs = await pg.evaluate("[...document.querySelectorAll('main section[data-chapter]')].map(c => [c.id, c.dataset.n])")
+    assert chs == [["security", "01"], ["lc01", "02"], ["lifecycles", "03"], ["governance", "04"], ["economics", "05"], ["research", "06"]], ("Home's chapters, in order and numbered", chs)
+    nch = len(chs)
+    assert await pg.locator(".nav-ch-list a").count() == nch and await pg.locator(".chapters").count() == 0, ("the readout lists every chapter", nch)
     await pg.evaluate("document.querySelector('#economics').scrollIntoView({behavior: 'instant'})")
     lab = await until(pg, "(() => { const l = document.querySelector('.nav-ch-btn').getAttribute('aria-label') || ''; return l.includes('Why agents') ? l : ''; })()", 4000)
     assert lab, ("chapter readout over #economics", await pg.locator(".nav-ch-btn").get_attribute("aria-label"))
@@ -505,7 +398,7 @@ async def home(b):
     # (arch.js), and the stack is one click away: the hero's "See the stack" goes to Platform, whose hero is the plate and
     # whose §01 is the explorer (its keys and readout: platform_spec)
     plate = await pg.evaluate("""(() => ({ stack: !!document.querySelector('#stack'),
-        see: (document.querySelector('.beat-0 .hero-cta a.btn--ghost') || { getAttribute: () => null }).getAttribute('href'),
+        see: (document.querySelector('.hero .hero-cta a.btn--ghost') || { getAttribute: () => null }).getAttribute('href'),
         arch: document.querySelectorAll('[data-arch], .arch').length,
         fetched: performance.getEntriesByType('resource').map(e => e.name).filter(n => /\\/arch\\.js(\\?|$)/.test(n)) }))()""")
     assert not plate["stack"] and plate["see"] == "platform.html" and plate["arch"] == 0 and not plate["fetched"], ("home: no stack chapter, 'See the stack' goes to Platform, no explorer on Home, arch.js not fetched", plate)
@@ -564,10 +457,20 @@ async def home(b):
     await expect(pg.locator("[data-chain-status]")).to_contain_text("Chain intact")
     # hc13r (home, HOME-1): Home draws no proof chart (asserted above); its listbox, keyboard and caption readout are
     # checked on Proof, the chart's one page (interior)
+    # the film (home.js): a press on the still puts the player in its place, the site's own file, with its controls;
+    # nothing of the film is asked for before that (playback itself is not asserted: a browser may lack the codec)
+    await pg.evaluate("window.scrollTo({top: 0, behavior: 'instant'})"); await pg.wait_for_timeout(400)
+    asked = await pg.evaluate("performance.getEntriesByType('resource').map(e => e.name).filter(n => /\\.mp4(\\?|$)/.test(n))")
+    href = await pg.locator(".hero a.hv-media[data-film]").get_attribute("href")
+    await pg.locator(".hero a.hv-media[data-film]").click()
+    film = await until(pg, "(() => { const f = document.querySelector('.hero figure.hero-video'), v = f.querySelector('video'); return v ? { src: v.getAttribute('src') || (v.querySelector('source') || { getAttribute: () => null }).getAttribute('src'), controls: v.controls, link: !!f.querySelector('a.hv-media'), playing: f.classList.contains('is-playing') } : null; })()", 4000)
+    assert not asked and film and film["src"] == href and film["controls"] and not film["link"] and film["playing"], ("the hero's film: nothing asked for before the press, then the player in the still's place", {"asked before": asked, "href": href, "player": film})
+    await pg.evaluate("(() => { const v = document.querySelector('.hero-video video'); if (v) v.pause(); })()")
     assert not errs, errs
-    print(f"home: 5 beats navigable, stats clear of the globe, motion pause, overture reads the record ({rc['total']} columns, {rc['premium']} premium), last beat clear of the bar, "
-          f"{nch} chapters in the nav list (no rail), 'See the stack' to Platform (no explorer, arch.js not fetched), swarm {len(ev)} events in view (gaps >= {min(gaps):.0f} ms), follow by keyboard, halt drains, "
-          f"chain breaks (typed and one-tap) + restores; the lab acted once, quietly, and rested in its follow view; scene 4 carries the record (count, hedge, split, link; no chart on Home)")
+    print(f"home: no curtain, the first screen whole (headline on three lines, paragraph, two buttons, the film's still, three figures, all above the fold), the drawing's five steps walked in order, motion pause, "
+          f"the record read in #lifecycles ({rc['total']} sessions, {rc['premium']} premium; figures, hedge, split, link; no chart on Home), "
+          f"{nch} chapters in the nav list (no rail), the second button to Platform (no explorer, arch.js not fetched), swarm {len(ev)} events in view (gaps >= {min(gaps):.0f} ms), follow by keyboard, halt drains, "
+          f"chain breaks (typed and one-tap) + restores; the lab acted once, quietly, and rested in its follow view; the film's player takes the still's place on a press")
     await ctx.close()
 
 
@@ -1257,10 +1160,13 @@ async def resolution(b):
     (within 1; it was the width within 2)."""
     ctx = await b.new_context(viewport={"width": 1440, "height": 900}, device_scale_factor=2)
     pg = await ctx.new_page()
+    # 15 Dec 2026: Home's first canvas was the overture's WebGL stage; it is the security drawing's 2D canvas now
+    # (#security canvas.sec-cv, shown once boundary.js is live): its bitmap is its box in device pixels, both ways
     await pg.goto(f"{BASE}/index.html", wait_until="load")
-    await pg.wait_for_timeout(3000)
-    story = await pg.evaluate("(c => ({w: c.width, cw: c.clientWidth}))(document.querySelector('canvas'))")
-    assert story["w"] == story["cw"] * 2, story
+    assert await until(pg, "!!(window.OXA && OXA.boundary) && document.querySelector('[data-boundary]').classList.contains('is-live')", int(15000 * max(1.0, MODE["throttle"]))), "index.html@1440x900 DPR 2: the security drawing did not go live"
+    await pg.evaluate("document.querySelector('#security .sec-plate').scrollIntoView({block: 'center', behavior: 'instant'})"); await pg.wait_for_timeout(800)
+    story = await pg.evaluate("(c => { const r = c.getBoundingClientRect(); return {w: c.width, h: c.height, bw: +(r.width * devicePixelRatio).toFixed(2), bh: +(r.height * devicePixelRatio).toFixed(2), cw: Math.round(r.width)}; })(document.querySelector('#security canvas.sec-cv'))")
+    assert story["w"] > 0 and abs(story["w"] - story["bw"]) <= 1 and abs(story["h"] - story["bh"]) <= 1, ("index.html", "#security canvas.sec-cv", "the canvas's bitmap is not its box in device pixels", story)
     figs = []
     for path, sel in (("company.html", "#company-figure canvas"), ("research.html", "#research-figure canvas")):
         await pg.goto(f"{BASE}/{path}", wait_until="load")
@@ -1268,7 +1174,7 @@ async def resolution(b):
         f = await pg.evaluate("(sel) => [...document.querySelectorAll(sel)].map(c => { const r = c.getBoundingClientRect(); return {w: c.width, h: c.height, bw: +(r.width * devicePixelRatio).toFixed(2), bh: +(r.height * devicePixelRatio).toFixed(2), cw: Math.round(r.width)}; })", sel)
         assert len(f) == 1 and f[0]["w"] > 0 and abs(f[0]["w"] - f[0]["bw"]) <= 1 and abs(f[0]["h"] - f[0]["bh"]) <= 1, (path, sel, "the canvas's bitmap is not its box in device pixels", f)
         figs += f
-    print(f"resolution: story canvas {story['w']}px for {story['cw']}css px; figures {[(f['cw'], f['w'], f['h']) for f in figs]}")
+    print(f"resolution: Home's security drawing {story['w']} x {story['h']} px for {story['cw']} css px; figures {[(f['cw'], f['w'], f['h']) for f in figs]}")
     await ctx.close()
 
 
@@ -1560,40 +1466,14 @@ async def deep_links(b):
 
 
 @check
-async def overture_net(b):
-    """v2x r1 (qa-hostile S7): a failed overture engine leaves a readable page at once. With assets/js/story.js aborted,
-    html.story-failed is set and the overture's stage is no longer pinned (.story-stage position: relative) within 1.5 s
-    of 'load' (x the CPU throttle), at 390 and 1440: no waiting for the safety net's clock (20 s while story.js is
-    expected) and no pinned dark screen."""
-    bad = []
-    limit = int(1500 * max(1.0, MODE["throttle"]))
-    for w, h, touch in ((390, 844, True), (1440, 900, False)):
-        ctx = await b.new_context(viewport={"width": w, "height": h}, has_touch=touch, is_mobile=touch)
-        pg = await ctx.new_page()
-        # path-agnostic (a3): the deploy copy (tools/build_deploy.py) serves it at /assets/v/<hash>/js/story.js
-        await pg.route("**/js/story.js*", lambda r: r.abort())
-        await pg.goto(f"{BASE}/index.html", wait_until="load")
-        ok = await until(pg, "document.documentElement.classList.contains('story-failed') && getComputedStyle(document.querySelector('.story-stage')).position === 'relative'", limit)
-        if not ok:
-            st = await pg.evaluate("({ cls: document.documentElement.className, pos: getComputedStyle(document.querySelector('.story-stage')).position })")
-            bad.append(f"index.html@{w}x{h} with story.js aborted: not static within {limit} ms of load: {st}")
-        await ctx.close()
-    assert not bad, "overture_net:\n  " + "\n  ".join(bad)
-    print(f"overture_net: with story.js aborted the overture is static (html.story-failed, stage unpinned) within {limit} ms of load at 390 and 1440")
-
-
-@check
 async def phone(b):
     """phone: the explorer is an accordion (hc5: on Platform §01, its one page), Home's lab (§02 since hc11, when the still
     stack plate left Home) is drawn inside the 390 px page, a chapter lands under the 64 px bar, the menu sheet is a popover
     over an inert page"""
-    # v2x r3: open_page, not 'loader detached': since home r3 the instruments are added as the curtain lifts, so at CI
-    # speed arch.js had not built `#stack .arch` yet when the loader left (TypeError on null); open_page waits until
-    # every script home.js lists has run
+    # v2x r3: open_page waits until every script home.js lists has run (the instruments start after the first paint)
     errs = []
     ctx, pg = await open_page(b, "index.html", 390, 844, errs=errs)
-    await pg.locator(".loader").wait_for(state="detached", timeout=15000)
-    # hc11: Home's first chapter drawing after the overture's lifecycles is the swarm lab (#lc01; the still plate left)
+    # the swarm lab is Home's chapter 02 (#lc01), below the pinned security section
     await pg.evaluate("document.querySelector('#lc01').scrollIntoView({block: 'center', behavior: 'instant'})")
     await expect(pg.locator("#lc01 [data-swarm-live]")).to_be_visible()
     assert await pg.evaluate("document.documentElement.scrollWidth") == 390
@@ -1658,11 +1538,8 @@ FOOT_HIT = r"""(async () => { const out = [];
 async def reduced_motion(b):
     """reduced motion: the explorer is open and still (hc5: on Platform §01, its one page); Home's swarm lab is a still study with no motion control (until
     the 1 Nov cut: Home's ledger stream started paused; the stream left the site); Trust verifies at once"""
-    ctx = await b.new_context(viewport={"width": 1440, "height": 900}, reduced_motion="reduce")
-    pg = await ctx.new_page(); errs = []
-    pg.on("pageerror", lambda e: errs.append(str(e)))
-    await pg.goto(f"{BASE}/index.html", wait_until="load")
-    await pg.locator(".loader").wait_for(state="detached", timeout=15000)
+    errs = []
+    ctx, pg = await open_page(b, "index.html", 1440, 900, reduced=True, errs=errs)  # until every script home.js lists has run
     # v2x cut (1 Nov): Home's running instrument is the swarm lab (the agent log left the page); under reduced motion it is
     # drawn as a still study and offers no Pause motion
     await pg.evaluate("document.querySelector('[data-swarm-live]').scrollIntoView({block: 'center', behavior: 'instant'})")
@@ -1679,41 +1556,6 @@ async def reduced_motion(b):
     assert not errs, errs
     await ctx.close()
     print("reduced motion: explorer open and still (no motion control), the swarm lab a still study (no motion control), Trust verifies at once")
-
-
-# where the loader is, read in the page: [performance.now(), 'parsing' | 'shown' | 'hidden' | 'removed', opacity, visibility]
-LOADER_STATE = """(() => { const t = performance.now(), l = document.querySelector('.loader');
-  if (!l || !l.isConnected) return [t, document.readyState === 'loading' ? 'parsing' : 'removed', 0, ''];
-  const cs = getComputedStyle(l), o = +cs.opacity;
-  return [t, cs.display === 'none' || cs.visibility === 'hidden' || o < 0.05 ? 'hidden' : 'shown', +o.toFixed(3), cs.visibility]; })()"""
-
-
-# when the main thread was too busy to answer, the moment an animation took the loader's opacity under .05, from its own
-# timing and keyframes. Only an animation the compositor can run by itself (keyframes of opacity / transform / filter
-# only) counts: it shows on time while scripts hold the main thread, so a poll sees it late. One that also animates
-# visibility or pointer-events runs on the main thread, so the reader sees what the poll sees.
-LOADER_ANIM = r"""(() => { const l = document.querySelector('.loader'); if (!l || !l.isConnected) return null;
-  const bez = (x1, y1, x2, y2) => t => { let lo = 0, hi = 1, s = t; for (let i = 0; i < 24; i++) { s = (lo + hi) / 2; const x = 3 * (1 - s) ** 2 * s * x1 + 3 * (1 - s) * s * s * x2 + s ** 3; if (x < t) lo = s; else hi = s; }
-    return 3 * (1 - s) ** 2 * s * y1 + 3 * (1 - s) * s * s * y2 + s ** 3; };
-  const EASE = { linear: t => t, ease: bez(.25, .1, .25, 1), 'ease-in': bez(.42, 0, 1, 1), 'ease-out': bez(0, 0, .58, 1), 'ease-in-out': bez(.42, 0, .58, 1) };
-  const easing = e => { const m = /cubic-bezier\(([^)]+)\)/.exec(e || ''); return m ? bez(...m[1].split(',').map(Number)) : EASE[e] || EASE.linear; };
-  let best = null;
-  const OK = new Set(['opacity', 'transform', 'translate', 'rotate', 'scale', 'filter', 'offset', 'computedOffset', 'easing', 'composite']);
-  for (const a of l.getAnimations()) { const all = a.effect.getKeyframes(), k = all.filter(f => f.opacity !== undefined), tm = a.effect.getComputedTiming();
-    if (!k.length || a.startTime == null || all.some(f => Object.keys(f).some(p => !OK.has(p)))) continue; const pts = [...k];
-    if (pts[0].computedOffset > 0) pts.unshift({ computedOffset: 0, opacity: getComputedStyle(l).opacity, easing: 'linear' });
-    const at = p => { for (let i = 0; i < pts.length - 1; i++) { const a0 = pts[i], a1 = pts[i + 1]; if (p >= a0.computedOffset && p <= a1.computedOffset) { const u = a1.computedOffset > a0.computedOffset ? (p - a0.computedOffset) / (a1.computedOffset - a0.computedOffset) : 1; return +a0.opacity + (+a1.opacity - +a0.opacity) * easing(a0.easing)(u); } } return +pts[pts.length - 1].opacity; };
-    const dur = +tm.duration || 0;
-    for (let t = 0; t <= dur; t += Math.max(1, dur / 400)) if (at(t / (dur || 1)) < 0.05) { const when = a.startTime + (+tm.delay || 0) + t; if (best === null || when < best) best = when; break; } }
-  return best; })()"""
-
-
-# the opacity steps of a @keyframes rule by name, from the page's style sheets: [[offsets], {property: value}] per keyframe
-KEYFRAMES = r"""(name) => { let out = null;
-  const walk = rules => { for (const r of rules) { if (r.type === CSSRule.KEYFRAMES_RULE && r.name === name) out = [...r.cssRules].map(k => [k.keyText.split(',').map(x => x.trim() === 'from' ? 0 : x.trim() === 'to' ? 100 : parseFloat(x)), Object.fromEntries([...k.style].map(p => [p, k.style.getPropertyValue(p)]))]);
-    else if (r.cssRules) walk(r.cssRules); } };
-  for (const s of document.styleSheets) { try { walk(s.cssRules); } catch (e) {} } return out; }"""
-COMPOSITED = {"opacity", "transform", "translate", "rotate", "scale", "filter", "backdrop-filter", "animation-timing-function"}
 
 
 def cubic(e):
@@ -1733,97 +1575,6 @@ def cubic(e):
     return f
 
 
-def fade_crossing(anim, kfs):
-    """for a CSS animation reported by CDP (Animation.animationStarted) and its @keyframes: (the document-timeline ms at
-    which it takes opacity under .05, or None; whether the compositor can run it alone; the other properties it animates)"""
-    src, steps = anim.get("source") or {}, []
-    easings = {float(k["offset"].rstrip("%")): k.get("easing") for k in ((src.get("keyframesRule") or {}).get("keyframes") or []) if k.get("offset", "").rstrip("%").replace(".", "", 1).isdigit()}
-    # an implicit 0% keyframe eases by the animation's timing function, which CDP repeats on every keyframe it lists
-    fn = easings.get(0.0) or (next(iter(easings.values())) if easings else "ease")
-    num = lambda v: float(v.strip().rstrip("%")) / (100 if v.strip().endswith("%") else 1)
-    for offs, props in kfs or []:
-        for o in offs:
-            if "opacity" in props: steps.append((o, num(props["opacity"]), easings.get(o, fn)))
-    others = sorted({p for _, props in kfs or [] for p in props} - COMPOSITED)
-    if not steps or anim.get("startTime") is None: return None, not others, others
-    steps.sort()
-    if steps[0][0] > 0: steps.insert(0, (0.0, 1.0, fn))  # the loader's own opacity is 1
-    if steps[-1][0] < 100: steps.append((100.0, 1.0, "linear"))
-    dur, delay = float(src.get("duration") or 0), float(src.get("delay") or 0)
-    for k in range(401):
-        p = k / 400 * 100
-        for (o0, v0, e0), (o1, v1, _) in zip(steps, steps[1:]):
-            if o0 <= p <= o1:
-                v = v0 + (v1 - v0) * cubic(e0)((p - o0) / (o1 - o0) if o1 > o0 else 1)
-                if v < 0.05: return anim["startTime"] + delay + dur * p / 100, not others, others
-                break
-    return None, not others, others
-
-
-@check
-async def loader(b):
-    """the loader finishes on elapsed time, not on frames: with requestAnimationFrame starved it is not visible
-    (removed, or computed visibility hidden / opacity < .05) by 4.5 s after navigation, and removed by 9 s"""
-    # Round 2 (NV-R2-1, director's test list): 'removed by 4.5 s' became 'not visible by 4.5 s, removed by 9 s'. What a
-    # reader sees is the same criterion (no loader on screen after 4.5 s); the DOM removal may follow the late scripts.
-    # While scripts hold the main thread the page cannot answer a poll, but the compositor still runs a fade whose
-    # keyframes animate only opacity (or transform/filter): such a fade is credited from its own timing (CDP's Animation
-    # domain gives its start, delay and duration; the page's style sheet its keyframes). A fade that also animates
-    # visibility or pointer-events runs on the main thread and freezes with it, so the reader sees what the poll sees.
-    ctx = await b.new_context(viewport={"width": 1440, "height": 900})
-    await ctx.add_init_script("window.requestAnimationFrame = () => 0;")
-    pg = await ctx.new_page()
-    cdp = await ctx.new_cdp_session(pg)
-    started = []
-    cdp.on("Animation.animationStarted", lambda e: started.append(e.get("animation") or {}))
-    await cdp.send("Animation.enable")
-    await pg.goto(f"{BASE}/index.html", wait_until="commit")
-    samples, t_end, anim_at, node = [], time.monotonic() + 60, None, None
-    while time.monotonic() < t_end:
-        s = await pg.evaluate(LOADER_STATE)
-        samples.append(s)
-        if s[1] in ("shown", "hidden"):
-            a = await pg.evaluate(LOADER_ANIM)  # a compositor fade's crossing, read while the loader still exists
-            if a is not None: anim_at = a if anim_at is None else min(anim_at, a)
-            if node is None:  # the loader's node, to know which of CDP's animations are its own
-                try:
-                    doc = await cdp.send("DOM.getDocument", {"depth": 0})
-                    q = await cdp.send("DOM.querySelector", {"nodeId": doc["root"]["nodeId"], "selector": ".loader"})
-                    if q.get("nodeId"): node = (await cdp.send("DOM.describeNode", {"nodeId": q["nodeId"]}))["node"]["backendNodeId"]
-                except Exception: pass
-        if s[1] == "removed" or s[0] > 9600: break
-        await pg.wait_for_timeout(50)
-    fades = []  # (name, start, crossing, compositor-only, other properties) of the loader's own CSS animations
-    for a in started:
-        if a.get("type") != "CSSAnimation" or node is None or (a.get("source") or {}).get("backendNodeId") != node: continue
-        try: kfs = await pg.evaluate(KEYFRAMES, a.get("name") or "")
-        except Exception: kfs = None
-        at, comp, others = fade_crossing(a, kfs)
-        if at is not None: fades.append((a.get("name"), a.get("startTime"), at, comp, others))
-    await ctx.close()
-    first = lambda states: next((i for i, s in enumerate(samples) if s[1] in states), None)
-    ih, ir = first(("hidden", "removed")), first(("removed",))
-    t_seen = samples[ih][0] if ih is not None else None
-    shown = [s for s in samples if s[1] == "shown"]
-    last_shown = max((s[0] for s in samples[:ih] if s[1] == "shown"), default=0) if ih is not None else None
-    # credited: the earliest compositor-only crossing that no later poll contradicts (the page saw it shown afterwards)
-    cands = [x[2] for x in fades if x[3]] + ([anim_at] if anim_at is not None else [])
-    credit = min((c for c in cands if t_seen is not None and last_shown <= c <= t_seen), default=None)
-    t_hid = credit if credit is not None else t_seen
-    t_rem = samples[ir][0] if ir is not None else None
-    gap = samples[ih][0] - samples[ih - 1][0] if ih else 0  # a long gap: the page could not answer (busy main thread)
-    detail = (f"not visible at {t_hid:.0f} ms" if t_hid is not None else f"still visible at {samples[-1][0]:.0f} ms (opacity {samples[-1][2]}, {samples[-1][3]})") + \
-             (f" (a compositor fade crossed opacity .05 then; the page first answered at {t_seen:.0f} ms)" if t_hid is not None and t_hid != t_seen else "") + \
-             (f", removed at {t_rem:.0f} ms" if t_rem is not None else ", never removed") + f"; {len(samples)} samples" + \
-             (f", last visible one at {shown[-1][0]:.0f} ms" if shown else f", the first at {samples[0][0]:.0f} ms ({samples[0][1]})") + \
-             (f"; the page did not answer for {gap:.0f} ms before it was seen hidden" if gap > 400 else "") + \
-             "".join(f"; its animation '{n}' starts at {st:.0f} ms on the page's clock (the loader's first frame, unless the page sets it) and takes opacity under .05 at {at:.0f} ms, " +
-                     ("on the compositor" if comp else f"on the main thread (it also animates {', '.join(o)}), so it froze while scripts held the page") for n, st, at, comp, o in fades)
-    assert t_hid is not None and t_hid <= 4500 and t_rem is not None and t_rem <= 9000, \
-        f"loader index.html@1440x900, requestAnimationFrame starved: {detail} (must be not visible by 4500 ms and removed by 9000 ms)"
-    print(f"loader: with requestAnimationFrame starved, {detail}")
-
-
 LINK_PAGES = ["index", "platform", "lifecycles", "evidence", "trust", "company", "access", "research"]
 LINKS = "(() => [...document.querySelectorAll('main a[href]')].filter(a => { const r = a.getBoundingClientRect(), cs = getComputedStyle(a); return r.width > 0 && r.height > 0 && cs.visibility !== 'hidden' && !a.closest('[hidden]'); }).length)()"
 POSTS = "(() => [...document.querySelectorAll('li.post a')].filter(a => { const r = a.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(a).visibility !== 'hidden'; }).length)()"
@@ -1831,7 +1582,10 @@ POSTS = "(() => [...document.querySelectorAll('li.post a')].filter(a => { const 
 
 @check
 async def no_js(b):
-    """no JavaScript: every page readable at 390 (h1 shown, no overflow); the homepage's static objects; the menu popover"""
+    """no JavaScript: every page readable at 390 (h1 shown, no overflow); the homepage's static objects; the menu popover.
+    15 Dec 2026: Home without JavaScript is the page as written, at 390 and 1440: the first screen whole, the bar on
+    paper with its words readable, the security section five open steps beside the still drawing (no dead button, no
+    empty canvas, no pause control)."""
     ctx = await b.new_context(java_script_enabled=False, viewport={"width": 390, "height": 844})
     pg = await ctx.new_page()
     for name in PAGES:
@@ -1843,9 +1597,9 @@ async def no_js(b):
     await pg.goto(f"{BASE}/index.html", wait_until="load")
     await pg.screenshot(path=str(OUT / "index-nojs-390.png"), full_page=False)
     nj = await pg.evaluate("""(() => { const q = s => document.querySelectorAll(s).length;
-      return { loader: getComputedStyle(document.querySelector('.loader')).display, proof: q('.proof-list li'), stream: q('[data-ledger-stream] .lt-rec'),
+      return { loader: q('.loader'), proof: q('.proof-list li'), stream: q('[data-ledger-stream] .lt-rec'),
         chain: q('.chain-list li'), gates: q('[data-sw-gates] li'), bar: getComputedStyle(document.querySelector('.swarm-bar')).display,
-        stack: q('#stack'), see: (document.querySelector('.beat-0 .hero-cta a.btn--ghost') || { getAttribute: () => null }).getAttribute('href') }; })()""")
+        stack: q('#stack'), see: (document.querySelector('.hero .hero-cta a.btn--ghost') || { getAttribute: () => null }).getAttribute('href') }; })()""")
     # v2x cut (1 Nov): each layer of the stack shows its name (the In / Out pairs left the page; the job line is the
     # explorer's, with JavaScript); integrate hc1 (4 Nov): the name alone, no verb column (HC1 item 2: the name says it, as
     # on Platform), so a stray <small> verb fails; the session list is the <noscript> record now, drawn as scripts are off.
@@ -1853,8 +1607,25 @@ async def no_js(b):
     # hc5 (integrate): Home §02 drew Platform's plate as static markup; hc11: that chapter left Home, and its hero's "See the
     # stack" reaches Platform without JS. The eight layers with the boundary after 04, each name readable, are checked on
     # Platform §01 below (the list is the explorer's, Platform's)
-    assert nj["loader"] == "none" and nj["proof"] == 10 and nj["stream"] == 0 and nj["chain"] == 8 and nj["gates"] == 6 and nj["bar"] == "none", nj
+    assert nj["loader"] == 0 and nj["proof"] == 10 and nj["stream"] == 0 and nj["chain"] == 8 and nj["gates"] == 6 and nj["bar"] == "none", nj
     assert nj["stack"] == 0 and nj["see"] == "platform.html", nj
+    # 15 Dec 2026: Home without JavaScript is the page as written: the first screen whole, the bar on paper and readable,
+    # the security section five open steps beside the still drawing; at 390 here and at 1440 in a context of its own
+    async def home_plain(page, tag):
+        out = hero_issues(tag, await page.evaluate(HERO))
+        bar = await page.evaluate(BAR_NOW)
+        if not bar["solid"] or bar["dark"] or (bar["cr"] or 0) < 4.5: out.append(f"{tag}: the bar is class={bar['cls']!r}, its words at {bar['cr']}:1 on {bar['ground']} (on paper, 4.5:1)")
+        await sec_into_view(page)
+        out += sec_static_issues(tag, await page.evaluate(SEC))
+        await page.evaluate("window.scrollTo(0, 0)")
+        return out
+    hj = await home_plain(pg, "index.html@390x844 without JavaScript")
+    c1440 = await b.new_context(java_script_enabled=False, viewport={"width": 1440, "height": 900})
+    p1440 = await c1440.new_page(); await p1440.goto(f"{BASE}/index.html", wait_until="load")
+    hj += await home_plain(p1440, "index.html@1440x900 without JavaScript")
+    await p1440.evaluate("document.querySelector('#security').scrollIntoView({behavior: 'instant'})")
+    await p1440.screenshot(path=str(OUT / "index-nojs-1440-security.png")); await c1440.close()
+    assert not hj, "no_js: Home without JavaScript:\n  " + "\n  ".join(hj)
     await pg.locator(".nav-toggle").click()
     assert await pg.evaluate("document.querySelector('#site-menu').matches(':popover-open')"), "menu sheet does not open without JavaScript"
     await pg.goto(f"{BASE}/evidence.html", wait_until="load")
@@ -1899,13 +1670,16 @@ async def no_js(b):
         if nojs[name] < 0.9 * withjs: low.append(f"{name}.html@390: {nojs[name]} visible links in main without JavaScript, {withjs} with it")
     await ctx.close()
     assert not low and posts == 10, f"no_js: {low}; research.html shows {posts} visible 'li.post a' without JavaScript (10 expected)"
-    print(f"fallbacks: readable without JS on every page (sessions list, chain records, Trust's ledger excerpt, six gates, Home's See the stack to Platform, Platform's eight layers with the boundary after 04, menu sheet as a popover, no loader, the desk's note instead of a dead desk at 390 and 768); "
+    print(f"fallbacks: readable without JS on every page (Home's first screen and its five security steps beside the still drawing at 390 and 1440, sessions list, chain records, Trust's ledger excerpt, six gates, Home's See the stack to Platform, Platform's eight layers with the boundary after 04, menu sheet as a popover, no loader, the desk's note instead of a dead desk at 390 and 768); "
           f"links kept without JS on {len(LINK_PAGES)} pages, research.html lists its {posts} notes")
 
 
 @check
 async def no_webgl(b):
-    """no WebGL: the homepage falls back (html.no-webgl), and every page with a figure still shows a complete picture.
+    """no WebGL: every page that draws still shows a complete picture. 15 Dec 2026: Home's WebGL overture left the site
+    (it fell back to html.no-webgl); Home's security drawing is a 2D canvas, so without WebGL it is drawn as ever (live,
+    its canvas not blank, the first screen whole, no page error), and without any canvas context the section falls back
+    whole: five open steps beside the still drawing, no empty canvas, no dead control. The figure pages, as before:
     hc30r (RES-1, COMP-1; integrate, standing in for tests, on research's and company's requests; TESTS.md section 53):
     the figures use no WebGL now (figure.js draws lattices on a 2D canvas, a note's hero is its generated still, Company's
     hero is a 2D canvas of its own), so "every figure stage falls back (.no-figure)" would now assert a fault. The
@@ -1924,12 +1698,17 @@ async def no_webgl(b):
     ctx = await b.new_context(viewport={"width": 1440, "height": 900})
     await ctx.add_init_script("(() => { const o = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function(k, ...a) { return /webgl/.test(k) ? null : o.call(this, k, ...a); }; })();")
     pg = await ctx.new_page()
+    herrs = []
+    pg.on("pageerror", lambda e: herrs.append(str(e)))
     await pg.goto(f"{BASE}/index.html", wait_until="load")
-    await pg.wait_for_timeout(2500)
-    assert await pg.evaluate("document.documentElement.classList.contains('no-webgl')")
-    t_shot = asyncio.get_running_loop().time()
-    await pg.screenshot(path=str(OUT / "index-nowebgl.png"))
-    print(f"no-WebGL homepage screenshot: {asyncio.get_running_loop().time() - t_shot:.1f}s")
+    await until(pg, LOADED, 15000); await pg.wait_for_timeout(1500)
+    hb = hero_issues("index.html@1440x900 without WebGL", await pg.evaluate(HERO))
+    g = await sec_to(pg, 2)
+    if not g or not g["live"] or g["flat"] or not g["cv"] or g["still"]: hb.append(f"index.html@1440x900 without WebGL: the security drawing is not live on its 2D canvas ({g and {k: g[k] for k in ('live', 'flat', 'cv', 'still', 'B')}})")
+    hb += ink_issues("index.html@1440x900 without WebGL, step 3", await pg.evaluate(SEC_INK))
+    if herrs: hb.append(f"index.html@1440x900 without WebGL: page errors {herrs[:3]}")
+    assert not hb, "no_webgl: Home without WebGL:\n  " + "\n  ".join(hb)
+    await pg.screenshot(path=str(OUT / "index-nowebgl.png"), animations="disabled")
     seen = {}
     for name in FIGURE_PAGES:
         await pg.goto(f"{BASE}/{name}.html", wait_until="load")
@@ -1946,6 +1725,13 @@ async def no_webgl(b):
     pg = await ctx.new_page()
     errs = []
     pg.on("pageerror", lambda e: errs.append(str(e)))
+    await pg.goto(f"{BASE}/index.html", wait_until="load")
+    await until(pg, LOADED, 15000); await pg.wait_for_timeout(1500)
+    hb = hero_issues("index.html@1440x900 without a canvas context", await pg.evaluate(HERO))
+    await sec_into_view(pg)
+    hb += sec_static_issues("index.html@1440x900 without a canvas context", await pg.evaluate(SEC))
+    await pg.screenshot(path=str(OUT / "index-nocanvas.png"), animations="disabled")
+    assert not hb, "no_webgl: Home without any canvas context:\n  " + "\n  ".join(hb)
     for name in FIGURE_PAGES:
         await pg.goto(f"{BASE}/{name}.html", wait_until="load")
         await pg.wait_for_timeout(1500)
@@ -1964,7 +1750,7 @@ async def no_webgl(b):
     await pg.screenshot(path=str(OUT / "company-nocanvas.png"))
     assert not errs, ("a page threw without a canvas context", errs)
     await ctx.close()
-    print("fallbacks: the no-WebGL homepage falls back; without WebGL the figures are drawn (the index's plate, a note's still, Company's hero); without any canvas context the index's stage and shelf fall back, a note keeps its still and Company shows its still")
+    print("fallbacks: Home's security drawing is drawn without WebGL and, without any canvas context, is five open steps beside its still; without WebGL the figures are drawn (the index's plate, a note's still, Company's hero); without any canvas context the index's stage and shelf fall back, a note keeps its still and Company shows its still")
 
 
 # ================================================================ round 1 (v2) guards, one per item of the director's list
@@ -2013,77 +1799,88 @@ async def counters(b):
     print(f"counters: {len(COUNT_ROWS)} stats rows read their final values at load and in 17 samples after their reveal")
 
 
-# ---- the bar at the paper hand-off (NV3, cross: paper hand-off)
-HANDOFF = "async (n) => { " + FRAMES + """ await frames(n);
-  const nav = document.querySelector('header.nav') || document.querySelector('.nav'), sp = document.querySelector('.story-paper');
-  const nb = nav.getBoundingClientRect().bottom, r = sp ? sp.getBoundingClientRect() : null;
-  const vis = !!sp && getComputedStyle(sp).visibility !== 'hidden' && r.height > 0.5;
-  // hc30r: what lies under the bar, read with the bar out of the way at three heights round site.js's own probe line
-  // (1.1 bar heights): the top-level band (a child of <main>, or the footer) that is drawn there, and whether it is ink
-  const band = (y) => { let e = document.elementFromPoint(innerWidth / 2, y); while (e && e.parentElement && e.parentElement.id !== 'main' && e.parentElement !== document.body) e = e.parentElement;
-    return e ? { id: e.id || (e.className && String(e.className).split(' ')[0]) || e.tagName, dark: e.classList.contains('is-dark') } : null; };
-  nav.style.visibility = 'hidden'; const under = [nb * 1.1 - 8, nb * 1.1, nb * 1.1 + 8].map(band); nav.style.visibility = '';
-  return { y: Math.round(scrollY), dark: nav.classList.contains('nav--dark'), vis, top: r ? +r.top.toFixed(1) : null, bot: r ? +r.bottom.toFixed(1) : null, nb: +nb.toFixed(1), under }; }"""
-
-
+# ---- the bar's tone is the band's under it (NV3; until 15 Dec 2026: the bar at the overture's paper hand-off)
 @check
 async def nav_handoff(b):
-    """at 1440, 768 and 390, from story end - innerHeight - 120 to story end + 60 in 20 px steps: the bar is never ink
-    (.nav--dark) while the rising .story-paper lies under it (a one-frame lag that clears within six frames is not
-    counted). hc16 (system's request): and after a one-shot jump, at 1440 x 900 and 3840 x 2160: from story end - 2h (the
-    paper hidden, 400 ms), one scrollTo to story end - h + k h / 6 (k = 2..6), read 30 frames later: never ink over the
-    paper (20 px steps re-read the paper on every scroll and could not catch a single stale read after a jump; the render
-    frames did).
-    hc30r (HOME-2; integrate, standing in for tests, on home's request; TESTS.md section 53): the paper is §01 itself and
-    §01 is shorter than the stage it covers, so the lab (an ink chapter since HOME-2) rises over the stage's foot behind
-    it: .story-paper now ends at §01's foot (story.js sets its bottom) and the bar turns to ink there, which is right.
-    "The paper lies under the bar" therefore reads the marker's foot too: its top at or above the bar's foot and its foot
-    below the bar's probe line (1.1 bar heights, site.js's own edge). And the other half of the same principle, which
-    home's fix needed and nothing held (the bar stayed paper over the lab's first 172 px at 1440 x 900): wherever the
-    band under the bar is plainly ink or plainly paper (the same band 8 px above and below the probe line) and the
-    paper's marker is not the thing under the bar, the bar's tone is that band's."""
+    """the bar always reads, and its tone is the tone of the band under it, at a walk and after a jump (15 Dec 2026).
+    Until then Home opened on the ink overture and this check held the bar at the overture's hand-off to paper: never
+    ink (.nav--dark) while the rising paper lay under it, at a walk in 20 px steps (1440, 768, 390) and 30 frames after
+    a one-shot jump (1440 x 900, 3840 x 2160; hc16), and the band's tone on either side (hc30r). The overture left; the
+    principle is the same and is read where Home has its hand-offs now. Home opens on paper: at the top the bar is on
+    paper (nav--solid, not nav--dark) and its words read on their ground (4.5:1). Through the pinned security section
+    (steps 1, 3 and 5) it stays paper and readable. At a walk in 20 px steps, down and back up, across the hand-off from
+    the security section (paper) to the lab (ink) and from the lab to the next chapter (paper): wherever the band under
+    the bar is plainly ink or plainly paper (the same band at site.js's own probe line, 1.1 bar heights, and 8 px above
+    and below it), the bar's tone is that band's (a lag that clears within six frames is not counted), and at each
+    walk's end the words read on their ground (4.5:1). After a one-shot jump from a band of the other tone (400 ms
+    there, one scrollTo, read 30 frames later; 20 px steps re-read the band on every scroll and cannot catch a single
+    stale read after a jump): into the lab from the top, into the security section, the next chapter and the paper
+    chapter after governance from the lab, into governance from the top; the bar's tone is the band's and its words
+    read. Both tones must have been tested at every size, or the check fails as having tested nothing."""
     bad, n = [], 0
-    over = lambda s: s["vis"] and s["top"] <= s["nb"] and s["bot"] > s["nb"] * 1.1          # the paper under the bar
-    viol = lambda s: s["dark"] and over(s)
     def tone(s):
-        """the tone the bar should have from the band under it, None where that is the paper's own business or a boundary"""
+        """the tone the bar should have from the band under it, None at a boundary between two bands"""
         u = s["under"]
-        if over(s) or (s["vis"] and s["top"] <= s["nb"] * 1.1 + 8 and s["bot"] > s["nb"] * 1.1 - 8): return None   # the marker at the probe line
-        if not all(u) or len({(x["id"], x["dark"]) for x in u}) != 1: return None                                   # a boundary between two bands
+        if not all(u) or len({(x["id"], x["dark"]) for x in u}) != 1: return None
         return u[0]["dark"]
     def wrong(s): t = tone(s); return t is not None and t != s["dark"]
+    say = lambda s: f"the bar is {'ink' if s['dark'] else 'paper'} (class={s['cls']!r}) over {s['under'][1]['id']!r}, {'an ink' if s['under'][1]['dark'] else 'a paper'} band"
+    dim = lambda s: tone(s) is not None and (s["cr"] is None or s["cr"] < 4.5)
+    TOP = "(id) => Math.round(document.getElementById(id).getBoundingClientRect().top + scrollY)"
+    async def at_top(pg, tag):
+        nonlocal n
+        await pg.evaluate("window.scrollTo({top: 0, behavior: 'instant'})")
+        s = await pg.evaluate(BAR, 2); n += 1
+        if s["dark"] or not s["solid"]: bad.append(f"{tag} at the top: the bar is class={s['cls']!r} over the paper first screen (nav--solid, not nav--dark)")
+        if s["cr"] is None or s["cr"] < 4.5: bad.append(f"{tag} at the top: the bar's words stand at {s['cr']}:1 on {s['ground']} (4.5:1)")
     for w, h in ((1440, 900), (3840, 2160)):
         ctx, pg = await open_page(b, "index.html", w, h)
-        end = await story_end(pg)
-        seen = 0
-        for k in range(2, 7):
-            y = round(end - h + k * h / 6)
-            await pg.evaluate(f"window.scrollTo({{top: {end - 2 * h}, behavior: 'instant'}})"); await pg.wait_for_timeout(400)
+        tag = f"index.html@{w}x{h}"
+        await at_top(pg, tag)
+        tones = set()
+        for src, dst in (("", "lc01"), ("lc01", "security"), ("", "governance"), ("lc01", "lifecycles"), ("lc01", "economics")):
+            y0 = (await pg.evaluate(TOP, src)) + 40 if src else 0
+            await pg.evaluate(f"window.scrollTo({{top: {y0}, behavior: 'instant'}})"); await pg.wait_for_timeout(400)
+            y = (await pg.evaluate(TOP, dst)) + round(h / 5)
             await pg.evaluate(f"window.scrollTo({{top: {y}, behavior: 'instant'}})")
-            s = await pg.evaluate(HANDOFF, 30); n += 1
-            if over(s): seen += 1
-            if viol(s): bad.append(f"index.html@{w}x{h} jump to y={y}: nav--dark 30 frames after the jump with the paper under the bar (its top at {s['top']}, its foot at {s['bot']}; bar bottom {s['nb']})")
-            elif wrong(s): bad.append(f"index.html@{w}x{h} jump to y={y}: the bar is {'ink' if s['dark'] else 'paper'} 30 frames after the jump over {s['under'][1]['id']!r}, {'an ink' if s['under'][1]['dark'] else 'a paper'} band")
-        if not seen: bad.append(f"index.html@{w}x{h}: no jump landed with the paper under the bar (nothing was tested)")
+            s = await pg.evaluate(BAR, 30); n += 1
+            if tone(s) is not None: tones.add(tone(s))
+            if wrong(s): bad.append(f"{tag} jump from {src or 'the top'} to #{dst} (y={s['y']}): 30 frames after the jump {say(s)}")
+            elif dim(s): bad.append(f"{tag} jump from {src or 'the top'} to #{dst} (y={s['y']}): the bar's words stand at {s['cr']}:1 on {s['ground']} (4.5:1)")
+        if tones != {True, False}: bad.append(f"{tag}: the jumps landed on plainly {'ink' if True in tones else 'paper' if False in tones else 'no'} bands only (both tones must be tested)")
         await ctx.close()
     for w, h in ((1440, 900), (768, 1024), (390, 844)):
-        ctx, pg = await open_page(b, "index.html", w, h)
-        end = await story_end(pg)
-        seen, tones = 0, set()
-        for y in range(end - h - 120, end + 61, 20):
-            await pg.evaluate(f"window.scrollTo({{top: {y}, behavior: 'instant'}})")
-            s = await pg.evaluate(HANDOFF, 2); n += 1
-            if over(s): seen += 1
-            if tone(s) is not None: tones.add(tone(s))
-            if viol(s) or wrong(s):
-                s2 = await pg.evaluate(HANDOFF, 6)
-                if viol(s2): bad.append(f"index.html@{w}x{h} y={y}: nav--dark with the paper under the bar (its top at {s2['top']}, its foot at {s2['bot']}; bar bottom {s2['nb']})")
-                elif wrong(s2): bad.append(f"index.html@{w}x{h} y={y}: the bar is {'ink' if s2['dark'] else 'paper'} over {s2['under'][1]['id']!r}, {'an ink' if s2['under'][1]['dark'] else 'a paper'} band")
-        if not seen: bad.append(f"index.html@{w}x{h}: the paper never lay under the bar in the hand-off window (nothing was tested)")
-        if True not in tones: bad.append(f"index.html@{w}x{h}: no ink band stood under the bar in the hand-off window (the bar's tone over ink was not tested)")
+        ctx, pg = await open_page(b, "index.html", w, h, touch=w < 800)
+        tag = f"index.html@{w}x{h}"
+        await at_top(pg, tag)
+        g = await pg.evaluate(SEC)
+        if g and g["live"] and not g["flat"]:
+            for k in (0, 2, 4):
+                await sec_to(pg, k, wait=300)
+                s = await pg.evaluate(BAR, 2); n += 1
+                if wrong(s) or s["dark"]: bad.append(f"{tag} on step {k + 1} of the pinned security section: {say(s)}")
+                elif dim(s): bad.append(f"{tag} on step {k + 1} of the pinned security section: the bar's words stand at {s['cr']}:1 on {s['ground']} (4.5:1)")
+        tones = set()
+        for edge in ("lc01", "lifecycles"):
+            await pg.evaluate(f"window.scrollTo({{top: {(await pg.evaluate(TOP, edge)) - 300}, behavior: 'instant'}})"); await pg.wait_for_timeout(500)   # the chapters round the edge are laid out
+            end = await pg.evaluate(TOP, edge)
+            ys = list(range(end - 240, end + 121, 20))
+            for way, seq in (("down", ys), ("up", ys[::-1])):
+                for y in seq:
+                    await pg.evaluate(f"window.scrollTo({{top: {y}, behavior: 'instant'}})")
+                    s = await pg.evaluate(BAR, 2); n += 1
+                    if tone(s) is not None: tones.add(tone(s))
+                    if wrong(s):
+                        s2 = await pg.evaluate(BAR, 6)
+                        if wrong(s2): bad.append(f"{tag} walking {way} across #{edge}'s top, y={y}: {say(s2)}")
+                await pg.wait_for_timeout(400)
+                s = await pg.evaluate(BAR, 2); n += 1
+                if wrong(s): bad.append(f"{tag} at rest after walking {way} across #{edge}'s top (y={s['y']}): {say(s)}")
+                elif dim(s): bad.append(f"{tag} at rest after walking {way} across #{edge}'s top (y={s['y']}): the bar's words stand at {s['cr']}:1 on {s['ground']} (4.5:1)")
+        if tones != {True, False}: bad.append(f"{tag}: the walks met plainly {'ink' if True in tones else 'paper' if False in tones else 'no'} bands only (both tones must be tested)")
         await ctx.close()
-    assert not bad, f"nav_handoff: {len(bad)} samples with the bar in the wrong tone:\n  " + "\n  ".join(bad[:12])
-    print(f"nav_handoff: {n} samples (steps at 1440, 768, 390; one-shot jumps at 1440 and 3840); the bar is never ink over the rising paper, and it takes the tone of the band under it on either side of the paper")
+    assert not bad, f"nav_handoff: {len(bad)} samples with the bar in the wrong tone or unreadable:\n  " + "\n  ".join(bad[:12])
+    print(f"nav_handoff: {n} samples (the top, the pinned section, walks across two hand-offs at 1440, 768, 390; one-shot jumps at 1440 and 3840); the bar is paper and readable on the first screen and takes the tone of the band under it everywhere")
 
 
 # ---- the ledger panel never moves the page (LG2)
@@ -2128,287 +1925,6 @@ async def ledger_height(b):
         await ctx.close()
     assert not bad, "ledger_height:\n  " + "\n  ".join(bad)
     print("ledger_height: Trust's replay writes its nine records again with body.scrollHeight constant (±1 px) and layout shifts < 0.01, at 1440 (strip, no fold) and 390 (column, its four-record fold drawn closed at load, opened first)")
-
-
-# ---- the overture: re-entry, the copy relay, the numeral (OV8, OV4)
-REENTRY_REC = """(() => { const r = window.__rec = []; const st = document.querySelector('.story'), beats = [...st.querySelectorAll('.beat')];
-  const f = () => { const sr = st.getBoundingClientRect(); r.push({ y: Math.round(scrollY), on: sr.bottom > 0 && sr.top < innerHeight, b: beats.map(b => +(+getComputedStyle(b).opacity).toFixed(2)) });
-    if (window.__recOn) requestAnimationFrame(f); }; window.__recOn = true; requestAnimationFrame(f); })()"""
-
-
-@check
-async def overture_reentry(b):
-    """from a settled S0, jump to story end + 500, wait 800 ms, then wheel back up (300 px, then 8 x 120 px into the
-    story; the stage's destination is the S4 exit throughout): no frame with the stage on screen shows .beat-0, or any
-    beat but beat-4 (opacity >= 0.05): no stale scene, no replay. (Which stale scene the old code shows depends on the
-    frame rate, S0 on a GPU and S1-S3 under SwiftShader, so every beat but the destination's is watched.)"""
-    pg = await shared_home(b)
-    await to_top_settled(pg)
-    end = await story_end(pg)
-    await pg.evaluate(f"window.scrollTo({{top: {end + 500}, behavior: 'instant'}})"); await pg.wait_for_timeout(800)
-    await pg.mouse.move(700, 450); await pg.evaluate(REENTRY_REC)
-    await pg.mouse.wheel(0, -300); await pg.wait_for_timeout(300)
-    for _ in range(8): await pg.mouse.wheel(0, -120); await pg.wait_for_timeout(90)
-    await pg.wait_for_timeout(700)
-    await pg.evaluate("window.__recOn = false"); rec = await pg.evaluate("window.__rec")
-    on = [r for r in rec if r["on"]]
-    assert len(on) >= 3, f"overture_reentry index.html@1440x900: only {len(on)} frames with the stage on screen after wheeling back up ({len(rec)} frames)"
-    stale = [r for r in on if any(o >= 0.05 for o in r["b"][:4])]
-    assert not stale, f"overture_reentry index.html@1440x900: {len(stale)} of {len(on)} on-screen frames show a beat other than the destination's (stale scene / replay; beat opacities 0-4), first {stale[:3]}"
-    print(f"overture_reentry: {len(on)} on-screen frames after re-entry, only the destination scene shown")
-
-
-RELAY_REC = "(() => { " + EFF + """ const story = document.querySelector('.story'), beats = [...story.querySelectorAll('.beat')];
-  const ty = w => { const t = getComputedStyle(w).transform; if (!t || t === 'none') return 0; return new DOMMatrixReadOnly(t).m42; };
-  const rise = h => { const ws = [...h.querySelectorAll('.wi')]; if (!ws.length) return 1; let s = 0;
-    for (const w of ws) { const hh = w.offsetHeight || 1; s += Math.max(0, Math.min(1, 1 - ty(w) / (hh * 1.12))); } return s / ws.length; };
-  const R = window.__relay = { n: 0, bad: [], on: true };
-  const f = () => { R.n++;
-    beats.forEach((b, i) => { const body = b.querySelector('.body-lg'), h = b.querySelector('h1, h2'); if (!body || !h) return;
-      const bo = eff(body, story); if (bo <= 0.3) return; const r = rise(h);
-      if (r < 0.5 && R.bad.length < 30) R.bad.push({ beat: i, y: Math.round(scrollY), body: +bo.toFixed(2), rise: +r.toFixed(2) }); });
-    if (R.on) requestAnimationFrame(f); };
-  requestAnimationFrame(f); })()"""
-
-
-@check
-async def overture_relay(b):
-    """a slow wheel pass through the overture at 1440 (120 px every 80 ms): no frame shows a beat's .body-lg above 0.3
-    opacity while its headline's words have risen less than half way (mean rise < 0.5): the headline leads its scene"""
-    pg = await shared_home(b)
-    await to_top_settled(pg)
-    pin = await pg.evaluate("document.querySelector('.story').offsetHeight - innerHeight")
-    await pg.mouse.move(720, 450)
-    await pg.evaluate(RELAY_REC)
-    for _ in range(int(pin / 120) + 3):
-        await pg.mouse.wheel(0, 120); await pg.wait_for_timeout(80)
-    await pg.wait_for_timeout(1200)
-    await pg.evaluate("window.__relay.on = false"); r = await pg.evaluate("window.__relay")
-    assert r["n"] >= 5, f"overture_relay index.html@1440x900: only {r['n']} frames sampled"
-    assert not r["bad"], f"overture_relay index.html@1440x900: {len(r['bad'])}+ frames with a paragraph before its headline, e.g. {r['bad'][:4]}"
-    print(f"overture_relay: {r['n']} frames over a slow wheel pass, every visible paragraph under a risen headline")
-
-
-@check
-async def overture_numeral(b):
-    """at s ~ 0.02 (scrollY 260 at 1440, from a settled S0) the ghost numeral .story-num stays under 0.05 opacity in
-    every frame: it never pops in above the S0 eyebrow"""
-    pg = await shared_home(b)
-    await to_top_settled(pg)
-    await pg.evaluate("""(() => { const n = document.querySelector('.story-num'), story = document.querySelector('.story'); const R = window.__num = { max: 0, n: 0, on: true };
-      const eff = el => { let o = 1; for (let e = el; e && e !== story; e = e.parentElement) { const cs = getComputedStyle(e); if (cs.display === 'none' || cs.visibility === 'hidden') return 0; o *= +cs.opacity; } return o; };
-      const f = () => { R.n++; R.max = Math.max(R.max, n ? eff(n) : 0); if (R.on) requestAnimationFrame(f); }; requestAnimationFrame(f); })()""")
-    await pg.evaluate("window.scrollTo({top: 260, behavior: 'instant'})")
-    await pg.wait_for_timeout(1800)
-    await pg.evaluate("window.__num.on = false"); r = await pg.evaluate("window.__num")
-    assert r["max"] < 0.05, f"overture_numeral index.html@1440x900 y=260: .story-num reached opacity {r['max']:.2f} ({r['n']} frames)"
-    print(f"overture_numeral: .story-num stays at {r['max']:.2f} at s~0.02 ({r['n']} frames)")
-
-
-# ---- the overture on phones: nothing prints over anything; the illustrative caption reads (OV1, OV10, D14)
-PHONE_LAB = "(() => { " + EFF + """
-  const box = el => { const r = el.getBoundingClientRect(); return { l: r.left, t: r.top, r: r.right, b: r.bottom }; };
-  const ov = (a, b) => Math.min(a.r, b.r) - Math.max(a.l, b.l) > 1 && Math.min(a.b, b.b) - Math.max(a.t, b.t) > 1;
-  const shown = el => eff(el, document.documentElement) > 0.3 && el.getBoundingClientRect().width > 0;
-  const labs = [...document.querySelectorAll('.story-labels .story-lab')].filter(shown).map(l => ({ t: l.textContent.replace(/\\s+/g, ' ').trim().slice(0, 44), full: l.textContent.replace(/\\s+/g, ' ').trim(), bx: box(l), cap: l.classList.contains('cap') }));
-  const obst = [];
-  const idx = document.querySelector('.story-idx'); if (idx && shown(idx)) obst.push(['the scene index', box(idx)]);
-  const mo = document.querySelector('.story-motion'); if (mo && shown(mo)) obst.push(['Pause motion', box(mo)]);
-  obst.push(['the nav', box(document.querySelector('header.nav') || document.querySelector('.nav'))]);
-  // a beat's text: each visible part of its copy (eyebrow, headline, paragraph, buttons, figures), not the column's box,
-  // so a callout over the room a hidden paragraph leaves is not counted; a part shows at effective opacity > 0.3
-  document.querySelectorAll('.story .beat').forEach((b, i) => { if (eff(b, document.documentElement) <= 0.3) return;
-    b.querySelectorAll('.beat-text > *, .hero-stats').forEach(p => { if (p.getBoundingClientRect().height > 0 && eff(p, document.documentElement) > 0.3) obst.push(['beat ' + i + ' ' + (p.className || p.tagName.toLowerCase()).toString().split(' ')[0], box(p)]); }); });
-  const issues = [];
-  labs.forEach((l, i) => { obst.forEach(([n, bx]) => { if (ov(l.bx, bx)) issues.push(`'${l.t}' x ${n}`); });
-    for (let j = i + 1; j < labs.length; j++) if (ov(l.bx, labs[j].bx)) issues.push(`'${l.t}' x '${labs[j].t}'`); });
-  // v2x cut (1 Nov): the scene captions lost their 'Plate 03' mark (scene 3's reads 'Illustrative' only), so the caption is
-  // the scene's shown .story-lab.cap (one per scene; at scene 3's rest only its own shows), or a marked one as before
-  const c3 = labs.find(l => l.cap) || labs.find(l => /^(Plate|Fig\\.)\\s*0?3\\b/.test(l.t));
-  const days = [...document.querySelectorAll('.story-labels .story-lab.day')].filter(shown).map(l => box(l)).sort((a, b) => a.l - b.l);
-  return { issues, labs: labs.length, boxes: labs.map(l => [l.t, l.bx]), dayGaps: days.slice(1).map((d, k) => +(d.l - days[k].r).toFixed(1)),
-    cap3: c3 ? { t: c3.full, inside: c3.bx.l >= 0 && c3.bx.t >= 0 && c3.bx.r <= innerWidth && c3.bx.b <= innerHeight, bx: [c3.bx.l, c3.bx.t, c3.bx.r, c3.bx.b].map(Math.round) } : null };
-})()"""
-PHONES = [(390, 664), (375, 667), (360, 780), (320, 640), (844, 390), (320, 568), (667, 375), (740, 360), (568, 320)]  # round 2 adds 320x568, 667x375, 740x360; v2x r2 568x320 (an iPhone SE on its side)
-# hc12 (integrate, from home's hc12 entry): scene 4 draws the ten columns above the floor, so at its rest a shown
-# overture label carries their hedge in the ledger's words (C-022), inside the viewport. Keyed on the words, not on a
-# class: hc12 moved the hedge from the scene's caption to a tag on the chart, and a later design may move it again
-HEDGE_S4 = "(() => { " + EFF + """
-  const h = [...document.querySelectorAll('.story-labels .story-lab')].find(l => /Exact value not published/i.test(l.textContent)
-    && eff(l, document.documentElement) > 0.3 && l.getBoundingClientRect().width > 0);
-  if (!h) return ''; const r = h.getBoundingClientRect();
-  return r.left >= 0 && r.top >= 0 && r.right <= innerWidth + 0.5 && r.bottom <= innerHeight + 0.5 ? h.textContent.replace(/\\s+/g, ' ').trim() : '';
-})()"""
-INSP_BOX = r"""(tapped) => { const vis = el => { let o = 1; for (let e = el; e && e.nodeType === 1; e = e.parentElement) { const cs = getComputedStyle(e); if (cs.display === 'none' || cs.visibility === 'hidden') return 0; o *= +cs.opacity; } return o; };
-  const bx = el => { const r = el.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom]; };
-  const hit = (a, c) => Math.min(a[2], c[2]) - Math.max(a[0], c[0]) > 1 && Math.min(a[3], c[3]) - Math.max(a[1], c[1]) > 1;
-  const i = document.querySelector('.story-insp'); if (!i || !i.classList.contains('is-on') || vis(i) < 0.3) return null;
-  const ib = bx(i), out = [];
-  for (const s of ['.story-bar', '.story-idx', '.story-motion']) { const e = document.querySelector(s); if (e && vis(e) > 0.3 && hit(ib, bx(e))) out.push(s); }
-  document.querySelectorAll('.story-labels .story-lab').forEach((l, k) => { if (k !== tapped && vis(l) > 0.3 && l.getBoundingClientRect().width > 0 && hit(ib, bx(l))) out.push("'" + l.textContent.replace(/\s+/g, ' ').trim().slice(0, 20) + "'"); });
-  return { text: i.textContent.replace(/\s+/g, ' ').trim().slice(0, 30), box: ib.map(Math.round), hits: out }; }"""
-
-
-async def callout_pixels(pg, boxes):
-    """with .story-labels hidden (callouts and leaders), the share of stage pixels brighter than luminance 120 inside
-    each callout's box: [(text, share)] for the boxes at 2% or more"""
-    from PIL import Image
-    import io
-    await pg.evaluate("document.querySelector('.story-labels').style.visibility = 'hidden'")
-    await pg.wait_for_timeout(350)
-    img = Image.open(io.BytesIO(await pg.screenshot(animations="disabled"))).convert("L")
-    await pg.evaluate("document.querySelector('.story-labels').style.visibility = ''")
-    out = []
-    for t, bx in boxes:
-        c = img.crop((max(0, int(bx["l"])), max(0, int(bx["t"])), min(img.size[0], int(round(bx["r"]))), min(img.size[1], int(round(bx["b"])))))
-        n = c.size[0] * c.size[1]
-        if n <= 0: continue
-        lit = c.point(lambda v: 255 if v > 120 else 0).histogram()[255] / n
-        if lit >= 0.02: out.append((t[:24], f"{lit * 100:.1f}%"))
-    return out
-
-
-@check
-async def overture_phones(b):
-    """at 390x664, 375x667, 360x780, 320x640, 844x390, 320x568, 667x375, 740x360 and 568x320 with touch, at each scene's rest: no
-    visible callout box crosses the scene index, 'Pause motion', the nav, a visible beat's text or another callout; with
-    the callouts hidden, under 2% of the stage's pixels inside each callout's box are brighter than luminance 120 (no
-    structure under a callout); Plate 03's caption lies inside the viewport and says 'Illustrative' (its full text: v2x r3 sets
-    the hedge after the mark and title, past the 44 characters the messages quote); at 320x640 adjacent
-    S4 day tags are at least 3 px apart; at scene 4's rest a shown label carries the columns' hedge "Exact value not
-    published" inside the viewport (hc12); at 844x390 and 667x375, the inspector opened by tapping each S1 ring and S2
-    plate callout crosses none of .story-bar, .story-idx, .story-motion or another callout (OV1, OV10, D14; round 2:
-    OV-R2-1, OV-R2-4, OV-R2-5; v2x r2: 568x320, where a plate caption crossed the headline, r2-a11y M)"""
-    bad = []
-    for w, h in PHONES:
-        ctx, pg = await open_page(b, "index.html", w, h, touch=True)
-        for i in range(5):
-            if not await scene_rest(pg, i): bad.append(f"index.html@{w}x{h} scene 0{i}: did not come to rest")
-            m = await pg.evaluate(PHONE_LAB)
-            bad += [f"index.html@{w}x{h} scene 0{i}: {x}" for x in m["issues"]]
-            lit = await callout_pixels(pg, m["boxes"])
-            if lit: bad.append(f"index.html@{w}x{h} scene 0{i}: a structure under callouts (share of pixels > 120 in the box, callouts hidden): {lit[:4]}")
-            if i == 3:
-                c = m["cap3"]
-                if not c: bad.append(f"index.html@{w}x{h} scene 03: no visible Plate 03 caption")
-                elif not c["inside"] or "Illustrative" not in c["t"]: bad.append(f"index.html@{w}x{h} scene 03: caption {c['t']!r} at {c['bx']} (inside: {c['inside']}; must lie in the viewport and say 'Illustrative')")
-            if i == 4 and not await until(pg, HEDGE_S4, 3000):
-                bad.append(f"index.html@{w}x{h} scene 04: no shown label says 'Exact value not published' inside the viewport (the ten columns above the floor without their hedge)")
-            if i == 4 and (w, h) == (320, 640):
-                tight = [g for g in m["dayGaps"] if g < 3]
-                if tight: bad.append(f"index.html@320x640 scene 04: adjacent day tags closer than 3 px {len(tight)} times (gaps {m['dayGaps']})")
-            if i in (1, 2) and (w, h) in ((844, 390), (667, 375)):
-                sel = ".story-labels .story-lab.ring.is-on" if i == 1 else ".story-labels .story-lab.layer.is-on"
-                for k in range(await pg.locator(sel).count()):
-                    lab = pg.locator(sel).nth(k)
-                    bb = await lab.bounding_box()
-                    if not bb: continue
-                    idx = await lab.evaluate("l => [...document.querySelectorAll('.story-labels .story-lab')].indexOf(l)")
-                    await bounded(pg.touchscreen.tap(bb["x"] + bb["width"] * 0.3, bb["y"] + bb["height"] / 2), f"a tap on callout {k + 1} at {w}x{h}")
-                    await until(pg, "!!document.querySelector('.story-insp.is-on')", 3000)
-                    await pg.wait_for_timeout(400)
-                    r = await until(pg, f"(() => {{ const r = ({INSP_BOX})({idx}); return r ? JSON.stringify(r) : ''; }})()", 3000, 150)
-                    r = json.loads(r) if r else None
-                    # a tap must open its inspector (OV-R2-4: ring_tap opens 6/6 at 844x390 and 667x375), or nothing was tested
-                    if not r: bad.append(f"index.html@{w}x{h} scene 0{i}: callout {k + 1} tapped at ({bb['x'] + bb['width'] * 0.3:.0f}, {bb['y'] + bb['height'] / 2:.0f}): no inspector opened")
-                    elif r["hits"]: bad.append(f"index.html@{w}x{h} scene 0{i}: the inspector {r['text']!r} at {r['box']} (callout {k + 1} tapped) crosses {r['hits']}")
-                    await bounded(pg.touchscreen.tap(6, h * 0.5), "a tap on empty stage"); await pg.wait_for_timeout(400)  # a tap on empty stage closes it
-        await ctx.close()
-    by = {}
-    for x in bad:
-        m = re.match(r"index\.html@(\S+) scene 0(\d)", x)
-        if m: by[f"{m[1]} S{m[2]}"] = by.get(f"{m[1]} S{m[2]}", 0) + 1
-    assert not bad, f"overture_phones: {len(bad)} problems (by viewport and scene: {', '.join(f'{k} {v}' for k, v in by.items())}):\n  " + "\n  ".join(bad[:30])
-    print(f"overture_phones: {len(PHONES)} phone viewports x 5 scenes, no callout over the index, the nav, the copy, a structure or another callout")
-
-
-# ---- S1 on a phone: a tap opens its own lifecycle; a swipe never inspects (OV2)
-RING_POINT = """(() => { const lab = document.querySelector('.story-labels .story-lab.ring.is-on'); const p = document.querySelector('.story-leaders path.ring.is-on');
-  if (!lab || !p) return null; const m = p.getScreenCTM(), L = p.getTotalLength();
-  const a = p.getPointAtLength(0).matrixTransform(m), z = p.getPointAtLength(L).matrixTransform(m), r = lab.getBoundingClientRect();
-  const cx = r.left + r.width / 2, cy = r.top + r.height / 2, d = q => Math.hypot(q.x - cx, q.y - cy);
-  const q = d(a) > d(z) ? a : z; return { x: q.x, y: q.y }; })()"""
-INSP = "(() => { const i = document.querySelector('.story-insp'); return i && i.classList.contains('is-on') ? i.textContent.replace(/\\s+/g, ' ').trim() : ''; })()"
-
-
-async def touch_drag(cdp, x0, y0, x1, y1, steps=10, dt=16):
-    await bounded(cdp.send("Input.dispatchTouchEvent", {"type": "touchStart", "touchPoints": [{"x": x0, "y": y0}]}), "touchStart")
-    for i in range(1, steps + 1):
-        await bounded(cdp.send("Input.dispatchTouchEvent", {"type": "touchMove", "touchPoints": [{"x": x0 + (x1 - x0) * i / steps, "y": y0 + (y1 - y0) * i / steps}]}), "touchMove")
-        await asyncio.sleep(dt / 1000)
-    await bounded(cdp.send("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []}), "touchEnd")
-
-
-@check
-async def overture_tap(b):
-    """S1 at 390x844@3 with touch: a 150 px vertical drag that starts on a ring leaves no inspector open; tapping each
-    visible ring callout opens an inspector whose text starts with that callout's LC code (6 of 6)"""
-    ctx, pg = await open_page(b, "index.html", 390, 844, dpr=3, touch=True)
-    cdp = await ctx.new_cdp_session(pg)
-    bad = []
-    if not await scene_rest(pg, 1): bad.append("S1 did not come to rest")
-    pt = await pg.evaluate(RING_POINT)
-    if not pt: bad.append("no visible ring callout with a leader in S1")
-    else:
-        await touch_drag(cdp, pt["x"], pt["y"], pt["x"], pt["y"] - 150)
-        await pg.wait_for_timeout(150); i1 = await pg.evaluate(INSP)
-        await pg.wait_for_timeout(900); i2 = await pg.evaluate(INSP)
-        if i1 or i2: bad.append(f"a drag from the ring at ({pt['x']:.0f}, {pt['y']:.0f}) left the inspector open: {(i1 or i2)[:50]!r}")
-    if not await scene_rest(pg, 1): bad.append("S1 did not come to rest again")
-    n = await pg.locator(".story-lab.ring.is-on").count()
-    ok = 0
-    for k in range(n):
-        lab = pg.locator(".story-lab.ring.is-on").nth(k)
-        code = re.search(r"LC-\d\d", (await lab.text_content()) or "")
-        bb = await lab.bounding_box()
-        await bounded(pg.touchscreen.tap(bb["x"] + bb["width"] * 0.25, bb["y"] + bb["height"] / 2), f"a tap on ring callout {k + 1}")
-        got = await until(pg, INSP, 1500)
-        if code and got.startswith(code[0]): ok += 1
-        else: bad.append(f"tapped {code[0] if code else '?'} at ({bb['x'] + bb['width'] * 0.25:.0f}, {bb['y'] + bb['height'] / 2:.0f}); the inspector reads {got[:40]!r}")
-    if n != 1: bad.append(f"{n} visible ring callouts in S1 (1 expected: LC-01's; the other five left at hc13r, HOME-1)")
-    await ctx.close()
-    assert not bad, f"overture_tap index.html@390x844@3 ({ok}/{n} taps right):\n  " + "\n  ".join(bad)
-    print(f"overture_tap: {ok}/{n} ring taps open their own lifecycle; a drag from a ring inspects nothing")
-
-
-# ---- resizing and rotation keep the reader's scene (OV8)
-CUR = "(() => { const i = document.querySelector('.story-idx [aria-current]'); return i ? i.dataset.n : ''; })()"
-
-
-async def settled_scene(pg, timeout=5000):
-    """the index's current scene once it has stopped changing (three equal reads 200 ms apart)"""
-    t0, last, same = time.monotonic(), None, 0
-    while time.monotonic() - t0 < timeout / 1000:
-        c = await pg.evaluate(CUR)
-        same = same + 1 if c == last else 0
-        if same >= 2: return c
-        last = c; await pg.wait_for_timeout(200)
-    return last
-
-
-@check
-async def overture_resize(b):
-    """S2 at 390x844 -> 844x390 -> 390x844 (touch) keeps aria-current on 02; S4 at 1440x900 -> 768x1024 keeps 04 with
-    .beat-4 whole (opacity >= 0.9)"""
-    bad = []
-    ctx, pg = await open_page(b, "index.html", 390, 844, touch=True)
-    rest = await scene_rest(pg, 2)
-    seq = [await settled_scene(pg)]
-    for w, h in ((844, 390), (390, 844)):
-        await pg.set_viewport_size({"width": w, "height": h}); await pg.wait_for_timeout(600)
-        seq.append(await settled_scene(pg))
-    if seq != ["02", "02", "02"]: bad.append(f"S2 at 390x844 -> 844x390 -> 390x844 reads scenes {seq}" + ("" if rest else " (S2 never came to rest after its index click)"))
-    await ctx.close()
-    ctx, pg = await open_page(b, "index.html", 1440, 900)
-    rest = await scene_rest(pg, 4)
-    s0 = await settled_scene(pg)
-    await pg.set_viewport_size({"width": 768, "height": 1024}); await pg.wait_for_timeout(600)
-    s1 = await settled_scene(pg)
-    o4 = await pg.evaluate("+getComputedStyle(document.querySelector('.beat-4')).opacity")
-    if [s0, s1] != ["04", "04"] or o4 < 0.9: bad.append(f"S4 at 1440x900 -> 768x1024 reads scenes {[s0, s1]}, .beat-4 opacity {o4:.2f}" + ("" if rest else " (S4 never came to rest after its index click)"))
-    await ctx.close()
-    assert not bad, "overture_resize index.html:\n  " + "\n  ".join(bad)
-    print("overture_resize: S2 survives a rotation and back; S4 survives 1440 -> 768")
 
 
 # ---- the swarm lab and the ledger (SW1, SW2, LG4, LG3)
@@ -3033,7 +2549,6 @@ async def lab_hold(b):
     print(f"lab_hold: the lab's static boxes equal its live ones ({', '.join(seen)} px)")
 
 
-
 # hc13r (home, HOME-2): every start of the lab's own act, from the document's start. hc22 (home, HC22 4.4): the act is the
 # lab root's data-sw-act turning "on" (it was the follow button's pressed state); `ctl` counts every change of the Follow
 # control (its pressed state, its text) while data-sw-act is set: the act must leave the control alone
@@ -3085,10 +2600,9 @@ async def lab_act(b):
     n = await pg.evaluate("window.__act.pressed")
     if n: bad.append(f"reduced motion: the lab followed by itself ({n})")
     await ctx.close()
-    # 3. never after a press on one of its controls before it is well in view (the loader gone first: until then its
-    # overlay takes the press)
+    # 3. never after a press on one of its controls before it is well in view (open_page has waited for site.js and
+    # the lab's script; the loading curtain that once took the press left the site on 15 Dec 2026)
     ctx, pg = await open_page(b, "index.html", 1440, 900, init=ACT_WATCH)
-    await pg.locator(".loader").wait_for(state="detached", timeout=lim(15000))
     await pg.evaluate("(() => { const r = document.querySelector('[data-swarm-live]'); window.__pd = []; r.addEventListener('pointerdown', e => window.__pd.push(e.pointerType + ' ' + e.target.tagName), true); })()")
     await pg.evaluate("(() => { const r = document.querySelector('[data-swarm-live]').getBoundingClientRect(); window.scrollTo({top: r.bottom + scrollY - innerHeight * 0.32, behavior: 'instant'}); })()")
     await pg.wait_for_timeout(300)
@@ -3260,35 +2774,53 @@ async def ledger_time(b):
 
 
 # ---- the home page prints as text on white (OV-R2-6)
-PRINT_BEATS = r"""(() => { const out = [];
+PRINT_TEXT = r"""(() => { const out = [];
   const lum = c => { const m = (c.match(/[\d.]+/g) || []).map(Number); if (m.length < 3) return null; const f = v => { v /= 255; return v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; };
     return { L: .2126 * f(m[0]) + .7152 * f(m[1]) + .0722 * f(m[2]), a: m.length > 3 ? m[3] : 1 }; };
-  document.querySelectorAll('.story .beat').forEach((b, i) => b.querySelectorAll('.eyebrow, .hero-kicker, h1, h2, .body-lg, .hero-sub').forEach(el => {
-    let o = 1, hidden = false, bg = null, img = false;
-    for (let e = el; e && e.nodeType === 1; e = e.parentElement) { const cs = getComputedStyle(e); o *= +cs.opacity; if (cs.visibility === 'hidden' || cs.display === 'none') hidden = true;
+  [['hero', '.hero h1, .hero .hero-sub'], ['security', '#security .ch-title'], ['title', '#security .sec-steps .sec-t'], ['sentence', '#security .sec-steps p']].forEach(([part, sel]) => document.querySelectorAll(sel).forEach(el => {
+    let o = 1, hidden = false, clip = false, bg = null, img = false;
+    for (let e = el; e && e.nodeType === 1; e = e.parentElement) { const cs = getComputedStyle(e); o *= +cs.opacity; if (cs.visibility === 'hidden' || cs.display === 'none') hidden = true; if (cs.clipPath !== 'none') clip = true;
       if (!bg) { const l = lum(cs.backgroundColor); if (l && l.a > 0.05) bg = l; } if (cs.backgroundImage !== 'none' && e !== document.documentElement && e !== document.body) img = true; }
     const fg = lum(getComputedStyle(el).color), back = bg ? bg.L : 1, cr = fg ? (Math.max(fg.L, back) + .05) / (Math.min(fg.L, back) + .05) : 0;
     const r = el.getBoundingClientRect();
-    out.push({ beat: i, el: el.tagName.toLowerCase() + '.' + String(el.className).split(' ')[0], t: el.textContent.trim().slice(0, 28), o: +o.toFixed(2), hidden, w: r.width,
-      fg: fg ? +fg.L.toFixed(3) : null, bg: +back.toFixed(3), img, cr: +cr.toFixed(1) }); }));
-  return out; })()"""
+    out.push({ part, el: el.tagName.toLowerCase() + '.' + String(el.className).split(' ')[0], t: el.textContent.trim().slice(0, 28), o: +o.toFixed(2), hidden, clip, w: r.width, h: r.height,
+      cut: getComputedStyle(el).overflowY !== 'visible' && el.scrollHeight - el.clientHeight > 1, fg: fg ? +fg.L.toFixed(3) : null, bg: +back.toFixed(3), img, cr: +cr.toFixed(1) }); }));
+  const pin = document.querySelector('[data-boundary]'), st = pin && pin.querySelector('.sec-stage'), cv = pin && pin.querySelector('canvas.sec-cv'), still = pin && pin.querySelector('img.sec-still');
+  const on = e => !!e && e.getClientRects().length > 0 && getComputedStyle(e).visibility !== 'hidden';
+  return { els: out, kick: document.querySelectorAll('.hero .eyebrow, .hero .hero-kicker').length,
+    pin: pin ? { h: pin.offsetHeight, stage: st.offsetHeight, pos: getComputedStyle(st).position, canvas: on(cv), still: on(still) ? [still.complete, still.naturalWidth, Math.round(still.getBoundingClientRect().width)] : null } : null }; })()"""
 
 
 @check
 async def print_home(b):
-    """printing /: every overture beat's eyebrow, h1/h2 and .body-lg (S0: its lede) prints at opacity 1, visible, as dark
-    text (at least 4.5:1) on white (no dark background colour or image behind it) (OV-R2-6). v2x cut (1 Nov): the scene
-    kickers ('The work', 'The stack', 'The swarm', 'The proof') left the page, so every beat must print its headline and
-    the first its kicker ('An AI agentic company'); every one of those that exists prints dark on white, as before"""
+    """printing / (OV-R2-6; 15 Dec 2026: the overture's five beats left the page and what the page says first is the
+    first screen and the security drawing's five steps, so those are what must print): the first screen's headline and
+    paragraph, the security section's heading and every one of its five steps' titles and sentences (all five, not the
+    one that is open on screen) print at opacity 1, visible, unclipped and uncut, as dark text (at least 4.5:1) on white
+    (no dark background colour or image behind them); no kicker prints (owner, 12 Nov: Home has none). The pinned run
+    is undone in print: .sec-pin is no taller than its stage (no blank pages of scroll distance) and the stage is not
+    sticky. The plate prints one picture: the drawing's canvas or its still (loaded), never neither and never both."""
     ctx, pg = await open_page(b, "index.html", 1280, 900)
+    await pg.evaluate("document.fonts.ready.then(() => 1)")
     await pg.emulate_media(media="print"); await pg.wait_for_timeout(800)
-    els = await pg.evaluate(PRINT_BEATS)
+    await sec_into_view(pg, wait=400)
+    r = await pg.evaluate(PRINT_TEXT)
+    await pg.screenshot(path=str(OUT / "print-home-security.png"), animations="disabled")
     await ctx.close()
-    bad = [e for e in els if e["o"] < 0.99 or e["hidden"] or not e["w"] or e["bg"] < 0.8 or e["img"] or e["cr"] < 4.5]
-    beats = {e["beat"] for e in els if e["el"].startswith(("h1", "h2"))}
-    kick0 = any(e["beat"] == 0 and re.search(r"eyebrow|kicker", e["el"]) for e in els)  # owner, 12 Nov: Home has no kicker ("An AI agentic company" removed), so none may print
-    assert beats == set(range(5)) and not kick0 and not bad, f"print_home index.html@1280 (print): beats with a headline {sorted(beats)}, scene 0's kicker {kick0}; {len(bad)} of {len(els)} overture text elements do not print as dark text on white (opacity 1, contrast >= 4.5, no dark background or image behind), e.g. {bad[:4]}"
-    print(f"print_home: {len(els)} overture text elements print at opacity 1, dark on white")
+    els, pin = r["els"], r["pin"]
+    off = [e for e in els if e["o"] < 0.99 or e["hidden"] or e["clip"] or e["w"] < 8 or e["h"] < 8 or e["cut"] or e["bg"] < 0.8 or e["img"] or e["cr"] < 4.5]
+    count = {k: sum(1 for e in els if e["part"] == k) for k in ("hero", "security", "title", "sentence")}
+    bad = []
+    if count != {"hero": 2, "security": 1, "title": 5, "sentence": 5}: bad.append(f"the page's first words in print are {count} (the headline and its paragraph, the section's heading, five titles, five sentences)")
+    if r["kick"]: bad.append(f"{r['kick']} kicker(s) on the first screen (Home has none)")
+    if off: bad.append(f"{len(off)} of {len(els)} text elements do not print as dark text on white (opacity 1, shown, unclipped, uncut, contrast >= 4.5, no dark background or image behind), e.g. {off[:4]}")
+    if not pin: bad.append("no security section ([data-boundary])")
+    else:
+        if pin["pos"] == "sticky" or pin["h"] > pin["stage"] + 2: bad.append(f"the pinned run is not undone in print: .sec-pin is {pin['h']} px for a stage of {pin['stage']} px, the stage's position is {pin['pos']} (blank pages of scroll distance)")
+        still = bool(pin["still"] and pin["still"][0] and pin["still"][1] and pin["still"][2] >= 120)
+        if pin["canvas"] == still: bad.append(f"the plate prints {'both the canvas and the still' if still else 'no picture'} (canvas shown: {pin['canvas']}; the still, as complete, natural width, drawn width: {pin['still']}); one picture")
+    assert not bad, "print_home index.html@1280 (print):\n  " + "\n  ".join(bad)
+    print(f"print_home: {len(els)} text elements (the first screen, the security heading, five steps with their sentences) print at opacity 1, dark on white; the pinned run is undone and the plate prints {'its still' if pin['still'] else 'its canvas'}")
 
 
 # ---- 400% zoom: 320x256 reflows (PG-R2-5b, OV-R2-5c)
@@ -3330,8 +2862,9 @@ REFLOW_TEXT = """(() => {
 @check
 async def reflow_400(b):
     """at 320x256 (a 1280x1024 screen at 400%): no horizontal scroll on the seven hand-written pages
-    (scrollWidth <= 320), and the overture either shows its static sequence (html.story-tiny) or, at each scene's rest,
-    no visible callout crosses the copy; v2x r2: on Research, notes 06 and 09, the blog index and a post, no sideways
+    (scrollWidth <= 320), and Home's first screen is whole and its security drawing either lies flat (five open steps,
+    nothing past the stage) or holds each step whole inside its pinned stage (until 15 Dec 2026: the overture showed its
+    static sequence or kept its callouts off the copy); v2x r2: on Research, notes 06 and 09, the blog index and a post, no sideways
     scroll, no first-screen text past the edge or crossing other text, the lede >= 260 px, the blog hero one column"""
     bad = []
     for name in ("index", "platform", "lifecycles", "evidence", "trust", "company", "access"):
@@ -3347,12 +2880,25 @@ async def reflow_400(b):
                 sh = await pg.evaluate(SHEET_FIT)
                 if sh["sw"] > sh["cw"] or sh["over"]: bad.append(f"{name}.html@320x256: the menu sheet scrolls sideways (scrollWidth {sh['sw']} > clientWidth {sh['cw']}) or a link leaves the width: {sh['over'][:3]}")
                 await pg.keyboard.press("Escape"); await until(pg, "!document.querySelector('#site-menu').matches(':popover-open')", 3000)
-        if name == "index" and not await pg.evaluate("document.documentElement.classList.contains('story-tiny')"):
-            for i in range(5):
-                if not await scene_rest(pg, i): bad.append(f"index.html@320x256 scene 0{i}: no story-tiny and the scene did not come to rest"); continue
-                m = await pg.evaluate(PHONE_LAB)
-                hits = [x for x in m["issues"] if " x beat " in x]
-                if hits: bad.append(f"index.html@320x256 scene 0{i} (no story-tiny): {hits[:3]}")
+        if name == "index":   # 15 Dec 2026: the first screen and the security drawing at 400 % (the menu sheet is closed again, the page at its top)
+            # the window is 256 px tall, so most of the first screen starts below the fold and is revealed as it comes into
+            # view (site.js): walk down through it once, then read it from the top
+            hh = await pg.evaluate("Math.round(document.querySelector('.hero').getBoundingClientRect().bottom + scrollY)")
+            for y in range(0, hh, 160):
+                await pg.evaluate(f"window.scrollTo({{top: {y}, behavior: 'instant'}})"); await pg.wait_for_timeout(120)
+            await pg.wait_for_timeout(1100); await pg.evaluate("window.scrollTo({top: 0, behavior: 'instant'})"); await pg.wait_for_timeout(200)
+            bad += hero_issues("index.html@320x256", await pg.evaluate(HERO), fold=False)
+            await pg.evaluate("document.fonts.ready.then(() => 1)"); await sec_into_view(pg, wait=700)
+            g = await pg.evaluate(SEC)
+            if not g or not g["live"]: bad.append(f"index.html@320x256: the security drawing is not live ({g and {k: g[k] for k in ('live', 'flat', 'B')}})")
+            elif g["flat"]:
+                closed = [k + 1 for k, st in enumerate(g["steps"]) if st["t"] < 0.99 or st["p"] < 0.99 or st["cut"] > 1 or st["l"] < 0 or st["r"] > g["vw"]]
+                if closed or g["out"] or not g["cv"]: bad.append(f"index.html@320x256: the flat security section: steps {closed} are not open and whole inside the width; past the stage: {g['out']}; the drawing shown: {bool(g['cv'])}")
+            else:
+                for i in range(5):
+                    q = await sec_to(pg, i)
+                    st = q["steps"][i]
+                    if st["p"] < 0.99 or st["cut"] > 1 or q["out"]: bad.append(f"index.html@320x256 step {i + 1} (pinned): its sentence at {st['p']}, {st['cut']} px cut; past the stage: {q['out']}")
         await ctx.close()
     # v2x r2 (research, blog; r2-a11y serious): the generated pages too. A sideways-phone two-up hero also fired at 400 %
     # zoom (labels over titles, a hedge cut at the edge, ledes in a 151 px column) because this check opened only the
@@ -3374,7 +2920,7 @@ async def reflow_400(b):
         if r["grid"] is not None and r["grid"] != 1: bad.append(f"{name}.html@320x256: the blog hero has {r['grid']} columns (one at 400 % zoom)")
         await ctx.close()
     assert not bad, "reflow_400:\n  " + "\n  ".join(bad)
-    print("reflow_400: the seven pages reflow at 320x256 (the menu sheet too, on Home, Platform and Access); the overture is the static sequence or keeps its callouts off the copy; "
+    print("reflow_400: the seven pages reflow at 320x256 (the menu sheet too, on Home, Platform and Access); Home's first screen is whole and its security drawing lies flat or holds each step; "
           "Research, notes 06 and 09, the blog index and a post: no sideways scroll, no text past the edge or over other text, ledes >= 260 px, the blog hero one column")
 
 
@@ -3579,244 +3125,6 @@ async def grid_slab(b):
     await ctx.close()
     assert not bad, "grid_slab:\n  " + "\n  ".join(bad[:10])
     print("grid_slab: no grey slab in the blog's grids or in Trust's control plane (its six stations) before they arrive")
-
-
-# ---- the overture without its context (OV-R2-3a)
-LOSE = r"""(restore) => { const c = document.querySelector('canvas.story-gl'); if (!c) return 'no canvas.story-gl';
-  const gl = c.getContext('webgl2') || c.getContext('webgl'); const x = gl && gl.getExtension('WEBGL_lose_context'); if (!x) return 'no WEBGL_lose_context';
-  const R = window.__lost = { ev: 0, cls: 0, restored: 0 }; const root = document.documentElement;
-  c.addEventListener('webglcontextlost', () => { R.ev = performance.now(); }, { once: true });
-  new MutationObserver(() => { if (!R.cls && root.classList.contains('no-webgl')) R.cls = performance.now(); }).observe(root, { attributes: true, attributeFilter: ['class'] });
-  x.loseContext(); if (restore) setTimeout(() => { R.restored = performance.now(); x.restoreContext(); }, 600); return ''; }"""
-BEAT_READ = r"""(i) => { const b = document.querySelector('.beat-' + i); if (!b) return null; const eff = el => { let o = 1; for (let e = el; e && e.nodeType === 1; e = e.parentElement) { const cs = getComputedStyle(e); if (cs.display === 'none' || cs.visibility === 'hidden') return 0; o *= +cs.opacity; } return o; };
-  return [...b.querySelectorAll('.eyebrow, .hero-kicker, h1, h2, .body-lg')].map(e => { const r = e.getBoundingClientRect(); return { t: e.textContent.trim().slice(0, 24), o: +eff(e).toFixed(2), in: r.width > 0 && r.bottom > 0 && r.top < innerHeight }; }); }"""
-
-
-@check
-async def overture_ctx_lost(b):
-    """the overture's WebGL context lost and never restored: html.no-webgl within 3 s of the loss (page time) and beat 2
-    readable at S2 (its eyebrow, h2 and paragraph at opacity >= .9, on screen); lost and restored after 0.6 s: no
-    fallback, and every scene comes to rest as before (OV-R2-3a)"""
-    bad = []
-    ctx, pg = await open_page(b, "index.html", 1440, 900)
-    await pg.wait_for_timeout(1500)
-    err = await pg.evaluate(LOSE, False)
-    if err: bad.append(f"lost: {err}")
-    else:
-        await until(pg, "document.documentElement.classList.contains('no-webgl')", 10000, 100)
-        L = await pg.evaluate("window.__lost")
-        if not L["cls"]: bad.append(f"lost, not restored: no html.no-webgl {(await pg.evaluate('performance.now()') - L['ev']) / 1000:.1f} s after the loss (the stage freezes on S0)")
-        elif L["cls"] - L["ev"] > 3000: bad.append(f"lost, not restored: html.no-webgl came {L['cls'] - L['ev']:.0f} ms after the loss (3000 allowed)")
-        else:
-            idx = await pg.locator('.story-idx [data-n="02"]').count() and await pg.locator('.story-idx [data-n="02"]').is_visible()
-            if idx: await pg.evaluate("document.querySelector('.story-idx [data-n=\"02\"]').click()")
-            else: await pg.evaluate("document.querySelector('.beat-2').scrollIntoView({block: 'center', behavior: 'instant'})")
-            await pg.wait_for_timeout(2000)
-            r = await pg.evaluate(BEAT_READ, 2)
-            if not r or any(x["o"] < 0.9 or not x["in"] for x in r): bad.append(f"lost, not restored: beat 2 at S2 reads {r}")
-    await ctx.close()
-    ctx, pg = await open_page(b, "index.html", 1440, 900)
-    await pg.wait_for_timeout(1500)
-    err = await pg.evaluate(LOSE, True)
-    if err: bad.append(f"restored: {err}")
-    else:
-        await pg.wait_for_timeout(4000)
-        if await pg.evaluate("document.documentElement.classList.contains('no-webgl')"): bad.append("lost and restored after 0.6 s: the page fell back to no-WebGL anyway")
-        for i in range(5):
-            if not await scene_rest(pg, i): bad.append(f"lost and restored: scene 0{i} did not come to rest")
-    await ctx.close()
-    assert not bad, "overture_ctx_lost index.html@1440x900:\n  " + "\n  ".join(bad)
-    print("overture_ctx_lost: a lost context falls back within 3 s with beat 2 readable; a restored one recovers every scene")
-
-
-# ---- the overture comes to rest on one complete headline wherever the reader stops (OV-R2-2)
-# story.js: four scenes plus the pinned exit, spread over the story's scroll run. hc15 (home, the director's 4.1): the exit
-# is 0.9 of a scene from 600 px (the standing chart holds longer: 4.9 scenes, home.css 343svh) and 0.6 under it (4.6:
-# overture.css 322svh, home.css 230svh on portrait phones), so the scene count follows the stage's width. hc16 (home, the
-# director's 4.1): on wide, non-short screens the story ends in a tail, the paper's slack, that the run leaves out
-# (story.js run = storyH - stageH - tail); §01 is pulled up by as much (its negative margin-top), read from there
-STORY_Y = """(s) => { const st = document.querySelector('.story'), stage = st.querySelector('.story-stage') || st.firstElementChild;
-  const units = (stage ? stage.clientWidth : innerWidth) < 600 ? 4.6 : 4.9;
-  const tail = st.nextElementSibling ? Math.max(0, -parseFloat(getComputedStyle(st.nextElementSibling).marginTop) || 0) : 0;
-  return Math.round(st.getBoundingClientRect().top + scrollY + Math.max(1, st.offsetHeight - (stage ? stage.offsetHeight : innerHeight) - tail) * s / units); }"""
-REST_STATE = "(() => { " + EFF + r""" const st = document.querySelector('.story');
-  return [...st.querySelectorAll('.beat')].map((b, i) => { const ws = [...b.querySelectorAll('h1 .wi, h2 .wi')];
-    const up = ws.filter(w => { const t = getComputedStyle(w).transform; const ty = !t || t === 'none' ? 0 : new DOMMatrixReadOnly(t).m42; return ty <= 0.06 * (w.offsetHeight || 1); }).length;
-    const body = b.querySelector('.body-lg, .hero-sub'), eye = b.querySelector('.eyebrow, .hero-kicker'); // S0's paragraph is its lede (.hero-sub)
-    return { i, n: ws.length, up, body: body ? +eff(body, st).toFixed(2) : null, eye: eye ? +eff(eye, st).toFixed(2) : 0 }; }); })()"""
-NUM_REC = "(() => { " + EFF + r""" const n = document.querySelector('.story-num'), st = document.querySelector('.story'); const R = window.__nr = { bad: [], n: 0, on: true };
-  const f = () => { R.n++; if (n) { const o = eff(n, st), t = ((n.querySelector('b') || n).textContent || '').trim(); if (o > 0.02 && /^0?0\b|^00/.test(t) && R.bad.length < 8) R.bad.push({ y: Math.round(scrollY), t: n.textContent.replace(/\s+/g, ' ').trim().slice(0, 30), o: +o.toFixed(2) }); }
-    if (R.on) requestAnimationFrame(f); }; requestAnimationFrame(f); })()"""
-
-
-async def touch_scroll(cdp, x, y, dy):
-    """a finger drag that rests before lifting (no fling); positive dy scrolls the page down (r2/motion/stopmid.py)"""
-    left = dy
-    while abs(left) > 4:
-        d = max(-380, min(380, left))
-        y0 = max(90, min(y + (abs(d) / 2 + 10 if d > 0 else -(abs(d) / 2 + 10)), 2 * y - 90))
-        await bounded(cdp.send("Input.dispatchTouchEvent", {"type": "touchStart", "touchPoints": [{"x": x, "y": y0}]}), "touchStart")
-        n = max(2, int(abs(d) / 20))
-        for k in range(1, n + 1):
-            await bounded(cdp.send("Input.dispatchTouchEvent", {"type": "touchMove", "touchPoints": [{"x": x, "y": y0 - (d + (16 if d > 0 else -16)) * k / n}]}), "touchMove")
-            await asyncio.sleep(0.016)
-        await asyncio.sleep(0.15)
-        await bounded(cdp.send("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []}), "touchEnd")
-        await asyncio.sleep(0.05)
-        left -= d
-
-
-async def scroll_stopped(pg, limit=8000):
-    """until scrollY has not changed across three reads 120 ms apart"""
-    last, same, t0 = None, 0, time.monotonic()
-    while time.monotonic() - t0 < limit / 1000:
-        v = await pg.evaluate("scrollY")
-        same = same + 1 if v == last else 0
-        if same >= 2: return v
-        last = v; await pg.wait_for_timeout(120)
-    return last
-
-
-async def stop_at(pg, cdp, y, touch, w, h):
-    """move the page to y the way a reader does (wheel ticks, or a touch drag without fling) and stop"""
-    cur = await pg.evaluate("scrollY")
-    if touch:
-        await touch_scroll(cdp, w * 0.5, h * 0.55, y - cur)
-        cur = await scroll_stopped(pg)
-        if abs(y - cur) > 12: await touch_scroll(cdp, w * 0.5, h * 0.55, y - cur)
-    else:
-        await pg.mouse.move(w * 0.72, h * 0.55)
-        step = 100 if y > cur else -100
-        for _ in range(int(abs(y - cur) // 100)): await pg.mouse.wheel(0, step); await pg.wait_for_timeout(40)
-        rest = (y - cur) - int(abs(y - cur) // 100) * step
-        if abs(rest) >= 1: await pg.mouse.wheel(0, rest)
-    return await scroll_stopped(pg)
-
-
-@check
-async def overture_rest(b):
-    """where the reader stops, the copy settles: at 1440 (wheel) and 390x844 (touch), stopping at 25, 50 and 75% of each
-    of the four hand-overs, the frame 1 s later (or later, once the copy has stopped changing) shows exactly one beat with
-    every headline word risen (translateY <= 6%) and its .body-lg (S0: its lede) at >= .9, and no other beat's eyebrow
-    above .1; from S0 to S1 .story-num never shows '00' (every frame) (OV-R2-2). v2x cut (1 Nov): scenes 3 and 4 have
-    no paragraph any more (the headline is the scene's one line), so a beat without a .body-lg is complete when every
-    headline word has risen; a beat that has one still needs it at >= .9. hc16: and the scene index lands scenes 1-4 where
-    STORY_Y puts them (2 px): the stops are where the check means them"""
-    bad, n = [], 0
-    for w, h, touch in ((1440, 900, False), (390, 844, True)):
-        tag = f"index.html@{w}x{h}" + (" touch" if touch else " wheel")
-        ctx, pg = await open_page(b, "index.html", w, h, touch=touch)
-        cdp = await ctx.new_cdp_session(pg)
-        await scene_rest(pg, 0)
-        await pg.evaluate(NUM_REC)
-        await stop_at(pg, cdp, await pg.evaluate(STORY_Y, 1.0), touch, w, h)
-        await pg.wait_for_timeout(1200)
-        await pg.evaluate("window.__nr.on = false"); nr = await pg.evaluate("window.__nr")
-        if nr["bad"]: bad.append(f"{tag} S0 -> S1: .story-num shows '00' in {len(nr['bad'])}+ of {nr['n']} frames, e.g. {nr['bad'][:2]}")
-        # the reader moves on from each stop to the next (forward through the four hand-overs, 25/50/75% of each relay
-        # window [i+.32, i+.68]); each stop is judged where it settles
-        await pg.evaluate(FRAME_COUNTER)
-        for i in range(4):
-            for f in (0.25, 0.5, 0.75):
-                s = i + 0.32 + 0.36 * f
-                y = await stop_at(pg, cdp, await pg.evaluate(STORY_Y, s), touch, w, h)
-                await pg.wait_for_timeout(1000)
-                # then the copy as it stays: two equal reads with at least two frames between them (up to 8 s; 16 s
-                # throttled). Not .story[data-settled]: story.js sets it only at a scene's rest, never mid-hand-over
-                # (86db818), so waiting for it cost 20 s a stop and timed the check out at 1200 s
-                st, last, t_w = None, None, time.monotonic()
-                while time.monotonic() - t_w < (16 if MODE["throttle"] > 1 else 8):
-                    st, fr = await pg.evaluate(f"[{REST_STATE}, window.__oxaF]")
-                    if last and st == last[0] and fr - last[1] >= 2: break
-                    if not last or st != last[0]: last = (st, fr)
-                    await pg.wait_for_timeout(150)
-                n += 1
-                whole = [x["i"] for x in st if x["n"] and x["up"] == x["n"] and (x["body"] is None or x["body"] >= 0.9)]
-                eyes = [(x["i"], x["eye"]) for x in st if x["i"] not in whole and x["eye"] > 0.1]
-                if len(whole) != 1 or eyes:
-                    bad.append(f"{tag} S{i}->S{i + 1} stop at {int(f * 100)}% (s={s:.2f}, y={y}): complete beats {whole}, other eyebrows {eyes}; "
-                               f"beats [words up/n, body, eyebrow] {[(x['up'], x['n'], x['body'], x['eye']) for x in st]}")
-        # hc16 (integrate): the check's model of the run is the page's own: the scene index lands each scene where STORY_Y
-        # puts it (2 px), so a change in the run's length (hc15's 4.9 scenes, hc16's paper slack) fails here, not by drift
-        for i in range(1, 5):
-            await pg.evaluate(f"document.querySelectorAll('.story-idx button')[{i}].click()"); await pg.wait_for_timeout(900)
-            yi, ys = await pg.evaluate(f"[Math.round(scrollY), ({STORY_Y})({i})]")
-            if abs(yi - ys) > 2: bad.append(f"{tag}: the scene index lands scene {i} at y={yi}, STORY_Y({i}) says {ys}: the check's run is not the page's")
-        await ctx.close()
-    assert not bad, f"overture_rest: {len(bad)} problems ({n} stops):\n  " + "\n  ".join(bad[:16])
-    print(f"overture_rest: {n} stops mid-hand-over at 1440 (wheel) and 390 (touch) each settle on one complete headline; no '00'")
-
-
-
-# ---- hc17 (integrate; the director's 4.1, hc16 wide + hc17 stacked): §01 opens one chapter opening under the paper's caption
-# hc29 (integrate, standing in for tests; home's request, the HC29 director's item 1): the strip (.story-paper-cap) is gone
-# and §01 itself is the paper; `cap` reads the strip's rule if a page still has one (else null), `hit` says whether the
-# point 2 px under §01's top, mid-width, is §01's (it covers the stage it has passed over)
-PAPER_OPEN = """() => { const st = document.querySelector('.story'), sec = st && st.nextElementSibling;
-  const paper = document.querySelector('.story-paper'), cap = document.querySelector('.story-paper-cap'), h = sec && sec.querySelector('h2');
-  if (!paper || !h) return null;
-  let p = document.getElementById('__vopen');
-  if (!p) { p = document.createElement('i'); p.id = '__vopen'; p.setAttribute('aria-hidden', 'true'); const ps = p.style;
-    ps.position = 'absolute'; ps.left = ps.top = '0'; ps.width = '0'; ps.height = 'var(--sec-open)'; ps.visibility = 'hidden'; ps.pointerEvents = 'none'; document.body.appendChild(p); }
-  const pr = paper.getBoundingClientRect(), shown = getComputedStyle(paper).visibility !== 'hidden' && pr.height > .5;
-  const sr = sec.getBoundingClientRect(), nav = document.querySelector('.nav'), navB = nav ? nav.getBoundingClientRect().bottom : 0;
-  const at = sr.top + 2 < innerHeight ? document.elementFromPoint(innerWidth / 2, Math.max(0, sr.top) + 2) : null;
-  return { y: Math.round(scrollY), open: parseFloat(getComputedStyle(p).height) || 0, paper: shown ? Math.round(pr.top) : null,
-    cap: cap ? Math.round(cap.getBoundingClientRect().bottom) : null, sec: Math.round(sr.top), h2: Math.round(h.getBoundingClientRect().top),
-    navB: Math.round(navB), hit: at ? sec.contains(at) : null,
-    tail: Math.max(0, -parseFloat(getComputedStyle(sec).marginTop) || 0), end: Math.round(st.offsetTop + st.offsetHeight), H: innerHeight }; }"""
-
-
-@check
-async def paper_opening(b):
-    """hc17 (integrate, new coverage for the director's hc16 / hc17 item 4.1): the overture hands over to §01 as a chapter
-    opens. At 390 x 844 (touch), 768 x 1024, 1024 x 1366, 1440 x 900 and 3840 x 2160: at the release (story end - h, the
-    stage starts to move) §01's heading stands one --sec-open under the paper caption's rule (4 px), where the frame once
-    left 150-750 px of blank paper (stacked: 295 px at 390, 572 at 1024 x 1366); and on a wheel walk in 0.1 h steps from
-    scene 4's rest to half a screen past the release, each step settled, §01's top never shows above the paper's top (over
-    the dark stage) or over the caption
-    hc29 (integrate, standing in for tests; home's request, the HC29 director's item 1: "the paper wipes the chart",
-    the ten-tick strip deleted): §01 itself is the paper now (lifted over the pinned stage, one screen of slack; the
-    empty `.story-paper` tracks its top), so the same chapter opening reads: at the release (story end - h) §01's top
-    is at the viewport's top (2 px) and its heading one --sec-open under it (4 px); on the walk, wherever §01's top
-    shows between the bar's foot and the screen's foot, the paper is drawn with its top on §01's top (1 px: never §01
-    over the dark stage) and §01 covers what it has passed over (the point 2 px under its top, mid-width, is §01's).
-    The caption clause stays for a page that draws the strip again."""
-    bad, n = [], 0
-    for w, h, touch in ((390, 844, True), (768, 1024, False), (1024, 1366, False), (1440, 900, False), (3840, 2160, False)):
-        tag = f"index.html@{w}x{h}"
-        ctx, pg = await open_page(b, "index.html", w, h, touch=touch)
-        await pg.wait_for_timeout(1500)
-        g = await pg.evaluate(PAPER_OPEN)
-        if not g: bad.append(f"{tag}: no .story-paper / §01 h2"); await ctx.close(); continue
-        rel = g["end"] - h
-        await pg.evaluate(f"window.scrollTo({{top: {rel}, behavior: 'instant'}})"); await pg.wait_for_timeout(1500)
-        at = await pg.evaluate(PAPER_OPEN)
-        gap = at["h2"] - (at["cap"] if at["cap"] is not None else at["sec"])
-        if at["paper"] is None: bad.append(f"{tag} at the release (y={at['y']}): the paper is not drawn")
-        elif at["cap"] is None and abs(at["sec"]) > 2: bad.append(f"{tag} at the release (y={at['y']}): §01's top at {at['sec']} (the viewport's top, 2 px)")
-        if abs(gap - at["open"]) > 4: bad.append(f"{tag} at the release (y={at['y']}): §01's heading {gap} px under {'the caption' if at['cap'] is not None else '§01'}'s top, --sec-open is {at['open']:.1f} (tail {at['tail']})")
-        y0 = await pg.evaluate(STORY_Y, 3.95)
-        y1 = rel + round(0.45 * h)
-        await pg.evaluate(f"window.scrollTo({{top: {y0}, behavior: 'instant'}})"); await pg.wait_for_timeout(1200)
-        await pg.mouse.move(w // 2, h // 2)
-        cur, step, steps = await pg.evaluate("scrollY"), max(1, round(0.1 * h)), 0
-        for y in range(y0, y1 + step, step):
-            while cur < y - 3:
-                await pg.mouse.wheel(0, min(120, y - cur)); await pg.wait_for_timeout(30); cur = await pg.evaluate("scrollY")
-            await pg.wait_for_timeout(750)
-            s = await pg.evaluate(PAPER_OPEN); n += 1; steps += 1
-            if s["cap"] is not None:
-                if s["sec"] < h - 1:
-                    if s["paper"] is None or s["sec"] < s["paper"] - 1: bad.append(f"{tag} y={s['y']}: §01's top at {s['sec']} over the dark stage (paper top {s['paper']})")
-                    elif s["cap"] > 0 and s["sec"] < s["cap"] + 1: bad.append(f"{tag} y={s['y']}: §01's top at {s['sec']} covers the paper's caption (rule at {s['cap']})")
-            elif s["navB"] < s["sec"] < h - 1:
-                if s["paper"] is None or abs(s["sec"] - s["paper"]) > 1: bad.append(f"{tag} y={s['y']}: §01's top at {s['sec']}, the paper's top at {s['paper']} (§01 is the paper: 1 px)")
-                if s["hit"] is False: bad.append(f"{tag} y={s['y']}: the point under §01's top ({s['sec']}) is not §01's: the stage shows over it")
-        print(f"  {tag}: {'rule' if at['cap'] is not None else '§01 top'} -> heading {gap} px (--sec-open {at['open']:.1f}, tail {at['tail']}, top {at['sec']}); {steps} settled steps")
-        await ctx.close()
-    assert not bad, f"paper_opening: {len(bad)} problems ({n} steps):\n  " + "\n  ".join(bad[:16])
-    print(f"paper_opening: §01 is the paper and opens one --sec-open under its top at the release at five sizes; {n} settled steps, its top on the paper's, never over the dark stage")
 
 
 # ---- hc18 (integrate; the director's HC18 4.2-4.4, done by platform, proof and home): under text-wrap: balance (site.css,
@@ -4455,7 +3763,6 @@ async def footer_end(b):
     print(f"footer_end: on Home, Proof, a note and a post the page ends on the footer's bottom row, nothing drawn under it ({'; '.join(notes)})")
 
 
-
 # ---- hc23 (integrate, standing in for tests): Inter's UI weight follows its ground (HC23 4.4), Lifecycles' line under the
 # gates never empties once it has spoken (HC23 4.6), the Research index's phone strip (HC23 4.8)
 UI_WEIGHT = r"""(() => { const out = [], sel = '.nav-links a, .btn, .link-arrow, .chain-more, .lt-more, .lt-btn, .instr-primary, .sw-follow, .desk-follow, .chain-try, .chain-restore, .chip b';
@@ -4796,74 +4103,6 @@ async def close_loop(b):
     print(f"close_loop: the close's ring is drawn round once with the scroll, a bead at its tip, then the bead laps on the clock; drawn once, paused off screen, whole and still under reduced motion and without JavaScript (Proof {'; '.join(notes)})")
 
 
-# hc29 (integrate, standing in for tests; home's request, the HC29 director's item 1): the record row on paper left with
-# the strip (§01 itself is the paper now); the probe reads S4's parts: the headline, the lede, its last line, the shown
-# labels (each with its effective opacity, ancestors included) and the stage's canvas, against the paper's edge
-PAPER_ROW = r"""(() => { const paper = document.querySelector('.story-paper'), st = document.querySelector('.story'), b4 = document.querySelector('.beat-4');
-  if (!paper || !st || !b4) return null;
-  const pr = paper.getBoundingClientRect(), shown = getComputedStyle(paper).visibility !== 'hidden' && pr.height > .5;
-  const eff = el => { let o = 1; for (let x = el; x; x = x.parentElement) { const cs = getComputedStyle(x); if (cs.visibility === 'hidden' || cs.display === 'none') return 0; o *= +cs.opacity; } return o; };
-  const R = (el, k) => { if (!el || !el.getClientRects().length) return null; const r = el.getBoundingClientRect(); return { k, t: r.top, b: r.bottom, o: eff(el) }; };
-  const parts = [R(b4.querySelector('h2'), 'headline'), R(b4.querySelector('.body-lg'), 'lede'), R(b4.querySelector('.beat-more'), 'last line')]
-    .concat([...document.querySelectorAll('.story-labels .story-lab')].map((l, i) => R(l, 'label ' + (l.className.replace(/\bstory-lab\b|\bis-\w+/g, '').trim() || 'x') + ' #' + i)))
-    .concat([R(st.querySelector('canvas'), 'canvas')]).filter(Boolean);
-  const nav = document.querySelector('.nav');
-  return { edge: shown ? pr.top : null, parts, cov: st.classList.contains('is-covered'),
-    beats: [...st.querySelectorAll('.beat')].map(x => getComputedStyle(x).visibility === 'hidden' || eff(x) < .01),
-    navB: nav ? nav.getBoundingClientRect().bottom : 0, H: innerHeight, end: Math.round(st.offsetTop + st.offsetHeight) }; })()"""
-
-
-@check
-async def paper_row(b):
-    """hc24 (integrate, standing in for tests; the director's HC24 8, done by home in story.js and home.css): the overture's
-    last frame landed the record row whole on paper (the paper's edge over the printed ticks, no record across it); hc26r
-    took that to the portrait exit. hc29 (integrate, standing in for tests; home's request, the HC29 director's item 1:
-    "the paper wipes the chart; nothing fades first", the ten-tick strip and the ink row deleted): §01 itself is the
-    paper, and the principle is now the wipe. At 1440 x 900, 1920 x 1080, 3840 x 2160, 1024 x 768, 1280 x 600 (a short
-    one), 768 x 1024 and with touch at 390 x 844, walking down in tenth-of-a-screen steps from S4's rest (STORY_Y(4)) to
-    the release (story end - h), each step settled: S4's parts shown at rest (the headline, the lede, "The full proof
-    file", every label at opacity 1 then, and the stage's canvas) are still at opacity 1 (effective, ancestors included)
-    at every step wherever any of them stands above the paper's edge (or the paper is not up yet): nothing of S4 fades
-    before the edge reaches it; the paper rises at least half a screen during the walk; and at the release the story is
-    .is-covered and every beat hidden (visibility hidden or opacity 0: nothing of S4 rides under the bar or takes focus
-    behind the paper)."""
-    bad, notes = [], []
-    for w, h, touch in ((1440, 900, False), (1920, 1080, False), (3840, 2160, False), (1024, 768, False),
-                        (1280, 600, False), (390, 844, True), (768, 1024, False)):
-        tag = f"index.html@{w}x{h}"
-        ctx, pg = await open_page(b, "index.html", w, h, dpr=2 if touch else 1, touch=touch)
-        await pg.wait_for_timeout(1500)
-        y0 = await pg.evaluate(STORY_Y, 4.0)
-        cur, y, steps, rest, rel, rose = 0, y0, 0, None, None, 0.0
-        while True:
-            while cur < y:
-                cur = min(y, cur + h // 4); await pg.evaluate(f"window.scrollTo(0, {cur})"); await pg.wait_for_timeout(80)
-            await pg.wait_for_timeout(800)
-            r = await pg.evaluate(PAPER_ROW); steps += 1
-            if not r: bad.append(f"{tag}: no .story-paper / .story / .beat-4"); break
-            if rel is None: rel = r["end"] - h
-            if rest is None:
-                rest = {x["k"] for x in r["parts"] if x["o"] > 0.99}
-                if not {"headline", "lede", "last line", "canvas"} <= rest: bad.append(f"{tag}: at S4's rest not every part is at opacity 1 ({sorted(k for k in ('headline', 'lede', 'last line', 'canvas') if k not in rest)})")
-            e = r["edge"]
-            if e is not None: rose = max(rose, h - e)
-            if y < rel:
-                for x in r["parts"]:
-                    if x["k"] not in rest or x["b"] <= r["navB"] or x["t"] >= h: continue
-                    if (e is None or x["t"] < e - 0.5) and x["o"] < 0.99:
-                        bad.append(f"{tag} at {cur} ({(cur - y0) / h:.1f} screens into the exit, edge {'none' if e is None else round(e)}): {x['k']} at opacity {x['o']:.2f} above the paper's edge (it fades before the edge reaches it)")
-            else:
-                if not r["cov"]: bad.append(f"{tag} at the release ({cur}): the story is not .is-covered")
-                if not all(r["beats"]): bad.append(f"{tag} at the release ({cur}): {r['beats'].count(False)} beat(s) still shown behind the paper")
-                break
-            y = min(rel, round(y + h * 0.1))
-        if rose < 0.5 * h: bad.append(f"{tag}: the paper rose {rose:.0f} px on the walk (half a screen at least)")
-        notes.append(f"{w}x{h} {steps} steps, {len(rest or ())} parts held")
-        await ctx.close()
-    assert not bad, "paper_row:\n  " + "\n  ".join(bad[:24])
-    print(f"paper_row: the paper (§01) wipes S4 whole, nothing of it faded before the edge, the beats hidden once covered ({'; '.join(notes)})")
-
-
 DESK_ORDER = r"""(() => { const d = document.querySelector('#desk .desk') || document.querySelector('.desk'); if (!d) return null;
   const R = s => { const e = d.querySelector(s); if (!e) return null; const r = e.getBoundingClientRect(); return { t: r.top, b: r.bottom, l: r.left, r: r.right }; };
   return { chart: R('.desk-chart'), side: R('.desk-side'), lane: R('.desk-lane'), ledger: R('.desk-ledger') }; })()"""
@@ -4895,7 +4134,6 @@ async def desk_order(b):
             if not (s["l"] >= c["r"] - 1 and s["t"] < c["b"] and c["t"] < s["b"]): bad.append(f"{tag}: the side column is not beside the chart (chart {c}, side {s})")
     assert not bad, "desk_order:\n  " + "\n  ".join(bad)
     print("desk_order: the desk stacks chart, counters and sliders, lane, ledger on phones and tablets; the side beside the chart at 1440 and on a phone held sideways")
-
 
 
 # ---- hc25 (integrate, standing in for tests): the lab's emergency halt at one width (HC25 5), the two scroll scenes
@@ -5360,10 +4598,9 @@ async def page_turn(b):
     once, in the run where the script booted after the midpoint). Back turns the other way (type `back`, the rule down from the bar). A hero drawing that
     nothing travels to keeps no name of its own (Platform -> Lifecycles: no `fig` in the turn). A click on the bar during
     a turn lands. An in-page jump (Platform, the chapter list's last row, then Back to top) takes the same rule, up for
-    down and down for up. Leaving Home at the top, the hero keeps a globe for the snapshot though the WebGL canvas cannot
-    be kept (hidden): the stage's own frame on its 2D canvas (story.js's OXA.stageStill, home's hc30r; the same box and
-    bitmap, the globe drawn), or else the static mark on the globe's place (shown, centred within 2 px of
-    html[data-globe]); never neither, never both. At 390 x 844
+    down and down for up. Leaving Home at the top, the first screen is whole in the snapshot: the root has
+    the name `leave`, the headline is at opacity 1 and the film's still shows its picture (until 15 Dec 2026 the hero was
+    the overture's WebGL stage, which a snapshot cannot keep, and this part held that a globe stood in for it). At 390 x 844
     with touch the menu's link turns the page the same way. Under reduced motion there is no turn and a jump lands at once."""
     bad, notes = [], []
     ctx, pg = await open_page(b, "evidence.html", 1440, 900, init=TURN_REC)
@@ -5407,42 +4644,23 @@ async def page_turn(b):
         if abs(y1 - y0) < 900: bad.append(f"platform, a jump {way} at 1440: the page moved {y1 - y0} px")
         await pg.wait_for_timeout(300)
     await ctx.close()
-    # leaving Home at the top: the hero keeps a globe for the snapshot though the WebGL canvas cannot be kept.
-    # hc30r (HOME; integrate, standing in for tests; TESTS.md section 53): home took system's offer (SYSTEM.md 15,
-    # OXA.stageStill): story.js copies the stage's current frame to the 2D canvas at pageswap, and site.js then leaves the
-    # static mark alone. So the hero's picture for the snapshot is one of two, never neither and never both: the stage's
-    # own frame (canvas.story-2d shown over the hidden WebGL canvas, the same box, the same bitmap size, and drawn: the
-    # globe's limb lit inside the globe's place), or, where there is no frame to copy, the static mark on the globe's place
-    # as before (shown, centred within 2 px of html[data-globe]).
+    # leaving Home at the top (15 Dec 2026: the first screen is plain markup; until then the hero was the overture's WebGL
+    # stage, which a snapshot cannot keep, and a globe had to stand in for it: OXA.stageStill or the static mark). The
+    # principle stays: the page you leave is whole in the snapshot. At pageswap the root has the name `leave`, the
+    # headline is at opacity 1 and the film's still shows its picture.
     ctx, pg = await open_page(b, "index.html", 1440, 900, init=TURN_REC)
-    await to_top_settled(pg)
-    await pg.evaluate("""addEventListener('pageswap', () => { const m = document.querySelector('.story-static-mark'), r = m.getBoundingClientRect(), g = (document.documentElement.dataset.globe || '').split(' ').map(parseFloat);
-      const gl = document.querySelector('.story-gl'), s2 = document.querySelector('canvas.story-2d'), a = gl.getBoundingClientRect(), z = s2.getBoundingClientRect();
-      let lit = -1; const on = !s2.hidden && !!s2.getClientRects().length && getComputedStyle(s2).visibility !== 'hidden';
-      if (on && g.length === 3 && g[2] > 0) { try { const k = s2.width / z.width, x0 = Math.max(0, Math.round((g[0] - g[2] - z.left) * k)), y0 = Math.max(0, Math.round((g[1] - g[2] - z.top) * k)), n = Math.round(2 * g[2] * k);
-        const d = s2.getContext('2d').getImageData(x0, y0, Math.min(n, s2.width - x0), Math.min(n, s2.height - y0)).data; lit = 0;
-        for (let i = 0; i < d.length; i += 4) if (d[i] * .2126 + d[i + 1] * .7152 + d[i + 2] * .0722 > 60) lit++; } catch (e) { lit = -2; } }
-      sessionStorage.setItem('__mark', JSON.stringify({ shown: getComputedStyle(m).display !== 'none' && +getComputedStyle(m).opacity > .9, c: [r.left + r.width / 2, r.top + r.height / 2], w: r.width, g,
-        still: on, box: [z.left - a.left, z.top - a.top, z.width - a.width, z.height - a.height], bmp: [s2.width - gl.width, s2.height - gl.height], lit,
-        gl: getComputedStyle(gl).visibility, name: getComputedStyle(document.documentElement).viewTransitionName })); })""")
+    await pg.evaluate("window.scrollTo({top: 0, behavior: 'instant'})"); await pg.wait_for_timeout(600)
+    await pg.evaluate("""addEventListener('pageswap', () => { const h = document.querySelector('.hero h1'), i = document.querySelector('.hero .hv-media img'), r = i.getBoundingClientRect();
+      let o = 1; for (let e = h; e && e.nodeType === 1; e = e.parentElement) { const c = getComputedStyle(e); o *= c.visibility === 'hidden' || c.display === 'none' ? 0 : +c.opacity; }
+      sessionStorage.setItem('__mark', JSON.stringify({ h1: +o.toFixed(2), img: [i.complete, i.naturalWidth, Math.round(r.width)], name: getComputedStyle(document.documentElement).viewTransitionName })); })""")
     await pg.click(".nav-links a[href*='platform']"); await pg.wait_for_url("**/platform*"); await until(pg, "!!(window.__turn && window.__turn.done)", 6000, 20)
     r = await pg.evaluate("window.__turn"); mk = await pg.evaluate("JSON.parse(sessionStorage.getItem('__mark') || 'null')")
-    bad += turn_issues("home (the overture) -> platform at 1440", r)
+    bad += turn_issues("home -> platform at 1440", r)
     if not mk: bad.append("home -> platform at 1440: no pageswap on Home")
     else:
         if mk["name"] != "leave": bad.append(f"home -> platform at 1440: the root's name at the snapshot is {mk['name']!r} (leave)")
-        if mk["gl"] != "hidden": bad.append(f"home -> platform at 1440: the WebGL canvas is {mk['gl']} for the snapshot (it cannot be kept: hidden)")
-        g = mk["g"]
-        if len(g) == 3 and g[2] > 0:
-            if mk["still"] and mk["shown"]: bad.append("home -> platform at 1440: the stage's frame and the static mark are both shown for the snapshot (two globes)")
-            elif mk["still"]:
-                if any(abs(v) > 1 for v in mk["box"]) or any(mk["bmp"]): bad.append(f"home -> platform at 1440: the stage's frame is not the WebGL canvas's box and bitmap (box off by {[round(v, 1) for v in mk['box']]}, bitmap by {mk['bmp']})")
-                elif mk["lit"] < 200: bad.append(f"home -> platform at 1440: the stage's frame is blank where the globe stands ({mk['lit']} lit pixels in the globe's place; the hero keeps a globe)")
-                else: notes.append(f"Home leaves with its stage's own frame ({mk['lit']} lit pixels on the globe at {g[0]:.0f}, {g[1]:.0f}, r {g[2]:.0f})")
-            elif not mk["shown"]: bad.append("home -> platform at 1440: neither the stage's frame nor the static mark is shown for the snapshot (the hero keeps a globe)")
-            elif abs(mk["c"][0] - g[0]) > 2 or abs(mk["c"][1] - g[1]) > 2 or abs(mk["w"] * 92 / 240 - g[2]) > 2:
-                bad.append(f"home -> platform at 1440: the static mark at {[round(v) for v in mk['c']]} / limb {mk['w'] * 92 / 240:.0f} px, the globe at {g}")
-            else: notes.append(f"Home leaves with its mark on the globe ({g[0]:.0f}, {g[1]:.0f}, r {g[2]:.0f})")
+        if mk["h1"] < 0.99 or not mk["img"][0] or not mk["img"][1] or mk["img"][2] < 120: bad.append(f"home -> platform at 1440: the first screen is not whole for the snapshot (the headline at opacity {mk['h1']}; the film's still as complete, natural width, drawn width: {mk['img']})")
+        else: notes.append("Home leaves with its first screen whole")
     await ctx.close()
     # a phone: the menu's link
     ctx, pg = await open_page(b, "evidence.html", 390, 844, touch=True, init=TURN_REC)
@@ -5462,7 +4680,7 @@ async def page_turn(b):
     if r["f"] or await pg.evaluate("scrollY") < 900: bad.append(f"platform, a jump under reduced motion: {len(r['f'])} transition frames, scrollY {await pg.evaluate('scrollY')}")
     await ctx.close()
     assert not bad, "page_turn:\n  " + "\n  ".join(bad[:28])
-    print(f"page_turn: the page you leave stays whole above the rule and the page you reach is revealed under it, no fade, on five turns from Proof, on Back (the other way), on a jump down and up, from Home's overture and on a phone ({'; '.join(notes)}); no turn under reduced motion")
+    print(f"page_turn: the page you leave stays whole above the rule and the page you reach is revealed under it, no fade, on five turns from Proof, on Back (the other way), on a jump down and up, from Home and on a phone ({'; '.join(notes)}); no turn under reduced motion")
 
 
 # ---- hc26r (integrate, standing in for tests): the rethink's scenes, checked to their principles (RETHINK-hc26 PLAT-1,
@@ -5916,74 +5134,6 @@ async def lab_copy(b):
     print(f"lab_copy: Platform §02's act runs once on its clock, 0 -> 1, from a field that is never empty, under one hedge in the lab's foot; at once 1 under reduced motion, Pause and halt; never on Home ({'; '.join(notes)})")
 
 
-# hc29 (integrate, standing in for tests; home's request): the chart is drawn in WebGL, so the band it fills counts as
-# content: from the hedge label's top to the key label's bottom (the shown labels' span if either is missing); `runs`
-# is the longest empty run of ink between the bar's foot and the screen's foot (read at S4's rest, before the paper)
-HANDOFF_INK = r"""(() => { const H = innerHeight, nav = document.querySelector('.nav'), navB = nav ? nav.getBoundingClientRect().bottom : 0;
-  const paper = document.querySelector('.story-paper'), pr = paper.getBoundingClientRect(), paperTop = pr.height > .5 && getComputedStyle(paper).visibility !== 'hidden' ? pr.top : H;
-  const anc = el => { for (let e = el; e; e = e.parentElement) { const cs = getComputedStyle(e); if (+cs.opacity < .05 || cs.visibility === 'hidden') return false; } return true; };
-  const boxes = [];
-  document.querySelectorAll('.story .beat h2, .story .beat p, .story .beat a, .story-labels .story-lab, .story-ink > *').forEach(el => {
-    const r = el.getBoundingClientRect(); if (r.height < 1 || !anc(el)) return; boxes.push([r.top, r.bottom]); });
-  const labs = [...document.querySelectorAll('.story-labels .story-lab')].filter(l => l.getBoundingClientRect().height >= 1 && anc(l));
-  const hd = labs.find(l => l.classList.contains('hedge')), ky = labs.find(l => l.classList.contains('key'));
-  if (hd && ky) boxes.push([hd.getBoundingClientRect().top, ky.getBoundingClientRect().bottom]);
-  else if (labs.length) boxes.push([Math.min(...labs.map(l => l.getBoundingClientRect().top)), Math.max(...labs.map(l => l.getBoundingClientRect().bottom))]);
-  let low = navB;
-  boxes.forEach(([t, bt]) => { if (bt <= navB || t >= paperTop) return; low = Math.max(low, Math.min(bt, paperTop)); });
-  let runs = 0, at = navB; boxes.filter(([t, bt]) => bt > navB && t < H).sort((a, c) => a[0] - c[0]).forEach(([t, bt]) => { runs = Math.max(runs, t - at); at = Math.max(at, bt); });
-  runs = Math.max(runs, H - at);
-  const b4 = document.querySelector('.beat-4'), st = document.querySelector('.story'); let op = 1; for (let e = b4; e && e !== st; e = e.parentElement) op *= +getComputedStyle(e).opacity;
-  const br = b4 ? b4.getBoundingClientRect() : null;
-  return { y: scrollY, paperTop, up: st.classList.contains('is-paper-up'), gap: paperTop < H ? paperTop - low : null, runs, b4: br ? { shown: br.bottom > navB && br.top < paperTop, op } : null }; })()"""
-
-
-@check
-async def overture_handoff(b):
-    """hc26r (integrate, standing in for tests; home's request, RETHINK-hc26 HOME-3): the overture hands over to the paper
-    with no empty ink. At 390 x 844 (touch) and 768 x 1024, walking down in tenth-of-a-screen steps from the exit's start
-    (STORY_Y(4)) to one screen past the release, each step settled: wherever the paper shows, the band between the bar's
-    foot and the paper's edge never holds more than 48 px of ink without content (beat text, the day labels, the ink
-    records), through the paper's rise as well as once it has taken the record row (.story.is-paper-up); and S4 leaves by
-    being clipped at the bar, never faded: while any of it shows above the paper its opacity is 1. hc27 (integrate,
-    standing in for tests; home's request): the rise is judged too, now that home closed it (story.js EXIT.tall: the paper
-    rises under "The full proof file" as the exit starts and follows the lifting copy; hc26r's walk judged only the
-    paper-up steps and reported the rise, 330 px of empty ink at 2.2 screens on a 390 phone then). The probe is
-    HANDOFF_INK (it shadowed nav_handoff's HANDOFF until hc27).
-    hc29 (integrate, standing in for tests; home's request, the HC29 director's item 1): S4 now holds whole while §01
-    (the paper) rises over it at scroll speed, so the paper opens no band of its own; what lies between the content and
-    the rising edge is S4's own layout (on a 390 phone the bar's foot to the hedge, the key line to the headline). The
-    chart (WebGL) counts as content, from the hedge label's top to the key label's bottom; and the empty run above the
-    paper may be as long as S4's longest empty run at rest (read before the paper shows) but no longer, nor longer than
-    48 px where S4 has no such run: content that faded or lifted early would open a longer one. S4's "clipped, never
-    faded" clause is unchanged."""
-    bad, notes = [], []
-    for w, h, touch in ((390, 844, True), (768, 1024, False)):
-        tag = f"index.html@{w}x{h}"
-        ctx, pg = await open_page(b, "index.html", w, h, dpr=2 if touch else 1, touch=touch)
-        await pg.wait_for_timeout(1500)
-        y0 = await pg.evaluate(STORY_Y, 4.0)
-        end = await pg.evaluate("Math.round(document.querySelector('.story').offsetTop + document.querySelector('.story').offsetHeight)")
-        cur, worst, n, rise, allow = 0, 0.0, 0, 0.0, None
-        y = y0
-        while y <= end + 1:
-            while cur < y:
-                cur = min(y, cur + h // 4); await pg.evaluate(f"window.scrollTo(0, {cur})"); await pg.wait_for_timeout(100)
-            await pg.wait_for_timeout(900)
-            r = await pg.evaluate(HANDOFF_INK); n += 1
-            if allow is None: allow = max(48.0, r["runs"] + 2)  # S4 at rest, the paper not up yet
-            if r["gap"] is not None:
-                if r["up"]: worst = max(worst, r["gap"])
-                else: rise = max(rise, r["gap"])
-                if r["gap"] > allow: bad.append(f"{tag} at {r['y']:.0f} ({(r['y'] - y0) / h:.1f} screens into the exit{'' if r['up'] else ', the paper rising'}): {r['gap']:.1f} px of ink without content over the paper (S4's own longest run at rest {allow - 2:.1f})")
-            if r["b4"] and r["b4"]["shown"] and r["b4"]["op"] < 0.99: bad.append(f"{tag} at {r['y']:.0f}: S4 shows at opacity {r['b4']['op']:.2f} (clipped, never faded)")
-            y = round(y + h * 0.1)
-        notes.append(f"{w}: {n} steps, ink without content <= {worst:.1f} px with the paper up, <= {rise:.1f} px while it rises (S4's own run at rest {allow - 2:.1f})")
-        await ctx.close()
-    assert not bad, "overture_handoff:\n  " + "\n  ".join(bad[:24])
-    print(f"overture_handoff: the paper takes over with no empty ink band and S4 clipped, never faded ({'; '.join(notes)})")
-
-
 FOOT_LINKS = r"""(() => { const top = document.querySelector('.footer .top'); if (!top) return null; const groups = [...top.children].slice(1);
   return groups.map(g => ({ head: (g.querySelector('h2') || {}).textContent, links: [...g.querySelectorAll('li a')].map(a => { const r = a.getBoundingClientRect(); return { t: a.textContent.trim(), x: r.left, y: r.top, b: r.bottom }; }) })); })()"""
 
@@ -6095,6 +5245,572 @@ async def section_links(b):
     print(f"section_links: Home's chapter links under their heads (§02's under its line, or on its line's row where the lab is one screen); Platform §04's drawings on one baseline ({'; '.join(notes)})")
 
 
+# ================================================================ Home's first screen and security drawing (15 Dec 2026)
+# The overture and its loading curtain left Home. The first screen is plain markup on paper (section.hero: the headline,
+# one paragraph, two buttons, the film's still, three figures); section 01 (#security) is one drawing and five steps.
+# boundary.js adds .is-live to .sec-pin, pins .sec-stage and maps the scroll to the steps (the open li has .is-on and
+# aria-current="step", .sec-pin[data-step] is "1".."5"), draws on canvas.sec-cv (2D), offers a pause, holds one still
+# state per step under reduced motion, and unpins the section (.is-flat, every step open) where the window cannot hold
+# the stage. Side by side every step's title stays in sight and is a button that scrolls to its step; stacked (narrow or
+# tall windows) only the open step is in sight, the others are clipped (still read by a screen reader) and the titles
+# are plain headings. It exposes window.OXA.boundary = { step (0..4, -2 when flat), pos, running, records, flat }.
+# Without the script the section is five open steps beside the still drawing (img.sec-still) and the layers in words
+# (p.sec-layers). The helpers below read all of that in the page; the checks after them hold it.
+HERO_H1 = "Security by design. Agents decide. Code executes."   # the CEO's headline (check_static `decisions` pins the markup)
+HERO = r"""(() => { const q = s => document.querySelector(s);
+  const eff = e => { let o = 1; for (; e && e.nodeType === 1; e = e.parentElement) { const c = getComputedStyle(e); if (c.display === 'none' || c.visibility === 'hidden') return 0; o *= +c.opacity; } return +o.toFixed(2); };
+  const part = s => { const e = q(s); if (!e) return null; const r = e.getBoundingClientRect(); return { l: r.left, t: r.top + scrollY, r: r.right, b: r.bottom + scrollY, w: r.width, h: r.height, o: eff(e) }; };
+  const h1 = q('.hero h1'), film = q('.hero a.hv-media[data-film]'), img = film && film.querySelector('img'), words = q('.hero .hv-cap a');
+  return { vw: document.documentElement.clientWidth, vh: innerHeight, sw: document.documentElement.scrollWidth, nb: q('header.nav').getBoundingClientRect().bottom,
+    h1: part('.hero h1'), text: h1 ? [...h1.querySelectorAll('.nb')].map(e => e.textContent.trim()).join(' ') : null,
+    lines: h1 ? [...h1.querySelectorAll('.nb')].map(e => { const r = e.getBoundingClientRect(); return [Math.round(r.top + scrollY), Math.round(r.left), Math.round(r.right), e.getClientRects().length]; }) : [],
+    sub: part('.hero .hero-sub'), cta: part('.hero .hero-cta'), ctas: [...document.querySelectorAll('.hero .hero-cta a.btn')].map(a => [a.getAttribute('href'), a.classList.contains('btn--ghost'), a.textContent.trim().length > 0]),
+    film: part('.hero figure.hero-video'), media: part('.hero a.hv-media[data-film]'), href: film && film.getAttribute('href'), label: (film && film.getAttribute('aria-label')) || '', img: img ? [img.complete, img.naturalWidth] : null,
+    cap: part('.hero .hv-cap'), words: words && words.getAttribute('href'),
+    stats: part('.hero .hero-stats'), figs: [...document.querySelectorAll('.hero .hero-stats > div')].map(d => [(d.querySelector('b') || {}).textContent || '', (d.querySelector('span') || {}).textContent || '']),
+    kicker: document.querySelectorAll('.hero .eyebrow, .hero .hero-kicker').length, canvas: document.querySelectorAll('.hero canvas').length }; })()"""
+
+
+def hero_issues(tag, r, fold=True):
+    """Home's first screen, whole and where it belongs: the headline in its three lines (each unbroken), its paragraph,
+    two buttons (Request access, then the ghost one to Security Architecture), the film's still (a link to the film's
+    own file, named, its picture loaded) with its caption and the film's words, and three figures; each part drawn at
+    opacity 1, inside the window's width and never under the bar; where the film stands beside the copy it never lies
+    over it, and the figures stand under both; no kicker, no canvas. With `fold`, all of it stands on the first screen
+    (the figures end above the fold): the page says what it is before any scroll."""
+    bad = []
+    for k in ("h1", "sub", "cta", "film", "media", "cap", "stats"):
+        p = r[k]
+        if not p or p["w"] < 8 or p["h"] < 8: bad.append(f"{tag}: the first screen's {k} is not drawn ({p})"); continue
+        if p["o"] < 0.99: bad.append(f"{tag}: the first screen's {k} is at opacity {p['o']}")
+        if p["l"] < -0.5 or p["r"] > r["vw"] + 0.5: bad.append(f"{tag}: the first screen's {k} leaves the window ({p['l']:.0f} to {p['r']:.0f} of {r['vw']})")
+        if p["t"] < r["nb"] - 1: bad.append(f"{tag}: the first screen's {k} starts under the bar (top {p['t']:.0f}, bar foot {r['nb']:.0f})")
+    if bad: return bad
+    if r["text"] != HERO_H1: bad.append(f"{tag}: the headline reads {r['text']!r}")
+    tops = [l[0] for l in r["lines"]]
+    if len(tops) != 3 or tops != sorted(set(tops)) or any(l[3] != 1 for l in r["lines"]): bad.append(f"{tag}: the headline is not three unbroken lines (top, left, right, fragments of each: {r['lines']})")
+    if any(l[1] < -0.5 or l[2] > r["vw"] + 0.5 for l in r["lines"]): bad.append(f"{tag}: a line of the headline leaves the window ({r['lines']}, width {r['vw']})")
+    if [c[:2] for c in r["ctas"]] != [["access.html", False], ["platform.html", True]] or not all(c[2] for c in r["ctas"]): bad.append(f"{tag}: the two buttons are not Request access, then the ghost one to Security Architecture ({r['ctas']})")
+    if not (r["href"] or "").endswith(".mp4") or not r["label"].startswith("Play the film") or not (r["words"] or "").endswith(".txt"): bad.append(f"{tag}: the film's still is not a named link to the film's file with its words beside it (href {r['href']!r}, label {r['label'][:40]!r}, words {r['words']!r})")
+    if not r["img"] or not r["img"][0] or not r["img"][1]: bad.append(f"{tag}: the film's still has no picture (complete, natural width: {r['img']})")
+    if len(r["figs"]) != 3 or not all(v.strip() and l.strip() for v, l in r["figs"]): bad.append(f"{tag}: the first screen shows {len(r['figs'])} figures with a label ({r['figs']}); three")
+    if r["kicker"] or r["canvas"]: bad.append(f"{tag}: the first screen has {r['kicker']} kicker(s) and {r['canvas']} canvas(es); none of either")
+    copy_r = max([l[2] for l in r["lines"]] + [r["sub"]["r"]])
+    if r["film"]["t"] < r["cta"]["b"] - 1 and copy_r > r["film"]["l"] - 8: bad.append(f"{tag}: the film (from {r['film']['l']:.0f}) stands over the copy (to {copy_r:.0f})")
+    if r["stats"]["t"] < max(r["cta"]["b"], r["film"]["b"]) - 1: bad.append(f"{tag}: the figures (top {r['stats']['t']:.0f}) do not stand under the copy and the film ({r['cta']['b']:.0f}, {r['film']['b']:.0f})")
+    if fold and r["stats"]["b"] > r["vh"] + 0.5: bad.append(f"{tag}: the first screen does not hold its figures (they end at {r['stats']['b']:.0f}, the fold is at {r['vh']})")
+    return bad
+
+
+SEC = r"""(() => { const pin = document.querySelector('[data-boundary]'); if (!pin) return null;
+  const st = pin.querySelector('.sec-stage'), cv = pin.querySelector('canvas.sec-cv'), still = pin.querySelector('img.sec-still'), m = pin.querySelector('[data-boundary-motion]'), lay = pin.querySelector('.sec-layers');
+  const B = window.OXA && window.OXA.boundary, s = st.getBoundingClientRect(), r = pin.getBoundingClientRect(), cs = getComputedStyle(st), nb = document.querySelector('header.nav').getBoundingClientRect().bottom;
+  // clipped from sight (read by a screen reader): the element or an ancestor inside the section is a clip-path'd box of a pixel or two
+  const clip = e => { for (; e && e !== pin.parentElement; e = e.parentElement) { const c = getComputedStyle(e); if (c.clipPath !== 'none' && e.getBoundingClientRect().width <= 2) return true; } return false; };
+  const shown = e => !!e && e.getClientRects().length > 0 && getComputedStyle(e).visibility !== 'hidden' && !clip(e);
+  const eff = e => { let o = 1; for (; e && e.nodeType === 1; e = e.parentElement) { const c = getComputedStyle(e); if (c.display === 'none' || c.visibility === 'hidden') return 0; o *= +c.opacity; } return o; };
+  const name = e => e.tagName.toLowerCase() + '.' + String(e.className && e.className.baseVal !== undefined ? e.className.baseVal : e.className).split(' ')[0];
+  const dur = (e, ps) => Math.max(...getComputedStyle(e, ps).transitionDuration.split(',').map(parseFloat));
+  const steps = [...pin.querySelectorAll('.sec-steps > li')].map(li => { const t = li.querySelector('.sec-t'), p = li.querySelector('p'), tr = t.getBoundingClientRect(), pr = p.getBoundingClientRect();
+    return { on: li.classList.contains('is-on'), cur: li.getAttribute('aria-current'), btn: t.tagName === 'BUTTON', exp: t.getAttribute('aria-expanded'), title: t.textContent.trim(),
+      t: shown(t) && tr.height > 4 ? +eff(t).toFixed(2) : 0, p: shown(p) && pr.height > 8 ? +eff(p).toFixed(2) : 0, cut: Math.round(p.scrollHeight - p.clientHeight),
+      l: Math.round(Math.min(tr.left, pr.width ? pr.left : tr.left)), r: Math.round(Math.max(tr.right, pr.width ? pr.right : tr.right)),
+      dur: [dur(li), dur(p), dur(li, '::before'), dur(t)] }; });
+  // what leaves the stage: every element drawn inside it whose box passes the stage's own box by more than 1 px (top/right/bottom/left)
+  const out = [...st.querySelectorAll('*')].filter(e => shown(e) && eff(e) > .05).map(e => [e, e.getBoundingClientRect()])
+    .filter(([e, q]) => q.width > 0 && q.height > 0 && (q.bottom > s.bottom + 1 || q.top < s.top - 1 || q.right > s.right + 1 || q.left < s.left - 1))
+    .map(([e, q]) => name(e) + ' by ' + [s.top - q.top, q.right - s.right, q.bottom - s.bottom, s.left - q.left].map(v => Math.max(0, Math.round(v))).join('/'));
+  const c = cv.getBoundingClientRect();
+  return { live: pin.classList.contains('is-live'), flat: pin.classList.contains('is-flat'), stacked: cs.display === 'flex', step: pin.dataset.step || null, steps, out: out.slice(0, 6),
+    pinTop: Math.round(r.top + scrollY), pinH: pin.offsetHeight, stH: st.offsetHeight, sticky: cs.position, top: parseFloat(cs.top) || 0, stTop: +s.top.toFixed(1), stBot: +s.bottom.toFixed(1), nb: +nb.toFixed(1),
+    vw: document.documentElement.clientWidth, vh: innerHeight,
+    cv: shown(cv) ? { w: cv.width, h: cv.height, cw: +c.width.toFixed(2), ch: +c.height.toFixed(2) } : null,
+    still: shown(still) ? { w: Math.round(still.getBoundingClientRect().width), nat: still.naturalWidth, done: still.complete } : null,
+    layers: shown(lay) && lay.getBoundingClientRect().width > 40 && eff(lay) > .9,
+    motion: m ? { hidden: m.hidden || !shown(m), text: m.textContent.trim(), pressed: m.getAttribute('aria-pressed') } : null,
+    B: B ? { step: B.step, pos: +(+B.pos).toFixed(3), running: !!B.running, records: B.records, flat: !!B.flat } : null,
+    y: Math.round(scrollY), sw: document.documentElement.scrollWidth, dpr: devicePixelRatio,
+    focus: document.activeElement && document.activeElement.closest('.sec-steps > li') ? [...pin.querySelectorAll('.sec-steps > li')].indexOf(document.activeElement.closest('li')) : -1 }; })()"""
+SEC_F = "async (n) => { " + FRAMES + " await frames(n); return " + SEC + "; }"
+# the drawing's pixels: how much of the canvas is drawn (alpha over 8), how many colours (4 bits a channel, every 13th
+# pixel), and a hash of the whole bitmap (two equal hashes: nothing was drawn between them, or the same picture was)
+SEC_INK = r"""(() => { const cv = document.querySelector('canvas.sec-cv'); if (!cv || !cv.width || !cv.height) return null;
+  const d = cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data, cols = new Set(); let lit = 0, h = 0;
+  for (let i = 0; i < d.length; i += 4) { if (d[i + 3] > 8) { lit++; if (!(i % 52) && cols.size < 64) cols.add((d[i] >> 4) + '.' + (d[i + 1] >> 4) + '.' + (d[i + 2] >> 4)); }
+    h = (Math.imul(h, 31) + d[i] + d[i + 1] * 3 + d[i + 2] * 7 + d[i + 3] * 11) >>> 0; }
+  return { share: +(lit / (d.length / 4)).toFixed(4), colours: cols.size, hash: h }; })()"""
+# requestAnimationFrame calls by the script that made them (init script): window.__raf = { 'boundary.js': n, ... }
+RAF_BY = r"""(() => { const W = window, o = W.requestAnimationFrame.bind(W); W.__raf = {};
+  W.requestAnimationFrame = cb => { const m = /\/([\w.-]+\.js)/.exec((new Error().stack || '').split('\n').slice(2).join('\n')), k = m ? m[1] : '?'; W.__raf[k] = (W.__raf[k] || 0) + 1; return o(cb); }; })();"""
+# the bar as a reader sees it: its classes, the band under it (the child of <main>, or the footer, at site.js's own probe
+# line, 1.1 bar heights, and 8 px above and below it), and the least contrast of its words (the brand, the links) on
+# the ground they stand on: every background from the root down to what lies under the bar's middle, then the bar's own
+BAR_NOW = r"""(() => {
+  const P = c => (String(c).match(/[\d.]+/g) || []).map(Number), L = c => { const f = v => { v /= 255; return v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; }; return .2126 * f(c[0]) + .7152 * f(c[1]) + .0722 * f(c[2]); };
+  const over = (t, u) => { const a = t.length > 3 ? t[3] : 1; return [0, 1, 2].map(i => t[i] * a + u[i] * (1 - a)); };
+  const nav = document.querySelector('header.nav'), nb = nav.getBoundingClientRect().bottom;
+  const band = (y) => { let e = document.elementFromPoint(innerWidth / 2, y); while (e && e.parentElement && e.parentElement.id !== 'main' && e.parentElement !== document.body) e = e.parentElement;
+    return e ? { id: e.id || (e.className && String(e.className).split(' ')[0]) || e.tagName, dark: e.classList.contains('is-dark') } : null; };
+  nav.style.visibility = 'hidden'; const under = [nb * 1.1 - 8, nb * 1.1, nb * 1.1 + 8].map(band);
+  const chain = []; for (let e = document.elementFromPoint(innerWidth / 2, nb / 2); e; e = e.parentElement) chain.unshift(e);
+  nav.style.visibility = '';
+  let ground = [255, 255, 255]; for (const e of chain) { const b = P(getComputedStyle(e).backgroundColor); if (b.length >= 3) ground = over(b, ground); }
+  const own = P(getComputedStyle(nav).backgroundColor); if (own.length >= 3) ground = over(own, ground);
+  const words = [...nav.querySelectorAll('.brand, .nav-links a')].filter(a => a.getClientRects().length && getComputedStyle(a).visibility !== 'hidden');
+  const cr = words.map(a => { const f = over(P(getComputedStyle(a).color), ground), l1 = L(f), l2 = L(ground); return +((Math.max(l1, l2) + .05) / (Math.min(l1, l2) + .05)).toFixed(2); });
+  return { y: Math.round(scrollY), cls: nav.className, dark: nav.classList.contains('nav--dark'), solid: nav.classList.contains('nav--solid'), nb: +nb.toFixed(1), under,
+    cr: cr.length ? Math.min(...cr) : null, words: words.length, ground: ground.map(Math.round) }; })()"""
+BAR = "async (n) => { " + FRAMES + " await frames(n); return " + BAR_NOW + "; }"
+# the page's width against the window's, what reaches past the right edge without being clipped by an ancestor, and
+# (`cut`) what a clipping ancestor hides instead: the site clips its numbered chapters (.section[data-n] { overflow: clip }),
+# so a block that is too wide there makes no sideways scroll, it is cut off. `cut` lists the words and controls on
+# screen (an element with text of its own, a link, a button, an input) whose box leaves the window's width, unless they
+# sit in a sideways scroller of their own (overflow-x auto or scroll), are clipped from sight on purpose (a 1-2 px
+# clip-path box, read by a screen reader), are not shown (opacity under .05) or belong to a fixed layer (the menu sheet)
+WIDE = r"""(() => { const de = document.documentElement, vw = de.clientWidth;
+  const clipped = e => { for (let p = e.parentElement; p && p !== document.body; p = p.parentElement) { const c = getComputedStyle(p); if (/(hidden|clip|auto|scroll)/.test(c.overflowX) && p.getBoundingClientRect().right <= vw + 1) return true; } return false; };
+  const over = de.scrollWidth > vw || document.body.scrollWidth > vw ? [...document.querySelectorAll('body *')].filter(e => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 && r.right > vw + 1 && getComputedStyle(e).position !== 'fixed' && !clipped(e); })
+    .slice(0, 5).map(e => e.tagName.toLowerCase() + '.' + String(e.className && e.className.baseVal !== undefined ? e.className.baseVal : e.className).split(' ')[0] + ' to ' + Math.round(e.getBoundingClientRect().right)) : [];
+  const skip = e => { for (let q = e; q && q !== document.body; q = q.parentElement) { const c = getComputedStyle(q); if (c.position === 'fixed' || /(auto|scroll)/.test(c.overflowX) || +c.opacity < .05 || c.visibility === 'hidden' || (c.clipPath !== 'none' && q.getBoundingClientRect().width <= 2)) return true; } return false; };
+  const cut = [...document.querySelectorAll('main *, footer *')].filter(e => e.matches('a, button, input, select, textarea') || [...e.childNodes].some(n => n.nodeType === 3 && n.textContent.trim()))
+    .map(e => [e, e.getBoundingClientRect()]).filter(([e, r]) => r.width > 2 && r.height > 2 && r.bottom > 0 && r.top < innerHeight && (r.right > vw + 1 || r.left < -1) && !skip(e))
+    .slice(0, 5).map(([e, r]) => e.tagName.toLowerCase() + '.' + String(e.className && e.className.baseVal !== undefined ? e.className.baseVal : e.className).split(' ')[0] + ' ' + Math.round(r.left) + ' to ' + Math.round(r.right) + ' "' + e.textContent.trim().slice(0, 24) + '"');
+  window.scrollBy(60, 0); const x = scrollX; window.scrollTo(0, scrollY);
+  return { sw: de.scrollWidth, bw: document.body.scrollWidth, vw, x, over, cut, y: Math.round(scrollY), max: de.scrollHeight - innerHeight }; })()"""
+
+
+async def sec_y(pg, k, n=5):
+    """the scroll position at which the pinned stage rests on step k (0-based): the pin's top brought to the stage's
+    sticky top, plus k / (n - 1) of the stage's travel (boundary.js readScroll)"""
+    g = await pg.evaluate(SEC)
+    return g["pinTop"] - g["top"] + (g["pinH"] - g["stH"]) * k / (n - 1)
+
+
+async def sec_to(pg, k, wait=800):
+    """scroll (at once) to step k of the security drawing, wait until boundary.js says so and the list's own transitions
+    have ended (0.6 s), and read the section (SEC)"""
+    y = await sec_y(pg, k)
+    await pg.evaluate(f"window.scrollTo({{top: {y}, behavior: 'instant'}})")
+    await until(pg, f"(() => {{ const B = window.OXA && window.OXA.boundary; return !B || B.step === {k} || B.step === -2; }})()", int(4000 * max(1.0, MODE["throttle"])))
+    await pg.wait_for_timeout(wait)
+    return await pg.evaluate(SEC)
+
+
+async def sec_into_view(pg, wait=500):
+    """bring the security drawing's plate to the middle of the window (the still is a lazy image) and wait for the still
+    where it is the picture shown"""
+    await pg.evaluate("document.querySelector('#security .sec-plate').scrollIntoView({block: 'center', behavior: 'instant'})")
+    await until(pg, "(i => !i || !i.getClientRects().length || (i.complete && i.naturalWidth > 0))(document.querySelector('#security img.sec-still'))", 6000)
+    await pg.wait_for_timeout(wait)
+
+
+def sec_static_issues(tag, g):
+    """the security section where the drawing does not run (no JavaScript, boundary.js not loaded, no canvas context):
+    not live, five steps each with its title and its whole sentence shown inside the window, no title a dead button,
+    the still drawing shown with its picture, the layers in words under it, the canvas not shown, the pause control not
+    shown, nothing past the stage, no sideways scroll"""
+    if not g: return [f"{tag}: no security section ([data-boundary])"]
+    bad = []
+    if g["live"] or g["flat"]: bad.append(f"{tag}: the section is live (is-live {g['live']}, is-flat {g['flat']}) though its drawing does not run")
+    closed = [k + 1 for k, st in enumerate(g["steps"]) if st["t"] < 0.99 or st["p"] < 0.99 or st["cut"] > 1]
+    if len(g["steps"]) != 5 or closed: bad.append(f"{tag}: {len(g['steps'])} steps, of which {closed} do not show their title and their whole sentence (five open steps)")
+    wide = [k + 1 for k, st in enumerate(g["steps"]) if st["l"] < 0 or st["r"] > g["vw"]]
+    if wide: bad.append(f"{tag}: steps {wide} leave the window's width ({[(st['l'], st['r']) for st in g['steps']]} of {g['vw']})")
+    if any(st["btn"] for st in g["steps"]): bad.append(f"{tag}: a step's title is a button though nothing answers it")
+    if not g["still"] or not g["still"]["done"] or not g["still"]["nat"] or g["still"]["w"] < 120: bad.append(f"{tag}: the still drawing does not show ({g['still']})")
+    if not g["layers"]: bad.append(f"{tag}: the layers in words (p.sec-layers) are not shown under the still drawing")
+    if g["cv"]: bad.append(f"{tag}: the empty canvas is shown ({g['cv']})")
+    if g["motion"] and not g["motion"]["hidden"]: bad.append(f"{tag}: the pause control is shown though nothing moves ({g['motion']})")
+    if g["out"]: bad.append(f"{tag}: inside the stage, past its box (top/right/bottom/left px): {g['out']}")
+    if g["sw"] > g["vw"]: bad.append(f"{tag}: the page scrolls sideways (scrollWidth {g['sw']} of {g['vw']})")
+    return bad
+
+
+def ink_issues(tag, ink):
+    """the drawing is not blank: at least 5 % of the canvas drawn, in at least four colours"""
+    if not ink: return [f"{tag}: the canvas has no bitmap"]
+    return [f"{tag}: the canvas is blank or nearly ({ink['share'] * 100:.1f} % drawn, {ink['colours']} colours; at least 5 % in 4)"] if ink["share"] < 0.05 or ink["colours"] < 4 else []
+
+
+@check
+async def home_first_paint(b):
+    """Home's first screen waits for nothing (15 Dec 2026; it takes the place of `loader`, which held that the loading
+    curtain lifted on elapsed time and not on frames: there is no curtain now, and the same principle reads "the first
+    screen never needs a frame, a script's later work or a lifted overlay"). At 1440 x 900 and 390 x 844, read at the
+    first contentful paint itself (a PerformanceObserver installed before the page's scripts): the headline is at
+    opacity 1 and nothing lies over it, no .loader and no body.is-loading exist, and the bar is already in its paper
+    state (nav--solid, never nav--dark); then the whole first screen is where it belongs (hero_issues). And with
+    requestAnimationFrame starved from the start (the old check's condition: a tab whose frames do not come) at
+    1440 x 900, 1.5 s after load (x the CPU throttle): the whole first screen is drawn where it belongs and the bar's
+    words read on its ground (4.5:1), with no page error."""
+    AT_PAINT = r"""(() => { const W = window; W.__fp = null;
+      new PerformanceObserver(l => { if (W.__fp || !l.getEntriesByName('first-contentful-paint').length) return;
+        const h = document.querySelector('.hero h1'), nav = document.querySelector('header.nav'); if (!h || !nav) { W.__fp = { h1: null }; return; }
+        const r = h.getBoundingClientRect(), top = document.elementFromPoint(r.left + Math.min(r.width, 240) / 2, r.top + r.height / 2);
+        let o = 1; for (let e = h; e && e.nodeType === 1; e = e.parentElement) { const c = getComputedStyle(e); o *= c.visibility === 'hidden' || c.display === 'none' ? 0 : +c.opacity; }
+        W.__fp = { at: Math.round(performance.now()), h1: +o.toFixed(2), over: !top ? 'nothing there' : (h.contains(top) || top.contains(h)) ? '' : top.tagName + '.' + top.className, nav: nav.className,
+          curtain: document.querySelectorAll('.loader').length + (document.body.classList.contains('is-loading') ? 1 : 0) }; }).observe({ type: 'paint', buffered: true }); })();"""
+    bad, notes = [], []
+    for w, h, touch in ((1440, 900, False), (390, 844, True)):
+        ctx, pg = await open_page(b, "index.html", w, h, touch=touch, init=AT_PAINT)
+        fp = await until(pg, "window.__fp", 5000)
+        tag = f"index.html@{w}x{h}"
+        if not fp or fp.get("h1") is None: bad.append(f"{tag}: nothing was read at the first contentful paint ({fp})")
+        else:
+            if fp["h1"] < 0.99 or fp["over"]: bad.append(f"{tag}: at the first paint ({fp['at']} ms) the headline is at opacity {fp['h1']}" + (f" and {fp['over']} lies over it" if fp["over"] else ""))
+            if fp["curtain"]: bad.append(f"{tag}: at the first paint a loading curtain exists (.loader or body.is-loading)")
+            cls = fp["nav"].split()
+            if "nav--solid" not in cls or "nav--dark" in cls: bad.append(f"{tag}: at the first paint the bar is class={fp['nav']!r} over the paper first screen (nav--solid, not nav--dark)")
+            notes.append(f"{w}: first paint at {fp['at']} ms")
+        bad += hero_issues(tag, await pg.evaluate(HERO))
+        await ctx.close()
+    ctx = await b.new_context(viewport={"width": 1440, "height": 900})
+    await ctx.add_init_script("window.requestAnimationFrame = () => 0;")
+    pg = await ctx.new_page(); errs = []
+    pg.on("pageerror", lambda e: errs.append(str(e)))
+    await pg.goto(f"{BASE}/index.html", wait_until="load")
+    await pg.wait_for_timeout(int(1500 * max(1.0, MODE["throttle"])))
+    bad += hero_issues("index.html@1440x900, requestAnimationFrame starved", await pg.evaluate(HERO))
+    bar = await pg.evaluate(BAR_NOW)
+    if not bar["solid"] or bar["dark"] or bar["cr"] is None or bar["cr"] < 4.5: bad.append(f"index.html@1440x900, requestAnimationFrame starved: the bar is class={bar['cls']!r}, its words at {bar['cr']}:1 on {bar['ground']} (solid, paper, 4.5:1)")
+    if errs: bad.append(f"index.html@1440x900, requestAnimationFrame starved: page errors {errs[:3]}")
+    await ctx.close()
+    assert not bad, "home_first_paint:\n  " + "\n  ".join(bad)
+    print(f"home_first_paint: at the first contentful paint the headline is whole, nothing over it, no curtain, the bar on paper ({'; '.join(notes)}); the first screen whole at 1440 and 390; "
+          f"with requestAnimationFrame starved the first screen is whole and the bar reads at {bar['cr']}:1")
+
+
+@check
+async def boundary_steps(b):
+    """the security drawing's five steps follow the scroll (15 Dec 2026). At 1440 x 900 (side by side) and 390 x 844
+    (stacked; a touch screen). First the record: read as soon as boundary.js has run, OXA.boundary.records then grows
+    while the drawing is in view and running (boundary.js keeps the newest 122 blocks, so the count stops rising once
+    the record is full, some 15 s after the drawing first runs: hence the early read). Then the page is scrolled down
+    through the pinned section in 32 equal stops, from half a screen above it to past its end, and back up. At every
+    stop exactly one step is open (li.is-on), it is the one OXA.boundary.step names, .sec-pin[data-step] is that step
+    counted from 1 and aria-current="step" is on that li alone; inside the section's travel the stage stays pinned at
+    its sticky top (1.5 px); the steps come in order, 1 to 5 going down and 5 to 1 coming back, none skipped or
+    revisited. At each step's rest the open step shows its title and its whole sentence and no other step shows its
+    sentence. Side by side all five titles stay in sight, each a button, aria-expanded true on the open one alone;
+    stacked no title is a button (one step is in sight at a time; nothing there to press)."""
+    bad, notes = [], []
+    lim = lambda ms: int(ms * max(1.0, MODE["throttle"]))
+    for w, h, touch in ((1440, 900, False), (390, 844, True)):
+        errs = []
+        ctx, pg = await open_page(b, "index.html", w, h, touch=touch, errs=errs, loaded=False)
+        tag = f"index.html@{w}x{h}"
+        r0 = await until(pg, "(window.OXA && window.OXA.boundary) ? window.OXA.boundary.records : 0", lim(15000), 50)
+        g = await pg.evaluate(SEC)
+        if not r0 or not g or not g["live"] or g["flat"] or len(g["steps"]) != 5:
+            bad.append(f"{tag}: the drawing is not live and pinned with five steps and a record (records {r0}; {g and {k: g[k] for k in ('live', 'flat', 'B')}})"); await ctx.close(); continue
+        await pg.evaluate(f"window.scrollTo({{top: {g['pinTop'] - g['top']}, behavior: 'instant'}})")
+        run = await until(pg, "window.OXA.boundary.running", lim(3000))
+        r1 = await until(pg, f"window.OXA.boundary.records > {r0} ? window.OXA.boundary.records : 0", lim(12000), 200)
+        if not run or not r1: bad.append(f"{tag}: with the drawing in view OXA.boundary.running is {bool(run)} and records stayed at {r0} for {lim(12000) / 1000:.0f} s (the record did not grow; it is full at 122)")
+        await until(pg, LOADED, lim(15000)); await until(pg, HOME_ENGINES, lim(15000))
+        await pg.evaluate("document.fonts.ready.then(() => 1)"); await pg.wait_for_timeout(400)   # boundary.js fits the stage again once its fonts are in
+        g = await pg.evaluate(SEC)
+        btns = [st["btn"] for st in g["steps"]]
+        if all(btns) == g["stacked"] or any(btns) == g["stacked"]:
+            bad.append(f"{tag}: the steps' titles as buttons: {btns} in a {'stacked' if g['stacked'] else 'side by side'} stage (all buttons side by side, none stacked)")
+        y0, travel = g["pinTop"] - g["top"], g["pinH"] - g["stH"]
+        ys = [round(y0 - h * .5)] + [round(y0 + travel * k / 32) for k in range(33)] + [round(y0 + travel + h * .4)]
+        async def walk(seq, way):
+            order = []
+            for y in seq:
+                await pg.evaluate(f"window.scrollTo({{top: {y}, behavior: 'instant'}})")
+                q = await pg.evaluate(SEC_F, 2)
+                on = [k for k, st in enumerate(q["steps"]) if st["on"]]
+                cur = [k for k, st in enumerate(q["steps"]) if st["cur"] == "step"]
+                exp = [k for k, st in enumerate(q["steps"]) if st["exp"] == "true"]
+                if len(on) != 1 or q["B"]["step"] != on[0] or q["step"] != str(on[0] + 1) or cur != on or exp != ([] if q["stacked"] else on):
+                    bad.append(f"{tag} {way} at y={y}: is-on {on}, OXA.boundary.step {q['B']['step']}, data-step {q['step']}, aria-current {cur}, aria-expanded {exp} (one step, the same one everywhere)"); continue
+                if y0 + 2 <= y <= y0 + travel - 2 and (q["sticky"] != "sticky" or abs(q["stTop"] - q["top"]) > 1.5):
+                    bad.append(f"{tag} {way} at y={y}: inside the section's travel the stage is not pinned (position {q['sticky']}, its top at {q['stTop']}, sticky top {q['top']})")
+                if not order or order[-1] != on[0]: order.append(on[0])
+            return order
+        down = await walk(ys, "down"); up = await walk(ys[::-1], "up")
+        if down != [0, 1, 2, 3, 4]: bad.append(f"{tag}: scrolling down the steps came as {[k + 1 for k in down]} (1 to 5, in order)")
+        if up != [4, 3, 2, 1, 0]: bad.append(f"{tag}: scrolling back up the steps came as {[k + 1 for k in up]} (5 to 1, in order)")
+        for k in range(5):
+            q = await sec_to(pg, k)
+            st = q["steps"][k]
+            if st["t"] < 0.99 or st["p"] < 0.99 or st["cut"] > 1: bad.append(f"{tag} at rest on step {k + 1}: its title or sentence is not whole (title {st['t']}, sentence {st['p']}, {st['cut']} px of it cut)")
+            others = [j + 1 for j, o in enumerate(q["steps"]) if j != k and o["p"] > 0.05]
+            if others: bad.append(f"{tag} at rest on step {k + 1}: steps {others} also show their sentence (one open step)")
+            if not q["stacked"] and any(o["t"] < 0.99 for o in q["steps"]): bad.append(f"{tag} at rest on step {k + 1}: side by side, not all five titles are in sight ({[o['t'] for o in q['steps']]})")
+        if errs: bad.append(f"{tag}: page errors {errs[:3]}")
+        notes.append(f"{w}x{h}: {len(ys)} stops each way over {travel} px, records {r0} -> {r1}")
+        await ctx.close()
+    assert not bad, f"boundary_steps: {len(bad)} problem(s):\n  " + "\n  ".join(bad[:14])
+    print(f"boundary_steps: the five steps follow the scroll down and back, one open step at every stop, the stage pinned through its travel, the record growing while it runs ({'; '.join(notes)})")
+
+
+@check
+async def boundary_controls(b):
+    """the security drawing's controls at 1440 x 900 (15 Dec 2026). The pause control is shown, reads "Pause motion" and
+    is not pressed; the drawing runs (OXA.boundary.running, and its pixels change between two reads). Pressed from the
+    keyboard (Enter) it reads "Resume motion", aria-pressed is "true", OXA.boundary.running is false, and the loop has
+    stopped: the record's count and the canvas are unchanged across 900 ms (WCAG 2.2.2). Paused, the steps still follow
+    the scroll (the view goes to the step; nothing else moves, the record does not grow). Pressed again (a click) it
+    reads "Pause motion", aria-pressed "false", running true, and the pixels change again. A step's button scrolls the
+    page to its step: for steps 4, 2, 5 and 1 in turn, a click brings OXA.boundary.step to that step, the page comes to
+    rest within 4 px of the step's place, that step alone is open with its sentence whole, the stage is still pinned,
+    and focus stays on the button that was pressed."""
+    bad = []
+    lim = lambda ms: int(ms * max(1.0, MODE["throttle"]))
+    errs = []
+    ctx, pg = await open_page(b, "index.html", 1440, 900, errs=errs)
+    tag = "index.html@1440x900"
+    await pg.evaluate("document.fonts.ready.then(() => 1)")
+    g = await sec_to(pg, 0)
+    assert g and g["live"] and not g["flat"] and g["B"] and g["motion"], (f"{tag}: the drawing is not live and pinned with its pause control", g and {k: g[k] for k in ("live", "flat", "B", "motion")})
+    if g["motion"]["hidden"] or g["motion"]["text"] != "Pause motion" or g["motion"]["pressed"] == "true": bad.append(f"{tag}: the pause control at the start is {g['motion']} (shown, 'Pause motion', not pressed)")
+    moving = lambda a, c: bool(a and c and a["hash"] != c["hash"])
+    async def changes(limit):
+        """do the canvas's pixels change within `limit` ms?"""
+        a = await pg.evaluate(SEC_INK); t0 = time.monotonic()
+        while (time.monotonic() - t0) * 1000 < limit:
+            await pg.wait_for_timeout(150)
+            if moving(a, await pg.evaluate(SEC_INK)): return True
+        return False
+    if not g["B"]["running"] or not await changes(lim(3000)): bad.append(f"{tag}: before any press the drawing does not run (OXA.boundary.running {g['B']['running']}, or its pixels do not change)")
+    await pg.locator("[data-boundary-motion]").focus(); await pg.keyboard.press("Enter"); await pg.wait_for_timeout(300)
+    q = await pg.evaluate(SEC); a = await pg.evaluate(SEC_INK); await pg.wait_for_timeout(900); q2 = await pg.evaluate(SEC); c = await pg.evaluate(SEC_INK)
+    if q["motion"]["text"] != "Resume motion" or q["motion"]["pressed"] != "true" or q["B"]["running"]: bad.append(f"{tag}: paused from the keyboard the control is {q['motion']} and OXA.boundary.running is {q['B']['running']} ('Resume motion', aria-pressed true, not running)")
+    if moving(a, c) or q2["B"]["records"] != q["B"]["records"]: bad.append(f"{tag}: paused, the drawing still moves (pixels changed over 900 ms: {moving(a, c)}; records {q['B']['records']} -> {q2['B']['records']})")
+    q3 = await sec_to(pg, 3); d = await pg.evaluate(SEC_INK)
+    if q3["B"]["step"] != 3 or q3["B"]["running"] or not moving(c, d) or q3["B"]["records"] != q["B"]["records"] or q3["motion"]["text"] != "Resume motion":
+        bad.append(f"{tag}: paused and scrolled to step 4: OXA.boundary {q3['B']}, the picture went to the step's view: {moving(c, d)}, records {q['B']['records']} -> {q3['B']['records']} (the step follows, the view goes there, nothing runs)")
+    await pg.locator("[data-boundary-motion]").click(); await pg.wait_for_timeout(200)
+    q4 = await pg.evaluate(SEC)
+    if q4["motion"]["text"] != "Pause motion" or q4["motion"]["pressed"] != "false" or not q4["B"]["running"] or not await changes(lim(3000)):
+        bad.append(f"{tag}: resumed, the control is {q4['motion']}, OXA.boundary.running {q4['B']['running']} ('Pause motion', aria-pressed false, running, the pixels changing)")
+    # a step's button scrolls to its step
+    await sec_to(pg, 0)
+    for k in (3, 1, 4, 0):
+        want = await sec_y(pg, k)
+        await pg.locator(f"#security .sec-steps > li:nth-child({k + 1}) button.sec-t").click()
+        ok = await until(pg, f"window.OXA.boundary.step === {k}", lim(6000))
+        prev = None
+        for _ in range(40):   # the smooth scroll comes to rest
+            y = await pg.evaluate("scrollY")
+            if y == prev: break
+            prev = y; await pg.wait_for_timeout(150)
+        await pg.wait_for_timeout(800)
+        q = await pg.evaluate(SEC)
+        on = [j for j, st in enumerate(q["steps"]) if st["on"]]
+        if not ok or on != [k] or q["steps"][k]["p"] < 0.99 or q["steps"][k]["exp"] != "true":
+            bad.append(f"{tag}: step {k + 1}'s button: OXA.boundary.step {q['B']['step']}, open {[j + 1 for j in on]}, its sentence at {q['steps'][k]['p']}, aria-expanded {q['steps'][k]['exp']}"); continue
+        if abs(q["y"] - want) > 4: bad.append(f"{tag}: step {k + 1}'s button left the page at y={q['y']}; the step's place is {want:.0f} (4 px)")
+        if q["sticky"] != "sticky" or abs(q["stTop"] - q["top"]) > 1.5: bad.append(f"{tag}: after step {k + 1}'s button the stage is not pinned (its top at {q['stTop']}, sticky top {q['top']})")
+        if q["focus"] != k: bad.append(f"{tag}: after step {k + 1}'s button focus is on step {q['focus'] + 1 if q['focus'] >= 0 else None}'s (it stays on the button pressed)")
+    if errs: bad.append(f"{tag}: page errors {errs[:3]}")
+    await ctx.close()
+    assert not bad, "boundary_controls:\n  " + "\n  ".join(bad)
+    print("boundary_controls: the pause control stops the loop from the keyboard (label, aria-pressed, OXA.boundary.running, record and pixels still) and resumes it; paused, the steps still follow the scroll; the buttons of steps 4, 2, 5 and 1 each scroll to their step, the stage pinned, focus kept")
+
+
+@check
+async def boundary_reduced(b):
+    """the security drawing under reduced motion, at 1440 x 900 and 390 x 844 (15 Dec 2026): the section is live and
+    pinned, the pause control is not shown (nothing moves), OXA.boundary.running is false. At each of the five steps,
+    reached by one jump: that step alone is open with its sentence whole, the canvas is drawn (not blank), and it holds
+    still: across 700 ms the pixels and the record's count do not change and boundary.js asks for no animation frame (a
+    requestAnimationFrame counter by calling script: no loop). Each step shows its own state: the five pictures differ
+    from one another. The step list makes no transition (every transition-duration of li, its sentence, its rule and
+    its title is 0 s: home.css's reduced-motion rule). At 1440, a step's button jumps to its step at once (no smooth
+    scroll)."""
+    bad, notes = [], []
+    for w, h, touch in ((1440, 900, False), (390, 844, True)):
+        errs = []
+        ctx, pg = await open_page(b, "index.html", w, h, touch=touch, reduced=True, init=RAF_BY, errs=errs)
+        tag = f"index.html@{w}x{h} (reduced motion)"
+        await pg.evaluate("document.fonts.ready.then(() => 1)"); await pg.wait_for_timeout(400)
+        g = await pg.evaluate(SEC)
+        if not g or not g["live"] or g["flat"] or not g["B"]: bad.append(f"{tag}: the drawing is not live and pinned ({g and {k: g[k] for k in ('live', 'flat', 'B')}})"); await ctx.close(); continue
+        if not g["motion"] or not g["motion"]["hidden"]: bad.append(f"{tag}: the pause control is shown though nothing moves ({g['motion']})")
+        hashes = []
+        for k in range(5):
+            q = await sec_to(pg, k, wait=600)
+            a = await pg.evaluate(SEC_INK); n0 = await pg.evaluate("(window.__raf || {})['boundary.js'] || 0")
+            await pg.wait_for_timeout(700)
+            c = await pg.evaluate(SEC_INK); n1 = await pg.evaluate("(window.__raf || {})['boundary.js'] || 0"); q2 = await pg.evaluate(SEC)
+            on = [j for j, st in enumerate(q["steps"]) if st["on"]]
+            if q["B"]["step"] != k or on != [k] or q["steps"][k]["p"] < 0.99 or q["steps"][k]["cut"] > 1: bad.append(f"{tag} step {k + 1}: OXA.boundary.step {q['B']['step']}, open {[j + 1 for j in on]}, its sentence at {q['steps'][k]['p']}")
+            if q["B"]["running"] or q2["B"]["running"]: bad.append(f"{tag} step {k + 1}: OXA.boundary.running is true")
+            bad += ink_issues(f"{tag} step {k + 1}", a)
+            if a and c and (a["hash"] != c["hash"] or q2["B"]["records"] != q["B"]["records"] or n1 != n0):
+                bad.append(f"{tag} step {k + 1}: at rest the drawing does not hold still over 700 ms (pixels changed: {a['hash'] != c['hash']}; records {q['B']['records']} -> {q2['B']['records']}; {n1 - n0} animation frames asked for by boundary.js)")
+            hashes.append(a and a["hash"])
+            if k == 0:
+                durs = sorted({d for st in q["steps"] for d in st["dur"]})
+                if durs != [0]: bad.append(f"{tag}: the step list still makes transitions under reduced motion (transition-duration of li, its sentence, its rule, its title: {durs} s; all 0)")
+        if len(set(hashes)) != 5: bad.append(f"{tag}: the five steps do not each show their own state ({len(set(hashes))} different pictures of 5)")
+        if w == 1440:
+            await sec_to(pg, 0, wait=300)
+            await pg.locator("#security .sec-steps > li:nth-child(4) button.sec-t").click(); await pg.wait_for_timeout(250)
+            q = await pg.evaluate(SEC)
+            if q["B"]["step"] != 3: bad.append(f"{tag}: 250 ms after step 4's button OXA.boundary.step is {q['B']['step']} (a jump, at once)")
+        if errs: bad.append(f"{tag}: page errors {errs[:3]}")
+        notes.append(f"{w}x{h}: 5 still states")
+        await ctx.close()
+    assert not bad, f"boundary_reduced: {len(bad)} problem(s):\n  " + "\n  ".join(bad[:14])
+    print(f"boundary_reduced: under reduced motion no loop runs (no frames asked for, record and pixels still), the pause control is not shown, each step shows its own still state, the list makes no transition ({'; '.join(notes)})")
+
+
+@check
+async def boundary_canvas(b):
+    """the security drawing's canvas is its box in device pixels, capped at 2 (15 Dec 2026; boundary.js size()). At
+    1440 x 900 with device pixel ratios 1 and 2, 1024 x 768 at 1.5 and 390 x 844 at 3 (a phone: the cap), at rest on
+    step 3: the bitmap's width and height are the canvas's CSS box times min(2, devicePixelRatio), within 1 px each
+    way, and the drawing is not blank (at least 5 % of the canvas drawn, in at least four colours). At 1440 x 900 x 1
+    also: every one of the five steps is drawn (not blank), and after the window is resized to 1180 x 760 the bitmap
+    follows its box (the ResizeObserver) and is drawn again."""
+    bad, notes = [], []
+    def size_issues(tag, g):
+        c = g and g["cv"]
+        if not c: return [f"{tag}: the canvas is not shown"]
+        k = min(2, g["dpr"])
+        return [] if abs(c["w"] - c["cw"] * k) <= 1 and abs(c["h"] - c["ch"] * k) <= 1 else [f"{tag}: the bitmap is {c['w']} x {c['h']} for a box of {c['cw']} x {c['ch']} css px at ratio {g['dpr']} (box x {k}, 1 px)"]
+    for w, h, dpr, touch in ((1440, 900, 1, False), (1440, 900, 2, False), (1024, 768, 1.5, False), (390, 844, 3, True)):
+        errs = []
+        ctx, pg = await open_page(b, "index.html", w, h, dpr=dpr, touch=touch, errs=errs)
+        tag = f"index.html@{w}x{h} x{dpr}"
+        g = await sec_to(pg, 2)
+        if not g or not g["live"]: bad.append(f"{tag}: the drawing is not live"); await ctx.close(); continue
+        bad += size_issues(tag, g) + ink_issues(tag, await pg.evaluate(SEC_INK))
+        if g["cv"]: notes.append(f"{w}x{h} x{dpr}: {g['cv']['w']} x {g['cv']['h']} for {g['cv']['cw']:.0f} x {g['cv']['ch']:.0f}")
+        if (w, dpr) == (1440, 1):
+            for k in (0, 1, 3, 4):
+                await sec_to(pg, k)
+                bad += ink_issues(f"{tag} step {k + 1}", await pg.evaluate(SEC_INK))
+            await pg.set_viewport_size({"width": 1180, "height": 760}); await pg.wait_for_timeout(900)
+            g = await sec_to(pg, 2)
+            bad += size_issues(f"{tag} resized to 1180x760", g) + ink_issues(f"{tag} resized to 1180x760", await pg.evaluate(SEC_INK))
+        if errs: bad.append(f"{tag}: page errors {errs[:3]}")
+        await ctx.close()
+    assert not bad, "boundary_canvas:\n  " + "\n  ".join(bad)
+    print(f"boundary_canvas: the bitmap is the canvas's box in device pixels (capped at 2) and drawn at every size, on every step and after a resize ({'; '.join(notes)})")
+
+
+@check
+async def boundary_net(b):
+    """a security drawing whose script does not arrive leaves a whole section (15 Dec 2026; the successor of
+    overture_net). With assets/js/boundary.js aborted, at 1440 x 900 and 390 x 844: the rest of the page starts as ever
+    (html.is-loaded, every other script home.js lists has run or failed, no page error), and the section is the markup
+    as it stands: not live, five steps each showing its title and its whole sentence inside the window, no title a dead
+    button, the still drawing shown with its picture and the layers in words under it, no empty canvas, no pause
+    control, nothing past the stage, no sideways scroll."""
+    bad = []
+    lim = int(15000 * max(1.0, MODE["throttle"]))
+    for w, h, touch in ((1440, 900, False), (390, 844, True)):
+        ctx = await b.new_context(viewport={"width": w, "height": h}, has_touch=touch, is_mobile=touch)
+        await ctx.add_init_script(SCRIPTS_RAN)
+        pg = await ctx.new_page(); errs = []
+        pg.on("pageerror", lambda e: errs.append(str(e)))
+        await pg.route("**/js/boundary.js*", lambda r: r.abort())   # path-agnostic: the deploy copy serves it under /assets/v/<hash>/js/
+        await pg.goto(f"{BASE}/index.html", wait_until="load")
+        tag = f"index.html@{w}x{h} with boundary.js aborted"
+        ok = await until(pg, LOADED, lim) and await until(pg, HOME_ENGINES, lim)
+        if not ok: bad.append(f"{tag}: the rest of the page did not start (is-loaded {await pg.evaluate(LOADED)}; scripts run {await pg.evaluate('window.__oxaRan')})")
+        if await pg.evaluate("!!(window.OXA && window.OXA.boundary)"): bad.append(f"{tag}: OXA.boundary exists (the script was not aborted: nothing was tested)")
+        await sec_into_view(pg)
+        bad += sec_static_issues(tag, await pg.evaluate(SEC))
+        if errs: bad.append(f"{tag}: page errors {errs[:3]}")
+        await pg.screenshot(path=str(OUT / f"security-noscript-{w}.png"), animations="disabled")
+        await ctx.close()
+    assert not bad, "boundary_net:\n  " + "\n  ".join(bad)
+    print("boundary_net: with boundary.js aborted the page starts as ever and the security section is five open steps beside the still drawing, at 1440 and 390")
+
+
+@check
+async def boundary_fit(b):
+    """the pinned stage holds its tallest step (15 Dec 2026; boundary.js fit()). At 1440 x 900, 1366 x 650, 1024 x 768
+    and 390 x 664 the section is live and pinned, and at rest on each of the five steps: nothing drawn inside
+    .sec-stage passes the stage's box (1 px), the open step's sentence is whole (not cut), and the stage itself stands
+    between the bar's foot and the window's foot. At 320 x 568 the window cannot hold the stage, so the section is flat
+    (.is-flat, OXA.boundary.flat, step -2, no data-step, the stage not sticky): five open steps, each with its title
+    and whole sentence inside the window, no title a button, the drawing shown and drawn, nothing past the stage."""
+    bad, notes = [], []
+    for w, h, touch in ((1440, 900, False), (1366, 650, False), (1024, 768, False), (390, 664, True)):
+        errs = []
+        ctx, pg = await open_page(b, "index.html", w, h, touch=touch, errs=errs)
+        tag = f"index.html@{w}x{h}"
+        await pg.evaluate("document.fonts.ready.then(() => 1)"); await pg.wait_for_timeout(400)
+        g = await pg.evaluate(SEC)
+        if not g or not g["live"] or g["flat"] or not g["B"]: bad.append(f"{tag}: the drawing is not live and pinned ({g and {k: g[k] for k in ('live', 'flat', 'B')}})"); await ctx.close(); continue
+        for k in range(5):
+            q = await sec_to(pg, k, wait=1000)
+            st = q["steps"][k]
+            if q["B"]["step"] != k or st["p"] < 0.99: bad.append(f"{tag} step {k + 1}: not at rest on it (OXA.boundary.step {q['B']['step']}, its sentence at {st['p']})"); continue
+            if q["out"]: bad.append(f"{tag} step {k + 1}: inside the stage, past its box (top/right/bottom/left px): {q['out']}")
+            if st["cut"] > 1: bad.append(f"{tag} step {k + 1}: {st['cut']} px of its sentence are cut")
+            if q["stTop"] < q["nb"] - 1 or q["stBot"] > q["vh"] + 1: bad.append(f"{tag} step {k + 1}: the stage stands from {q['stTop']} to {q['stBot']}; the bar's foot is at {q['nb']} and the window's at {q['vh']}")
+            if q["sw"] > q["vw"]: bad.append(f"{tag} step {k + 1}: the page scrolls sideways (scrollWidth {q['sw']})")
+        if errs: bad.append(f"{tag}: page errors {errs[:3]}")
+        notes.append(f"{w}x{h} pinned")
+        await ctx.close()
+    errs = []
+    ctx, pg = await open_page(b, "index.html", 320, 568, touch=True, errs=errs)
+    tag = "index.html@320x568"
+    await pg.evaluate("document.fonts.ready.then(() => 1)")
+    await sec_into_view(pg, wait=900)
+    g = await pg.evaluate(SEC)
+    if not g or not g["live"] or not g["flat"] or not g["B"] or not g["B"]["flat"] or g["B"]["step"] != -2 or g["step"] is not None or g["sticky"] == "sticky":
+        bad.append(f"{tag}: the section is not flat ({g and {k: g[k] for k in ('live', 'flat', 'B', 'step', 'sticky')}}; is-flat, OXA.boundary.flat, step -2, no data-step, not sticky)")
+    else:
+        closed = [k + 1 for k, st in enumerate(g["steps"]) if st["t"] < 0.99 or st["p"] < 0.99 or st["cut"] > 1]
+        wide = [k + 1 for k, st in enumerate(g["steps"]) if st["l"] < 0 or st["r"] > g["vw"]]
+        if closed or wide: bad.append(f"{tag}: flat, steps {closed} are not open and whole, steps {wide} leave the window")
+        if any(st["cur"] for st in g["steps"]) or any(st["btn"] for st in g["steps"]): bad.append(f"{tag}: flat, a step still says aria-current or its title is a button ({[(st['cur'], st['btn']) for st in g['steps']]})")
+        if g["out"]: bad.append(f"{tag}: flat, inside the stage, past its box: {g['out']}")
+        if not g["cv"]: bad.append(f"{tag}: flat, the drawing is not shown")
+        bad += ink_issues(tag, await pg.evaluate(SEC_INK))
+        if g["sw"] > g["vw"]: bad.append(f"{tag}: the page scrolls sideways (scrollWidth {g['sw']})")
+    if errs: bad.append(f"{tag}: page errors {errs[:3]}")
+    await ctx.close()
+    assert not bad, f"boundary_fit: {len(bad)} problem(s):\n  " + "\n  ".join(bad[:14])
+    print(f"boundary_fit: the pinned stage holds each of its five steps ({'; '.join(notes)}); at 320x568 the section is flat with five open steps")
+
+
+@check
+async def home_no_hscroll(b):
+    """Home never scrolls sideways (15 Dec 2026): at 320 x 568, 390 x 844, 768 x 1024, 1024 x 768 and 1440 x 900, with
+    the page's scripts run, at the top, at rest on each of the security drawing's five steps (or, where it is flat, in
+    its middle), and then every 0.8 of a screen down to the page's end (the chapters under the drawing are laid out
+    only near the screen): the document's and the body's scrollWidth are no wider than the window, and a sideways
+    scroll of 60 px moves nothing. And nothing is cut off instead: the numbered chapters clip their overflow, so a block
+    too wide for the window would make no scroll and lose its end; no word or control on screen has a box that leaves
+    the window's width (WIDE's `cut`). A failure names what reaches past the edge."""
+    bad, n = [], 0
+    for w, h, touch in ((320, 568, True), (390, 844, True), (768, 1024, True), (1024, 768, False), (1440, 900, False)):
+        ctx, pg = await open_page(b, "index.html", w, h, touch=touch)
+        tag = f"index.html@{w}x{h}"
+        async def read(where):
+            nonlocal n
+            r = await pg.evaluate(WIDE); n += 1
+            if r["sw"] > r["vw"] or r["bw"] > r["vw"] or r["x"]: bad.append(f"{tag} {where} (y={r['y']}): scrollWidth {r['sw']} (body {r['bw']}) of {r['vw']}, a sideways scroll moved {r['x']} px; past the edge: {r['over']}")
+            elif r["cut"]: bad.append(f"{tag} {where} (y={r['y']}): cut off at the window's edge (left to right px, of {r['vw']}): {r['cut']}")
+            return r
+        await read("at the top")
+        g = await pg.evaluate(SEC)
+        if g and g["live"] and not g["flat"]:
+            for k in range(5):
+                await sec_to(pg, k, wait=500); await read(f"on step {k + 1} of the drawing")
+        elif g:
+            await sec_into_view(pg); await read("in the flat security section")
+        y = (await pg.evaluate("scrollY")) + round(h * .8)
+        for _ in range(120):
+            await pg.evaluate(f"window.scrollTo({{top: {y}, behavior: 'instant'}})"); await pg.wait_for_timeout(250)
+            r = await read("down the page")
+            if r["y"] >= r["max"] - 1: break
+            y = r["y"] + round(h * .8)
+        await ctx.close()
+    assert not bad, f"home_no_hscroll: {len(bad)} of {n} places:\n  " + "\n  ".join(bad[:12])
+    print(f"home_no_hscroll: Home never scrolls sideways and cuts no word or control off at 320, 390, 768, 1024 and 1440 ({n} places: the top, the drawing's steps, every 0.8 screen to the end)")
+
+
 # ---------------------------------------------------------------- runner
 def parse_args(argv):
     base, only, listing, i = None, None, False, 0
@@ -6165,25 +5881,21 @@ async def main():
         print(f"verify_v9 against {BASE}: {len(todo)} check(s) · {mode_line()} · Chromium {raw.version}", flush=True)
         b = TrackedBrowser(raw)
         for c in todo:
-            t0, hung = time.monotonic(), False
+            t0 = time.monotonic()
             try:
                 await run_one(c, b)
                 print(f"PASS {c.__name__} ({time.monotonic() - t0:.0f}s)", flush=True)
             except Exception as e:
-                hung = isinstance(e, CheckTimeout)
                 msg = str(e) if isinstance(e, (AssertionError, CheckTimeout)) and str(e) else "".join(traceback.format_exception_only(type(e), e)).strip()
                 failed.append(c.__name__)
                 print(f"FAIL {c.__name__} ({time.monotonic() - t0:.0f}s): {msg}", flush=True)
                 if not isinstance(e, (AssertionError, CheckTimeout)): traceback.print_exc(limit=3)
-            if not await close_leftovers(drop_shared=hung):
+            if not await close_leftovers():
                 print(f"(a context of {c.__name__} would not close: restarting the browser)", flush=True)
                 try: await asyncio.wait_for(raw.close(), 30)
                 except Exception: pass
-                SHARED.clear(); OPEN.clear(); CDP_KEEP.clear()
+                OPEN.clear(); CDP_KEEP.clear()
                 raw = await p.chromium.launch(args=launch_args()); b = TrackedBrowser(raw)
-        for ctx, pg in SHARED.values():
-            try: await asyncio.wait_for(ctx.close(), 25)
-            except Exception: pass
         try: await asyncio.wait_for(raw.close(), 30)
         except Exception: pass
     took = f"{time.monotonic() - t_run:.0f} s"

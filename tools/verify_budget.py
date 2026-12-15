@@ -27,11 +27,11 @@ The checks (the item each one guards in brackets):
   style_clock          reduced motion, at the footer: one footer-clock text change restyles < 50 elements, on / and /platform.html   [NV2]
   cls_latency          / at 390 with 700 ms of network latency: layout shift (no recent input) sums to < 0.1   [OV9]
   offscreen_work       at the footer of /, /lifecycles.html, /platform.html: no running animation with an off-screen target,
-                       and 0 requestAnimationFrame callbacks in 3 s; round 2: landing on /#lifecycles, story.js runs 0 rAF in
-                       3 s (1440 and 390@3); /evidence.html with the chart's band on screen and the chart off it: no running
+                       and 0 requestAnimationFrame callbacks in 3 s; round 2: landing on /#lifecycles, the drawing above it and
+                       off screen (boundary.js, Home's security drawing; story.js, the overture, until 15 Dec 2026) runs
+                       0 rAF in 3 s (1440 and 390@3); /evidence.html with the chart's band on screen and the chart off it: no running
                        off-screen animation; the explorer (arch.js, on /platform.html since hc5) runs 0 rAF after 8 s idle   [NV6, SW4, LG1, LC6; OV-R2-3b, PF-R2-3, AR-R2-4]
   desk_reduced_raf     reduced motion, the desk in view: gap.js runs 0 requestAnimationFrame callbacks in 3 s   [LC2b, LC6]
-  headline_after_step* 400 ms after each overture index step (1440, 390): every headline word is up (translateY <= 4% of its height)   [OV4]
   desk_warm_time*      within 1.2 s of the desk scrolling into view: its clock reads >= 11:00 ET and its strip holds a record   [LC2b]
   inspect_time*        a click on a record of Trust's ledger selects it and the inspector names it within 800 ms (until
                        1 Nov: the swarm trace's record button and Home's ledger, which left the page)   [SW2, LG4; round 2 tightened from 1.5 s]
@@ -40,31 +40,34 @@ The checks (the item each one guards in brackets):
   swarm_pacing*        the swarm lab centred at 1440x900@2: frame interval median <= 18 ms, p95 <= 33 ms   [SW4]
   swarm_phone_fps*     the lab at 390x844@3, touch, 4x CPU, agents at the slider's maximum: >= 30 fps once the governor has
                        settled (up to 30 s; the cap it reached is printed)   [SW4]
-  page_transition+     home at S0 to Company and to Proof, 5 runs each: every screencast frame's mean luminance under the bar
+  page_transition+     Home, at its ink lab chapter (#lc01 at the top of the screen; the first screen was ink until 15 Dec 2026 and is paper now), to
+                       Company and to Proof, 5 runs each: every screencast frame's mean luminance under the bar
                        < 60 (no white flash between dark pages); Platform to Lifecycles, 5 runs: no frame draws both pages'
                        views at opacity >= .25 (two headlines legible)   [NV-R2-3]
   home_landing+        v2x r3: Home opened mid-way. Reload and Back with a chapter 80 px under the top (1440; 390@2 touch;
-                       §04 #proof until hc13r, §03 #economics since, the chapter after the lab whose cost index builds on
-                       screen): it lands within 2 px of 80 and the largest layout-shift window (no recent input; 1 s gap,
+                       §04 #proof until hc13r, #economics since, the chapter whose cost index builds on screen; since
+                       15 Dec 2026 it is chapter 05 and lies under the pinned security drawing, whose height
+                       boundary.js sets when it starts): it lands within 2 px of 80 and the largest layout-shift window (no recent input; 1 s gap,
                        5 s cap) is < 0.01; /#economics (/#proof until hc13r), /#lc01, /#governance fresh, five loads each
                        at both widths: the target's top at the bar's bottom (2 px) and that window < 0.1 in every load
                        [r3-motion M1, r3-perf moderate]
-  loader_curtain+      v2x r3: 20 first visits to / at 390x844@2, touch, 4x CPU: every visit ends with the loader's exit (the
-                       curtain until a1, the hand-off since: .is-done comes, and before the loader is removed; none ends at
-                       .is-complete alone) and the beat (the exit's transition start + delay - the '100' pulse) is 85-110 ms
-                       in every visit (designed 90)   [r3-perf moderate, r3-motion minor; award a1]
   trust_landing+       v2x r5: Trust opened mid-way. Reload and Back with §03 80 px under the top (390@2 and 320@2 touch,
                        1024) and §02/§04 at 20/80/500 (390): the section's top within 2 px of where it was, the largest
                        layout-shift window < 0.01   [r5-perf issues 2, 4]
   offscreen_reveals+   v2x r5: /evidence.html, / and /platform.html at 412x823@2, touch, 4x CPU, sampled every 50 ms until
                        1.5 s after site.js sets its reveals up: no CSS transition on an off-screen [data-reveal]   [r5-perf issue 3]
+
+15 Dec 2026: Home's WebGL overture and its loading curtain left the site, and two checks went with them:
+headline_after_step (the overture's headline words after an index step; there is no scene index and no stepped headline
+now) and loader_curtain (the loader's exit beat on a slow phone; there is no loader: verify_v9 home_first_paint holds
+that the first screen waits for nothing).
 """
 import sys as _sys, os as _os
 _sys.path.insert(0, _os.path.dirname(_os.path.abspath(__file__)))
 import asyncio, base64, collections, io, json, platform, re, statistics, sys, time, traceback
 from pathlib import Path
 from playwright.async_api import async_playwright
-import verify_v9 as V  # shared helpers: open_page, until, scene_rest, the record and events scripts, host_load
+import verify_v9 as V  # shared helpers: open_page, until, the record and events scripts, host_load
 
 GPU = ["--use-angle=d3d11", "--enable-gpu", "--ignore-gpu-blocklist"]
 SWIFTSHADER = ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"]
@@ -215,7 +218,9 @@ async def offscreen_work(b):
         await ctx.close()
         ok = ok and not anims and raf["n"] == 0
         out.append(f"{path} at the footer: {len(anims)} off-screen animations {sorted(set(anims))[:4]}, {raf['n']} rAF callbacks {raf['by']}")
-    # round 2 (OV-R2-3b): landing on the home page's first chapter, the overture (under the opaque bar) draws nothing
+    # round 2 (OV-R2-3b): landing on #lifecycles, the drawing above it draws nothing. Until 15 Dec 2026 that was the overture
+    # (story.js, under the opaque bar); it is the security drawing now (boundary.js), a screen and more above the view:
+    # it has started (OXA.boundary exists, or nothing was tested), it is not running, and it asks for no frame
     for w, h, dpr in ((1440, 900, 1), (390, 844, 3)):
         ctx = await b.new_context(viewport={"width": w, "height": h}, device_scale_factor=dpr)
         await ctx.add_init_script(RAF_COUNTER)
@@ -223,10 +228,11 @@ async def offscreen_work(b):
         await pg.goto(f"{V.BASE}/index.html#lifecycles", wait_until="load"); await V.until(pg, V.LOADED, 15000); await pg.wait_for_timeout(1500)
         await pg.evaluate(RAF_ZERO); await pg.wait_for_timeout(3000)
         raf = await pg.evaluate("window.__raf"); y = await pg.evaluate("scrollY")
+        bd = await pg.evaluate("(() => { const B = window.OXA && window.OXA.boundary, p = document.querySelector('#security .sec-plate'); return { started: !!B, running: !!(B && B.running), above: !!p && p.getBoundingClientRect().bottom < 0 }; })()")
         await ctx.close()
-        story = raf["by"].get("story.js", 0)
-        ok = ok and story == 0
-        out.append(f"/#lifecycles at {w}x{h}@{dpr} (scrollY {y}): story.js {story} rAF in 3 s")
+        drawn = raf["by"].get("boundary.js", 0)
+        ok = ok and drawn == 0 and bd["started"] and not bd["running"] and bd["above"]
+        out.append(f"/#lifecycles at {w}x{h}@{dpr} (scrollY {y}): boundary.js {drawn} rAF in 3 s (started {bd['started']}, running {bd['running']}, its plate above the view {bd['above']})")
     # round 2 (PF-R2-3c): Proof's chart seen (its entrance and idle loops start), then scrolled just above the view while
     # its band stays on screen: no animation runs on it
     ctx, pg = await V.open_page(b, "evidence.html", 1440, 900)
@@ -263,28 +269,6 @@ async def desk_reduced_raf(b):
     await ctx.close()
     gap = raf["by"].get("gap.js", 0)
     return gap == 0, f"lifecycles.html@1440x900, reduced motion, desk centred, 3 s: gap.js {gap} rAF callbacks (all scripts: {raf['by']}); budget 0"
-
-
-HEADLINE = """async (i) => { document.querySelector('.story-idx [data-n="0' + i + '"]').click(); await new Promise(r => setTimeout(r, 400));
-  const ws = [...document.querySelectorAll('.beat-' + i + ' h1 .wi, .beat-' + i + ' h2 .wi')];
-  const ty = w => { const t = getComputedStyle(w).transform; return !t || t === 'none' ? 0 : new DOMMatrixReadOnly(t).m42; };
-  const low = ws.filter(w => ty(w) > 0.04 * (w.offsetHeight || 1)).map(w => w.textContent + ' ' + Math.round(ty(w)) + '/' + w.offsetHeight);
-  return { n: ws.length, low }; }"""
-
-
-@check
-@timing
-async def headline_after_step(b):
-    out, low = [], 0
-    for w, h in ((1440, 900), (390, 844)):
-        ctx, pg = await V.open_page(b, "index.html", w, h)
-        await pg.wait_for_timeout(800)
-        for i in range(1, 5):
-            r = await pg.evaluate(HEADLINE, i)
-            if not r["n"] or r["low"]: low += max(1, len(r["low"])); out.append(f"{w}x{h} step 0{i}: {len(r['low'])} of {r['n']} words still low {r['low'][:3]}")
-            await V.scene_rest(pg, i)
-        await ctx.close()
-    return not low, "400 ms after each index step at 1440 and 390: " + ("every headline word is up" if not low else "; ".join(out)), low
 
 
 @check
@@ -430,7 +414,14 @@ async def page_transition(b):
         hi = []
         for run in range(5):
             ctx, pg = await V.open_page(b, "index.html", 1440, 900)
-            await V.to_top_settled(pg)
+            # 15 Dec 2026: Home's first screen is paper, so "between dark pages" starts from Home's ink chapter, the lab,
+            # under an ink bar (until then: Home at the top of the overture, an ink stage). The lab is a little shorter than
+            # the screen at 1440 x 900 (829 px), so the next chapter's paper shows at the foot: the run starts where the
+            # lab covers at least 85 % of the screen, and the luminance rule below reads the frames before the click too
+            await pg.evaluate("(() => { const l = document.getElementById('lc01'); scrollTo({ top: l.getBoundingClientRect().top + scrollY, behavior: 'instant' }); })()")
+            await pg.wait_for_timeout(1200)
+            dark = await pg.evaluate("(() => { const l = document.getElementById('lc01').getBoundingClientRect(); return l.top <= 1 && l.bottom >= innerHeight * .85 && document.querySelector('header.nav').classList.contains('nav--dark'); })()")
+            if not dark: ok = False; msgs.append(f"/ (the lab) -> {dest}, run {run}: the lab does not cover 85 % of the screen under an ink bar (the run starts from a dark screen or tests nothing)")
             cdp = await ctx.new_cdp_session(pg)
             frames = []
             on = await screencast(cdp, frames)
@@ -452,7 +443,7 @@ async def page_transition(b):
             worst = max(worst, peak[1])
         bad = [p for p in hi if p[1] >= 60]
         ok = ok and not bad
-        msgs.append(f"/ (S0) -> {dest}: brightest frame per run (ms, mean luminance) {[(p[0], round(p[1])) for p in hi]}")
+        msgs.append(f"/ (the lab) -> {dest}: brightest frame per run (ms, mean luminance) {[(p[0], round(p[1])) for p in hi]}")
     both = []
     for run in range(5):
         ctx = await b.new_context(viewport={"width": 1440, "height": 900})
@@ -505,8 +496,10 @@ async def home_landing(b):
     the bar, without the page jumping (home.js keeps the place; based on home's .shots/v2x/work/home-r3/clsnav.py).
     v2x r4 (system; r4-motion M1): §04's window tightened to 0.01 (the chart's live height is held now), and reload/Back
     at #lc01+900 and #governance+600/+1200 at 1440 and 1280 (window < 0.05). hc13r (home, HOME-1): §04 #proof left Home;
-    the reload/Back place and the first deep link are §03 #economics, the same kind of chapter (a drawing that builds on
-    screen: proof.js's cost index), the chapter after the lab."""
+    the reload/Back place and the first deep link are #economics, the same kind of chapter (a drawing that builds on
+    screen: proof.js's cost index). 15 Dec 2026: #economics is chapter 05 and lies under the pinned security drawing
+    (#security, whose height boundary.js sets when it starts: four step-lengths of scroll above every place this check
+    returns to), so the same readings now also hold that the pin's height is there before the place is restored."""
     ok, out, worst = True, [], 0.0
     for w, h, touch in LAND_SIZES:
         for case in ("reload", "back"):
@@ -526,7 +519,7 @@ async def home_landing(b):
             worst = max(worst, cls)
             good = at["top"] is not None and abs(at["top"] - 80) <= 2 and cls < 0.01
             ok = ok and good
-            out.append(f"{case}@{w}: §03 at {at['top']} (was {before}), CLS {cls:.4f}" + ("" if good else " FAIL"))
+            out.append(f"{case}@{w}: #economics at {at['top']} (was {before}), CLS {cls:.4f}" + ("" if good else " FAIL"))
     # v2x r4 (system; r4-motion M1): deeper places, past the instruments that build on screen (the swarm lab, the chart,
     # the stream, the chain), whose live boxes the instrument sheets now hold before their engines run. The reader's
     # place is the chapter in the upper third of the screen (as home.js keeps it); after the reload or Back its top is
@@ -562,72 +555,8 @@ async def home_landing(b):
             good = all(t is not None and abs(t) <= 2 for t in tops) and max(clss) < 0.1
             ok = ok and good
             out.append(f"#{tid}@{w}: target - bar {tops}, CLS max {max(clss):.3f}" + ("" if good else " FAIL"))
-    return ok, "; ".join(out) + ("; budget: reload/Back §03 within 2 px of 80 and CLS < 0.01; the deeper places within 2 px of where they"
+    return ok, "; ".join(out) + ("; budget: reload/Back #economics within 2 px of 80 and CLS < 0.01; the deeper places within 2 px of where they"
                                  " were and CLS < 0.05; deep links at the bar (2 px), CLS < 0.1"), worst
-
-
-CURTAIN = r"""(() => { const E = window.__ev = {}, A = window.__an = {}; const mark = k => { if (!(k in E)) E[k] = Math.round(performance.now()); };
-  // v2x r4 (system): when .is-done appears, find the exit's transition and the dial's 'loader-pulse' (it starts in the
-  // '100' frame) and read their start times once the compositor has set them (rAF until both are set).
-  // award a1 (system): the curtain became the hand-off: the exit is the ground's opacity transition on .loader::before
-  // (the dial travels to the globe meanwhile); it exists one frame after .is-done, so it is read in the next frame
-  const grab = l => { try {
-    const tr = l.getAnimations({ subtree: true }).find(a => a.transitionProperty === 'opacity' && a.effect && a.effect.pseudoElement === '::before');
-    const dial = l.querySelector('.loader-dial'), pu = dial && dial.getAnimations().find(a => a.animationName === 'loader-pulse');
-    A.found = [!!tr, !!pu];
-    const rd = () => { if (tr) { A.tr_start = tr.startTime == null ? null : tr.startTime; A.tr_delay = tr.effect.getTiming().delay; }
-      if (pu) A.pulse_start = pu.startTime == null ? null : pu.startTime;
-      if ((tr && tr.startTime == null) || (pu && pu.startTime == null)) requestAnimationFrame(rd); };
-    rd(); } catch (e) { A.err = String(e); } };
-  new MutationObserver(ms => { for (const m of ms) {
-    if (m.type === 'attributes') { const el = m.target, c = el.classList; if (c && c.contains('loader')) { for (const k of ['is-complete', 'is-done']) if (c.contains(k)) mark('loader.' + k);
-      if (c.contains('is-done') && !A.found) requestAnimationFrame(() => grab(el)); } }
-    else for (const n of m.removedNodes) if (n.classList && n.classList.contains('loader')) mark('loader.removed'); } })
-    .observe(document, { attributes: true, attributeFilter: ['class'], subtree: true, childList: true }); })();"""
-
-
-@check
-@frames
-async def loader_curtain(b):
-    """v2x r3 (home, system; r3-perf moderate, r3-motion minor): on a slow phone the loader still ends with its curtain:
-    the ring completes (.is-complete), then the curtain lifts (.is-done), before the loader is removed.
-    v2x r4 (system; r4-perf moderate): loader.js now adds .is-done in the same task as .is-complete and site.css holds the
-    curtain with a 90 ms transition delay that the compositor runs, so the class times are equal by design and measured
-    nothing. The beat is read as the visitor sees it: the curtain's transform transition starts (startTime + its delay)
-    85-110 ms after the dial's 'loader-pulse' animation, which starts in the frame that shows '100' (both start times are
-    the compositor's frame time). Based on system's .shots/v2x/work/system-r4/beat.py (20/20 at 90 ms; a 150 ms long
-    task after '100' leaves it at 90; v2 under the same task 183-200).
-    award a1 (system, AWARD_BAR L4): the curtain is gone; at '100' the ground (.loader::before) fades by an opacity
-    transition delayed by the beat while the dial travels to the overture's globe. Same principle, read on that
-    transition (system's .shots/v2x/work/system-a1/beat_handoff.py: 20/20 hand off, beat 90 ms in all 20).
-    hc29 (system, the HC29 director's item 8; integrate): the 00 -> 100 count is gone; the ring draws itself in CSS and
-    loader.js completes it 310 ms after the first paint (.is-complete and .is-done together, the pulse and the 90 ms
-    beat as before), so '100' above reads 'the ring completes'; the principle and the reading are unchanged."""
-    runs = []
-    for _ in range(20):
-        ctx = await b.new_context(viewport={"width": 390, "height": 844}, device_scale_factor=2, has_touch=True, is_mobile=True)
-        await ctx.add_init_script(CURTAIN)
-        pg = await ctx.new_page(); pg.set_default_navigation_timeout(60000)
-        cdp = await ctx.new_cdp_session(pg)
-        await cdp.send("Emulation.setCPUThrottlingRate", {"rate": 4})
-        await pg.goto(f"{V.BASE}/index.html", wait_until="load"); await pg.wait_for_timeout(4500)
-        ev = await pg.evaluate("Object.assign({}, window.__ev || {})")
-        an = await pg.evaluate("Object.assign({}, window.__an || {})")
-        await ctx.close()
-        c, d, r = ev.get("loader.is-complete"), ev.get("loader.is-done"), ev.get("loader.removed")
-        ts, td, ps = an.get("tr_start"), an.get("tr_delay"), an.get("pulse_start")
-        beat = round(ts + td - ps) if None not in (ts, td, ps) else None
-        runs.append({"curtain": bool(d and (not r or d <= r)), "beat": beat, "complete_only": bool(c and not d), "found": an.get("found"), "err": an.get("err")})
-    beats = [x["beat"] for x in runs if x["beat"] is not None]
-    curt, alone = sum(x["curtain"] for x in runs), sum(x["complete_only"] for x in runs)
-    off = [x for x in beats if not 85 <= x <= 110]
-    unread = [(x["found"], x["err"]) for x in runs if x["beat"] is None]
-    ok = curt == len(runs) and not alone and len(beats) == len(runs) and not off
-    med = statistics.median(beats) if beats else None
-    return ok, (f"20 first visits at 390x844@2, 4x CPU: {curt}/20 hand off before the loader goes, {alone} end at .is-complete alone; "
-                f"beat (the ground's fade start + delay - '100' pulse start) median {med} ms, range {min(beats) if beats else None}-{max(beats) if beats else None} ms "
-                f"({len(off)} outside 85-110; {len(unread)} unread{': ' + str(unread[:3]) if unread else ''}); "
-                "budget: 20/20, none alone, every beat 85-110 ms"), (max(beats) if beats else float("inf"))
 
 
 # v2x r5 (system; r5-perf issues 2/4): Trust starts its engines after the first paint and ledger.css holds its replay's

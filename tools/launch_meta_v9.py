@@ -116,7 +116,7 @@ from nf_plate import plate as nf_plate
 PLATE = nf_plate()
 index = read(os.path.join(ROOT, "index.html"))
 head_common = re.search(r'  <link rel="icon".*?<link rel="stylesheet" href="assets/css/site.css">\n', index, re.S).group(0)
-NAV = re.search(r'  <header class="nav">.*?</header>\n  <div class="nav-menu">.*?</div>\n', index, re.S).group(0)
+NAV = re.search(r'  <header class="nav nav--solid">.*?</header>\n  <div class="nav-menu">.*?</div>\n', index, re.S).group(0).replace('<header class="nav nav--solid">', '<header class="nav">', 1)  # the Home starts on paper (15 Dec 2026); the 404 starts dark
 FOOTER = re.search(r'  <footer class="footer">.*?</footer>\n', index, re.S).group(0)
 page404 = f'''<!DOCTYPE html>
 <html lang="en">

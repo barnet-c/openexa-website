@@ -14,8 +14,7 @@
     const fig = a.closest('figure'); if (fig) fig.classList.add('is-playing');
     a.replaceWith(v); v.focus();
     const p = v.play(); if (p && p.catch) p.catch(() => {});
-    const beat = v.closest('.beat');
-    if (beat) new MutationObserver(() => { if (beat.classList.contains('is-bo0')) v.pause(); }).observe(beat, { attributes: true, attributeFilter: ['class'] });
+    if (window.IntersectionObserver) new IntersectionObserver(es => { if (!es[es.length - 1].isIntersecting && !v.paused) v.pause(); }).observe(v);
   }));
 })();
 (function () {
@@ -149,15 +148,13 @@
     return !!src && (!k || !!document.querySelector(k));
   });
   if (!list.length) return;
-  if (list.some(src => /story\.js(?:\?.*)?$/.test(src))) root.classList.add('story-wait');
-  const FIRST = /(?:^|\/)(?:loader|story|site)\.js(?:\?.*)?$/;  // a ?v= version tag is allowed
+  const FIRST = /(?:^|\/)(?:boundary|site)\.js(?:\?.*)?$/;  // a ?v= version tag is allowed
   const queue = [];
   let pumping = false;
   const script = (src) => {
     const s = document.createElement('script');
     s.src = src;
     s.async = false;
-    if (/story\.js(?:\?.*)?$/.test(src)) s.addEventListener('error', () => root.classList.add('story-failed'));
     return s;
   };
   const pump = () => {

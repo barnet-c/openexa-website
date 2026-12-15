@@ -13,9 +13,9 @@
   holds its final value in the markup; every premium/discount split stated anywhere (research 09 included) is the
   record's; research 09's figure reads its regimes from the record; the Proof hero plate draws one record per session;
 - craft guards: no :has() in site.css that restyles a subtree or keys on nothing (outside @media (scripting: none)),
-  and none in the ledger and nav regions; 'Fig.' / 'Table' / 'Plate' labels unique on every hand-written page (the
-  overture's captions in story.js count for the home page); the misspelled blog placeholder referenced nowhere; every
-  body cell of the Platform and Proof tables names its column (td[data-th]) for the phone restack;
+  and none in the ledger and nav regions; 'Fig.' / 'Table' / 'Plate' labels unique on every hand-written page; the
+  misspelled blog placeholder referenced nowhere; every body cell of the Platform and Proof tables names its column
+  (td[data-th]) for the phone restack;
 - v2x (30 Oct): every page carries index.html's chrome (chrome_sync), names itself in <body data-page> and loads its
   page group's stylesheet after site.css; weight budgets per group stylesheet, per page-only script and per page;
 - v2x tests pass (30 Oct), contracts that had no check: the security headers with the exact CSP, the cache routes, MIME
@@ -23,7 +23,10 @@
   (csp_markup); the footer's columns, Sentiment desk link and verbatim disclosures in #disclosures on every page
   (footer); the skip link first and one main#main on every page, data-page as SYSTEM.md names it (landmarks); the
   shared head lines, theme-color by opening, canonical = og:url = the page's own address, robots and manifest (heads);
-  the CEO's fixed lines, no "$22 trillion", Proof ends at its cost section (§03 at most) and Trust at §04 (decisions).
+  the CEO's fixed lines, no "$22 trillion", Proof ends at its cost section (§03 at most) and Trust at §04 (decisions);
+- Home's security drawing (15 Dec 2026; it replaced the overture, whose story.js, overture.css and loader.js are gone):
+  its five steps are whole in the markup, the still drawing exists, the caption says "Schematic", the pause control
+  ships hidden, and the names boundary.js writes on the canvas are the ones the page's text gives (security_drawing).
     python tools/check_static.py [--only=count_not_on_proof,regime_split,...]   (--only limits the round-1 guards)
 """
 import sys as _sys, os as _os
@@ -98,7 +101,7 @@ try:
 except ValueError as e: fail("staticwebapp.config.json does not parse:", e)
 
 # ---- the Lifecycle 01 sessions: ONE record (<script type="application/json" id="oxa-sessions"> on the home and Proof
-# pages) draws the chart and derives every session count (assets/js/proof.js, story.js). The static text that readers
+# pages) draws the chart and derives every session count (assets/js/proof.js). The static text that readers
 # without JavaScript get must say exactly what the record says, and the retired 6/4 split must not come back anywhere.
 NUMW = "zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty".split()
 words = lambda n: NUMW[n] if 0 <= n < len(NUMW) else str(n)
@@ -116,7 +119,7 @@ for rel, (rec, s) in records.items():
     S, floor, unit = rec.get("sessions"), rec.get("floor"), rec.get("unit") or "bps"
     if not isinstance(S, list) or not S or not isinstance(floor, (int, float)) or floor <= 0:
         fail(rel, "#oxa-sessions needs a list of sessions and a positive floor"); continue
-    def above(v):  # the rule proof.js and story.js apply: ">N" with N >= floor is above it; a bare N must exceed it
+    def above(v):  # the rule proof.js applies: ">N" with N >= floor is above it; a bare N must exceed it
         m = re.fullmatch(r"(>=|≥|>)?\s*(\d+(?:\.\d+)?)", str(v or "").strip())
         return bool(m) and (float(m[2]) >= floor if m[1] == ">" else float(m[2]) > floor)
     field = lambda x, k: str(x.get(k) or "").strip()
@@ -141,17 +144,7 @@ for rel, (rec, s) in records.items():
         elif H.unescape(text).strip() != want: fail(rel, f'static data-proof="{key}" reads {text.strip()!r}; the record says {want!r}')
         # (data-count on a data-proof figure is no longer compared with the record: it may not be there at all, see
         # check_count_not_on_proof below; NV1/PF1 make [data-count] inert, so no count-up can show an untrue number)
-    if rel == "index.html":
-        # the overture's copy (story.js derives the same words before it splits them)
-        n_all, n_ab = C["total"], C["above"]
-        story_n = {"every": "every one of " + words(n_all) if n_ab == n_all else words(n_ab) + " of " + words(n_all),
-                   "tally": capw(words(n_ab)) + " for " + words(n_all) + ".", "lifecycle": str(rec.get("lifecycle") or "")}
-        for tag, text in re.findall(r'(<[a-z]+\b[^>]*\sdata-story-n="[^"]*"[^>]*>)([^<]*)<', s):
-            key = re.search(r'\sdata-story-n="([^"]*)"', tag)[1]
-            as_ = (re.search(r'\sdata-story-as="([^"]*)"', tag) or [None, None])[1]
-            want = story_n.get(key) if key in story_n else derived(key, as_)
-            if want is None: fail(rel, f'unknown data-story-n="{key}"')
-            elif H.unescape(text).strip() != want: fail(rel, f'static data-story-n="{key}" reads {text.strip()!r}; the record says {want!r}')
+    if rel == "index.html":  # the list readers without JavaScript get (a <noscript> list in #lifecycles since 15 Dec 2026)
         rows = [tuple(H.unescape(c).strip() for c in r) for r in re.findall(r'<li><b>([^<]*)</b><span>([^<]*)</span><span>([^<]*)</span></li>', s.split('class="proof-list"', 1)[-1].split("</ol>", 1)[0])]
         want_rows = [(field(x, "day"), field(x, "value") + " " + unit, field(x, "regime")) for x in S]
         if rows != want_rows: fail(rel, "the no-JS session list (.proof-list) differs from #oxa-sessions:", rows[:3], "...")
@@ -167,7 +160,7 @@ for rel, (rec, s) in records.items():
 
 # ---- round-1 guards (v2). One function per check; each names the page and the offending values when it fails. ----
 def counts_of(rec):
-    """the record's counts, by the rule proof.js, story.js and the block above apply"""
+    """the record's counts, by the rule proof.js and the block above apply"""
     S, floor = rec.get("sessions") or [], rec.get("floor") or 0
     field = lambda x, k: str(x.get(k) or "").strip()
     conf = lambda x: bool(re.search(r"confirm", field(x, "confirmation"), re.I)) and not re.search(r"pending|awaiting|unconfirm|^not\b", field(x, "confirmation"), re.I)
@@ -357,20 +350,16 @@ def check_has_regions():
 
 
 def check_figure_labels():
-    """Every 'Fig. N', 'Table N' and 'Plate N' label is unique on each hand-written page: its visible text, the captions
-    its scripts draw from data-*-label attributes, and for the home page the overture's own captions (story.js
-    label() strings). Research and blog pages keep their own numbering and are not checked."""
+    """Every 'Fig. N', 'Table N' and 'Plate N' label is unique on each hand-written page: its visible text and the
+    captions its scripts draw from data-*-label attributes. Research and blog pages keep their own numbering and are
+    not checked. (Until 15 Dec 2026 the home page's overture drew captions of its own from story.js, which counted
+    here; boundary.js, the drawing that replaced it, writes no numbered label: check_security_drawing reads its words.)"""
     LABEL = re.compile(r"\b(Fig\.|Table|Plate)\s+(\d+(?:\.\d+)?)")
     key = lambda kind, n: kind + " " + ".".join(str(int(x)) for x in n.split("."))
-    story = (ROOT / "assets/js/story.js").read_text(encoding="utf-8")
-    story = re.sub(r"/\*.*?\*/", " ", story, flags=re.S)
-    story = re.sub(r"(?m)(^|[\s;{}(),])//.*$", r"\1", story)
-    story_caps = [re.sub(r"<[^>]+>", "", m[2]) for m in re.finditer(r"(['\"`])((?:\\.|(?!\1).)*?)\1", story, re.S) if LABEL.search(re.sub(r"<[^>]+>", "", m[2]))]
     for rel in HAND:
         s = (ROOT / rel).read_text(encoding="utf-8")
         body = re.sub(r"<head\b.*?</head>|<(title|desc)\b.*?</\1>", " ", s, flags=re.S | re.I)
         sources = [("text", visible(body))] + [("attr " + a, H.unescape(v)) for a, v in re.findall(r"\s(data-[\w-]*label)=\"([^\"]*)\"", s)]
-        if rel == "index.html": sources += [("story.js", t) for t in story_caps]
         seen = {}
         for where, text in sources:
             for m in LABEL.finditer(text):
@@ -446,8 +435,10 @@ def check_hover_guard():
 
 
 SITE_CSS_BUDGET = 40000   # gzip -9: site.css after the r2 split (~36.5 KB) plus ~10% (66,000 while it held the instruments)
-PAGE_CSS_BUDGET = 85000   # gzip -9: every stylesheet one page links (Home, all five instruments + home.css: ~82.3 KB in r2)
-WEIGHT = {"assets/css/site.css": SITE_CSS_BUDGET, "index.html scripts": 151000}  # gzip -9 bytes
+# 15 Dec 2026: the overture left Home (overture.css 8,018 B, story.js 45,157 B, loader.js) and boundary.js came (9,211 B),
+# so the two page budgets follow the page down instead of leaving the old room open: the heaviest page's size + ~10%
+PAGE_CSS_BUDGET = 74000   # gzip -9: every stylesheet one page links (Home, four instrument sheets + home.css: 67,501 B; was 85,000 with overture.css)
+WEIGHT = {"assets/css/site.css": SITE_CSS_BUDGET, "index.html scripts": 80000}  # gzip -9 bytes (Home's six scripts: 73,005 B; was 151,000 with story.js)
 # v2x (30 Oct): each page group styles its own pages in assets/css/<group>.css (loaded after site.css on those pages
 # only) and keeps page-only behaviour in its own assets/js/<name>.js; each file has its own budget, and so does every page.
 GROUPS = ("home", "proof", "platform", "research", "company", "blog")
@@ -455,22 +446,28 @@ GROUP_CSS = [f"assets/css/{g}.css" for g in GROUPS]
 GROUP_CSS_BUDGET = 12000   # gzip -9 bytes per group stylesheet
 # v2x r2 (system, perf): the five instrument regions left site.css for their own sheets, linked after site.css and before
 # the group's sheet only on the pages that draw them, so the other pages no longer wait for ~29 KB they never use.
-INSTRUMENT_CSS = {"overture": "overture.css", "swarm": "swarm.css", "ledger": "ledger.css", "arch": "arch.css", "proof": "proofchart.css"}
+INSTRUMENT_CSS = {"swarm": "swarm.css", "ledger": "ledger.css", "arch": "arch.css", "proof": "proofchart.css"}
 # hc5 (integrate): Home §02 draws Platform's plate (still), not the explorer, and no longer starts arch.js; it still links
 # arch.css (scoped to the explorer: styles nothing on Home), because dropping that sheet cost Lighthouse's simulated mobile
 # FCP one round trip (96 -> 95 on 3 of 3 runs, the observed paint earlier): keep it until a change holds the score.
 # hc11 (integrate): §02 left Home, so the sheet styles nothing there at all; dropped with this entry and measured again
 # (Home mobile, interleaved, 3 runs each on the same tree): FCP 1,814 -> 1,958 ms and 96 -> 95 on 3 of 3, so it stays
-INSTRUMENT_PAGES = {"index.html": ["overture", "swarm", "ledger", "arch", "proof"], "platform.html": ["swarm", "arch"],
+# 15 Dec 2026: the overture's sheet left with the overture (the security section is styled in home.css)
+INSTRUMENT_PAGES = {"index.html": ["swarm", "ledger", "arch", "proof"], "platform.html": ["swarm", "arch"],
                     "evidence.html": ["proof"], "trust.html": ["ledger"]}
 INSTRUMENT_BUDGET = 8500   # gzip -9 bytes per instrument sheet (the largest, arch.css, is 7,558 at the split)
 REGION_CSS = ["assets/css/site.css"] + [f"assets/css/{f}" for f in INSTRUMENT_CSS.values()]
 def region_text():
     return "\n".join((ROOT / rel).read_text(encoding="utf-8") for rel in REGION_CSS if (ROOT / rel).is_file())
 PAGE_JS_BUDGET = 8000      # gzip -9 bytes per page-only script (access.js, company.js, any new one)
-SHARED_JS = {"site.js", "loader.js", "story.js", "swarm.js", "ledger.js", "chain.js", "arch.js", "lane.js", "proof.js", "gap.js", "figure.js", "blog.js",
+# a page-only script that is its page's one drawing and needs more than the common budget, by name, with its own limit
+# (its size when it was let in + ~10%). boundary.js is Home's security drawing: one canvas, five steps, the simulation
+# and its words; 9,211 B on 15 Dec 2026 as the page was finished (8,578 B at its first measure that day). It is not a
+# shared instrument (no other page loads it), so it is not in SHARED_JS.
+PAGE_JS_OWN = {"boundary.js": 10100}
+SHARED_JS = {"site.js", "swarm.js", "ledger.js", "chain.js", "arch.js", "lane.js", "proof.js", "gap.js", "figure.js", "blog.js",
              "afterpaint.js"}  # v2x r3 (system): the after-paint starter, a shared module (Lifecycles now; any page may use it)
-PAGE_SCRIPTS_BUDGET = 151000  # gzip -9 bytes: the scripts any one page loads (index.html's budget, for every page)
+PAGE_SCRIPTS_BUDGET = 80000   # gzip -9 bytes: the scripts any one page loads (index.html's budget, for every page; Platform loads 71,451)
 FIRST_WINDOW = 10 * 1460      # bytes: Lighthouse's simulated initial congestion window (hc5: Home's document must fit it)
 FIRST_WINDOW_STD = 220        # bytes: serve.py's status line and standard headers (Server, Date, Content-*, Vary, Last-Modified: 209 at hc5)
 
@@ -486,9 +483,9 @@ def script_srcs(html):
 
 
 def check_weight():
-    """Transfer weight cannot grow unnoticed while the CSS split is deferred: gzip -9 of site.css <= 66,000 bytes and the
-    sum of gzip -9 over the scripts index.html loads (<script src>) <= 151,000 bytes: 59,799 and 137,253 at 1a6b9fb,
-    plus 10% (director's test list; _cross 'rejected': the split is deferred). A page's scripts are its <script src>
+    """Transfer weight cannot grow unnoticed: gzip -9 of site.css within its budget and the sum of gzip -9 over the
+    scripts index.html loads (<script src>) <= 80,000 bytes (73,005 on 15 Dec 2026, plus ~10%; it was 151,000 while the
+    overture's story.js was one of them: 137,253 at 1a6b9fb plus 10%, the director's test list). A page's scripts are its <script src>
     tags plus the ones a tag names in data-after-paint (home.js starts those after the first paint; v2x, 30 Oct). hc5:
     Home's first response (gzip-6 body + headers) fits Lighthouse's first TCP window, 14,600 B."""
     import gzip
@@ -511,7 +508,7 @@ def check_weight():
     js = {u: gz(u) for u in srcs if (ROOT / u).is_file()}
     total = sum(js.values())
     if total > WEIGHT["index.html scripts"]:
-        fail("index.html", f"weight: its {len(js)} scripts are {total:,} bytes gzipped; budget {WEIGHT['index.html scripts']:,} (1a6b9fb's 137,253 + 10%):",
+        fail("index.html", f"weight: its {len(js)} scripts are {total:,} bytes gzipped; budget {WEIGHT['index.html scripts']:,} (73,005 on 15 Dec 2026 + ~10%):",
              ", ".join(f"{Path(u).name} {n:,}" for u, n in sorted(js.items(), key=lambda kv: -kv[1])))
     for rel in GROUP_CSS:
         if not (ROOT / rel).is_file(): fail(rel, "weight: the page group's stylesheet is missing")
@@ -521,8 +518,10 @@ def check_weight():
         if n > GROUP_CSS_BUDGET: fail(f"assets/css/{f.name}", f"weight: gzip {n:,} bytes; budget {GROUP_CSS_BUDGET:,} per page group stylesheet")
     for f in sorted((ROOT / "assets/js").glob("*.js")):
         if f.name in SHARED_JS: continue
-        n = gz(f"assets/js/{f.name}")
-        if n > PAGE_JS_BUDGET: fail(f"assets/js/{f.name}", f"weight: gzip {n:,} bytes; budget {PAGE_JS_BUDGET:,} per page-only script")
+        n = gz(f"assets/js/{f.name}"); lim = PAGE_JS_OWN.get(f.name, PAGE_JS_BUDGET)
+        if n > lim: fail(f"assets/js/{f.name}", f"weight: gzip {n:,} bytes; budget {lim:,} " + ("(its own entry in PAGE_JS_OWN)" if f.name in PAGE_JS_OWN else "per page-only script"))
+    for name in PAGE_JS_OWN:  # an entry outlives its script: the room it kept open must not pass to another file unseen
+        if not (ROOT / "assets/js" / name).is_file() or name in SHARED_JS: fail(f"assets/js/{name}", "weight: PAGE_JS_OWN names a script that is gone (or is now shared): drop its entry")
     for rel in pages:
         h = (ROOT / rel).read_text(encoding="utf-8")
         base = Path(rel).parent
@@ -547,16 +546,60 @@ def check_weight():
              f"Lighthouse's first TCP window is {FIRST_WINDOW:,} B: past it Home's first paint pays a round trip (move weight out of the document)")
 
 
-def check_story_fallback():
-    """story.js's fallback table (used only when #oxa-sessions cannot be read) is the record too: its regime literal
-    (/'([PD]{10})'.split/) equals the record's regimes in order (D15; figure.js may hold none: research09_regimes)."""
-    if not RECORD: fail("story_fallback: no #oxa-sessions record"); return
-    want = counts_of(RECORD)["regimes"].upper()
-    js = (ROOT / "assets/js/story.js").read_text(encoding="utf-8")
-    lits = re.findall(r"'([PD]{%d})'\.split" % len(want), js, re.I)
-    if not lits: fail("assets/js/story.js", f"story_fallback: no fallback regime literal of {len(want)} P/D letters followed by .split (the record has {len(want)} sessions)")
-    for lit in lits:
-        if lit.upper() != want: fail("assets/js/story.js", f"story_fallback: the fallback literal {lit!r} differs from the record {want!r}")
+def check_security_drawing():
+    """Home's security drawing (section#security, 15 Dec 2026) is whole without its script and says what it is.
+    boundary.js draws it on a canvas and opens one step at a time; without JavaScript, or when the script does not load,
+    the reader gets the markup as it stands, so the markup must be complete: five steps (ol.sec-steps > li), numbered
+    01 to 05 in order, each with a title (h3 > .sec-n + .sec-t) and a sentence (p), none carrying `hidden`; the still
+    drawing (img.sec-still) is a file that exists and has its size in the markup (no layout shift); the canvas is hidden
+    from assistive technology and the figure has a text alternative: an aria-label, and under the plate the layers in
+    words (p.sec-layers: shown where the drawing does not run, read by a screen reader where it does). The claims rule: the drawing is a schematic (its
+    counts and timings are its own, not measurements), so its caption keeps the word "Schematic" (figcaption.sec-cap,
+    once, in text every reader gets). No dead control: the pause button ships `hidden` (boundary.js shows it when it
+    runs). The words on the canvas are the page's words: every layer name in boundary.js's NAMES is in the figure's
+    text alternative (the list a screen reader gets), so the drawing never names a layer the page does not; and
+    index.html lists boundary.js among the scripts home.js starts."""
+    rel = "index.html"
+    s = (ROOT / rel).read_text(encoding="utf-8")
+    sec = chapter_by_id(s, "security")
+    if not sec: fail(rel, "security_drawing: no section#security"); return
+    if not re.match(r'<section\b[^>]*\sdata-n="01"', sec): fail(rel, "security_drawing: #security is not chapter 01 (data-n)")
+    if not re.search(r'<div class="sec-pin"[^>]*\sdata-boundary[\s>]', sec): fail(rel, "security_drawing: no .sec-pin[data-boundary] (what boundary.js looks for)")
+    ol = re.search(r'<ol class="sec-steps">(.*?)</ol>', sec, re.S)
+    lis = re.findall(r"<li\b([^>]*)>(.*?)</li>", ol[1], re.S) if ol else []
+    if len(lis) != 5: fail(rel, f"security_drawing: {len(lis)} steps in ol.sec-steps; the section tells five")
+    for k, (attrs, body) in enumerate(lis, 1):
+        m = re.fullmatch(r'\s*<h3\b[^>]*><span class="sec-n"[^>]*>(\d\d)</span><span class="sec-t">(.*?)</span></h3><p>(.*?)</p>\s*', body, re.S)
+        if not m: fail(rel, f"security_drawing: step {k} is not h3 > .sec-n + .sec-t, then one p:", body[:90]); continue
+        if m[1] != f"{k:02d}": fail(rel, f"security_drawing: step {k} is numbered {m[1]}")
+        if len(plain(m[2])) < 8 or len(plain(m[3])) < 30: fail(rel, f"security_drawing: step {k} has no title or no sentence:", plain(m[2]), "/", plain(m[3])[:60])
+        if re.search(r"\shidden(?=[\s=>]|$)", attrs): fail(rel, f"security_drawing: step {k} is hidden in the markup (the page without the script must show all five)")
+    cap = re.search(r'<figcaption class="sec-cap">(.*?)</figcaption>', sec, re.S)
+    if not cap: fail(rel, "security_drawing: the drawing has no caption (figcaption.sec-cap)")
+    else:
+        n = len(re.findall(r"\bSchematic\b", plain(re.sub(r"<button\b.*?</button>", " ", cap[1], flags=re.S))))
+        if n != 1: fail(rel, f"security_drawing: the caption says 'Schematic' {n} times; exactly once (the drawing's counts and timings are its own, not measurements)")
+        btn = re.search(r"<button\b[^>]*\sdata-boundary-motion\b[^>]*>", cap[1])
+        if not btn: fail(rel, "security_drawing: no pause control (button[data-boundary-motion]) in the caption (a moving drawing needs one: WCAG 2.2.2)")
+        elif not re.search(r"\shidden(?=[\s>])", btn[0]): fail(rel, "security_drawing: the pause control does not ship `hidden` (a dead button without JavaScript)")
+    still = re.search(r'<img class="sec-still"[^>]*>', sec)
+    src = (re.search(r'\ssrc="([^"]+)"', still[0]) or [None, ""])[1] if still else ""
+    if not still or not src or not (ROOT / src).is_file(): fail(rel, f"security_drawing: the still drawing (img.sec-still) is missing or its file is ({src or 'no src'})")
+    elif not re.search(r'\swidth="\d+"', still[0]) or not re.search(r'\sheight="\d+"', still[0]): fail(rel, "security_drawing: img.sec-still has no width/height (the plate would shift when it loads)")
+    if not re.search(r'<canvas class="sec-cv"[^>]*\saria-hidden="true"', sec): fail(rel, "security_drawing: canvas.sec-cv is not aria-hidden (its text alternative is the figure's)")
+    fig = re.search(r'<figure class="sec-fig"[^>]*\saria-label="([^"]{40,})"', sec)
+    alt = re.search(r'<figure class="sec-fig".*?<p class="sec-layers">(.*?)</p>.*?</figure>', sec, re.S)
+    if not fig or not alt: fail(rel, "security_drawing: the figure needs an aria-label and, in it, the layers in words (p.sec-layers: the drawing's text alternative)")
+    if "assets/js/boundary.js" not in [u.split("?")[0].lstrip("/") for u in script_srcs(s)]: fail(rel, "security_drawing: index.html does not list assets/js/boundary.js (data-after-paint)")
+    js_file = ROOT / "assets/js/boundary.js"
+    if not js_file.is_file(): fail("assets/js/boundary.js", "security_drawing: missing"); return
+    names = re.search(r"\bconst NAMES = \[(.*?)\];", js_file.read_text(encoding="utf-8"), re.S)
+    drawn = re.findall(r"'([^']+)'", names[1]) if names else []
+    if len(drawn) != 8: fail("assets/js/boundary.js", f"security_drawing: expected the eight layer names in `const NAMES = [...]`, found {len(drawn)} (re-read this guard if the script changed how it names them)")
+    elif alt:
+        said = plain(alt[1]).lower()
+        gone = [n for n in drawn if n.lower() not in said]
+        if gone: fail(rel, f"security_drawing: boundary.js writes {gone} on the canvas, but the figure's text alternative does not name them (the drawing's words are the page's words)")
 
 
 COST_DEFS = ["working capital", "credit exposure", "routing, reconciliation", "oversight, operations"]
@@ -671,7 +714,12 @@ def check_chrome_sync():
     """Every page carries index.html's chrome (v2x, 30 Oct): the bar, the menu sheet and the footer, identical apart
     from the current-page marks, the paper pages' 'nav--solid' start and the link prefix. The six other hand-written
     pages keep hand copies and the generators copy index.html: a page whose chrome drifts fails here. Each page also
-    names itself in <body data-page> and loads its page group's stylesheet right after site.css."""
+    names itself in <body data-page> and loads its page group's stylesheet right after site.css.
+    15 Dec 2026: Home opens on paper now, so index.html itself starts `nav nav--solid` (the generators write `nav` for
+    their dark-start pages). The start state is checked on every page: a page that opens dark (<body
+    data-nav="dark-start">) starts `<header class="nav">` (paper text over its dark first band), every other page
+    `<header class="nav nav--solid">` (ink on a paper ground). The wrong one is a bar that cannot be read until site.js
+    runs, and never without JavaScript (.nav alone is paper text with no ground)."""
     idx = (ROOT / "index.html").read_text(encoding="utf-8")
     n0, f0 = NAV_RE.search(idx), FOOT_RE.search(idx)
     if not n0 or not f0: fail("index.html", "chrome_sync: no nav/menu or footer block in index.html"); return
@@ -684,6 +732,10 @@ def check_chrome_sync():
         if not n or chrome_norm(n.group(0), rel) != chrome_norm(n0.group(0), "index.html"): fail(rel, "chrome_sync: the nav or menu sheet differs from index.html's")
         if not f or chrome_norm(f.group(0), rel) != chrome_norm(f0.group(0), "index.html"): fail(rel, "chrome_sync: the footer differs from index.html's")
         if not re.search(r'<body\b[^>]*\sdata-page="[\w-]+"', s): fail(rel, "chrome_sync: <body> has no data-page")
+        start = (re.search(r'<header class="(nav[^"]*)">', s) or [None, None])[1]
+        opens_dark = bool(re.search(r'<body\b[^>]*\sdata-nav="dark-start"', s))
+        if start != ("nav" if opens_dark else "nav nav--solid"):
+            fail(rel, f"chrome_sync: the bar starts as class={start!r} on a page that opens {'dark' if opens_dark else 'on paper'}; want {'nav' if opens_dark else 'nav nav--solid'!r} (readable at the first paint and without JavaScript)")
         g = want.get(rel) or ("research" if rel.startswith("research/") else "blog" if rel.startswith("blog/") else None)
         if g:
             names = [Path(x).name for x in re.findall(r'<link rel="stylesheet" href="([^"]+)">', s)]
@@ -913,7 +965,7 @@ def check_heads():
 
 
 
-OFFSCREEN_CHROME = (".loader", ".nav", "view-transition", ".is-landing", "html[data-jump", ".skip")  # not inside a band
+OFFSCREEN_CHROME = (".nav", "view-transition", ".is-landing", "html[data-jump", ".skip")  # not inside a band (the loader left the site on 15 Dec 2026)
 # a featureless last compound ('> :not(.x)') names no element the pause can list: the children it reaches, by class
 OFFSCREEN_CHILDREN = {"lt-rec": {"lt-meta", "lt-ev", "lt-sub", "lt-t"}}  # ledger.js record(): meta, ev, sub, t (and the line)
 
@@ -923,7 +975,7 @@ def check_offscreen_pause():
     main's bands and the footer). Since award a1 the pause names the animated elements instead of `*` (the toggle then
     restyles a handful of elements, not ~1,200), so each animated selector's last compound must share a class with the
     pause list (for ::before / ::after, with that pseudo-element's list; a bare element type, with a 'class type' entry
-    whose class the selector names). The chrome (loader, nav, view transitions, landings) is outside every band."""
+    whose class the selector names). The chrome (nav, view transitions, landings) is outside every band."""
     sheets = REGION_CSS + GROUP_CSS + ["assets/css/notfound.css"]
     strip = lambda css: re.sub(r"/\*.*?\*/", " ", css, flags=re.S)
     site = strip((ROOT / "assets/css/site.css").read_text(encoding="utf-8"))
@@ -1192,7 +1244,7 @@ def check_hedges():
 
 GUARDS = [check_count_not_on_proof, check_count_static_final, check_regime_split, check_research09_regimes, check_has_guard,
           check_has_regions, check_figure_labels, check_blog_placeholder, check_proof_plate, check_table_th,
-          check_hover_guard, check_weight, check_story_fallback, check_cost_definitions, check_platform04, check_chrome_sync,
+          check_hover_guard, check_weight, check_security_drawing, check_cost_definitions, check_platform04, check_chrome_sync,
           check_headers, check_csp_markup, check_footer, check_landmarks, check_heads, check_decisions, check_offscreen_pause,
           check_cost_gone_contrast, check_close_globe, check_scenes, check_turn, check_hedges]
 only = next((a.split("=", 1)[1] for a in sys.argv[1:] if a.startswith("--only=")), None)
