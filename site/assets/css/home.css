@@ -421,7 +421,9 @@ body[data-page="home"] .nw .hero-video.is-playing .hv-cap { margin-top: .75rem; 
     body[data-page="home"] .nw:not(.is-off) .nw-beats > li:nth-child(3) .nw-p { grid-column: 2; margin: 0 0 1.1rem; }
     body[data-page="home"] .nw:not(.is-off) .nw-beats > li:nth-child(2) h3 { max-width: 9.5ch; }
     body[data-page="home"] .nw:not(.is-off) .nw-beats > li:nth-child(2) { width: min(40rem, 46%); }
-    body[data-page="home"] .nw:not(.is-off) .nw-beats > li:nth-child(4) { left: auto; right: calc(var(--gutter) + 5rem); width: min(34rem, 40%); top: calc(var(--nav-h) + clamp(1.5rem, 6svh, 4rem)); translate: none; }
+    body[data-page="home"] .nw:not(.is-off) .nw-beats > li:nth-child(4) { left: auto; right: calc(var(--gutter) + 5rem); width: min(46rem, 44%); top: calc(var(--nav-h) + clamp(1.5rem, 6svh, 4rem)); translate: none; }
+    body[data-page="home"] .nw:not(.is-off) .nw-beats > li:nth-child(4) h3 { white-space: nowrap; }
+    body[data-page="home"] .nw:not(.is-off) .nw-beats > li:nth-child(4) .nw-p { max-width: 34rem; }
     body[data-page="home"] .nw:not(.is-off) .nw-beats > li:nth-child(5) { top: calc(var(--nav-h) + clamp(1.5rem, 7svh, 4.5rem)); translate: none; }
   }
 }
