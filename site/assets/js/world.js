@@ -441,7 +441,7 @@ async function boot() {
   };
 
   // machines: seven to a lane, right of its rail, each under its own lamp; a signal bar on each plate
-  const leds = boxes(NM, 0, true), bars = boxes(NM, 0, true), stubs = boxes(NM, 0, true), lamps = boxes(NM * 2, 0, true);
+  const leds = boxes(NM, 0, true), bars = boxes(NM, 0, true), stubs = boxes(NM, 0, true), NR = 11, lamps = boxes(NM * 2 + NR * 2, 0, true);
   const mods = { tint(i, c, k) { const o = i * 4; modCol.array[o] = c.x; modCol.array[o + 1] = c.y; modCol.array[o + 2] = c.z; modCol.array[o + 3] = k; }, done() { modCol.needsUpdate = true; } };
   const ledK = new Float32Array(NM), ledS = new Float32Array(NM);                          // each machine: how lit, and how long since its action arrived
   const LAMP = lin(C.lamp);
@@ -450,6 +450,11 @@ async function boot() {
     stubs.put(i, x - 0.98, 0.01, z, 0.46, 0.008, 0.03); stubs.tint(i, lin('#F2A94A'), 0.5);
     lamps.put(i, x, 3.3, z + 0.2, 0.62, 0.02, 0.05); lamps.tint(i, LAMP, 2.6);
     lamps.put(NM + i, x, 5.3, z + 0.2, 0.006, 4.0, 0.006); lamps.tint(NM + i, LAMP, 0.05);  // and the line it hangs on
+  }
+  for (let k = 0; k < NR; k++) {                                                                       // the same lamps hang along the record
+    const z = REC.z0 - 1.5 - k * 5, j = NM * 2 + k;
+    lamps.put(j, REC.x + 0.9, 3.1, z, 0.05, 0.02, 0.9); lamps.tint(j, LAMP, 2.6);
+    lamps.put(j + NR, REC.x + 0.9, 5.1, z, 0.006, 4.0, 0.006); lamps.tint(j + NR, LAMP, 0.05);
   }
   lamps.done();
   // each opening is lit green from inside its jambs (the light stands back when the camera walks through)
