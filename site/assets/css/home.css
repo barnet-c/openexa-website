@@ -343,14 +343,15 @@ body[data-page="home"] .nw-layers { max-width: 62ch; margin-top: clamp(2rem, 5vh
   body[data-page="home"] .nw-rail button { display: flex; align-items: center; justify-content: flex-end; gap: .625rem; min-width: 2.75rem; min-height: 2.75rem; padding: 0 .5rem; font: 400 var(--fs-label)/1 var(--mono); letter-spacing: .1em; color: rgba(245, 242, 236, .46); cursor: pointer; transition: color .3s var(--ease-out); }
   body[data-page="home"] .nw-rail button::after { content: ""; width: .75rem; height: var(--hair); background: currentColor; transition: width .4s var(--ease-out); }
   body[data-page="home"] .nw-rail li.is-on button { color: var(--signal-bright); } body[data-page="home"] .nw-rail li.is-on button::after { width: 2rem; }
-  body[data-page="home"] .nw:not(.in-story) .nw-rail { visibility: hidden; }
+  body[data-page="home"] .nw:not(.in-story) .nw-rail { pointer-events: none; } body[data-page="home"] .nw.is-on .nw-rail:focus-within { opacity: 1; }
   @media (hover: hover) { body[data-page="home"] .nw-rail button:hover { color: var(--paper); } }
   body[data-page="home"] .nw:not(.is-off) .nw-foot { display: flex; align-items: center; justify-content: space-between; gap: 1rem; position: absolute; left: var(--gutter); right: var(--gutter); bottom: clamp(.75rem, 2.2vh, 1.25rem); font: 400 var(--fs-label)/1 var(--mono); letter-spacing: .08em; color: rgba(245, 242, 236, .56); }
   body[data-page="home"] .nw-motion { min-height: 2rem; padding: 0 .25rem; font: inherit; letter-spacing: inherit; color: rgba(245, 242, 236, .78); text-decoration: underline dotted; text-decoration-thickness: var(--hair); text-underline-offset: .3em; cursor: pointer; }
   @media (hover: hover) { body[data-page="home"] .nw-motion:hover { color: var(--paper); } }
   body[data-page="home"] .nw-cue { display: inline-flex; align-items: center; gap: .625rem; text-transform: uppercase; letter-spacing: .16em; transition: opacity .4s var(--ease-out); }
   body[data-page="home"] .nw-cue::after { content: ""; width: 2.5rem; height: var(--hair); background: currentColor; transform-origin: left; animation: nw-cue 2.4s var(--ease-out) infinite; }
-  body[data-page="home"] .nw.in-story .nw-cue, body[data-page="home"] .nw:is(.is-paused, .is-calm) .nw-cue::after { opacity: 0; animation: none; }
+  body[data-page="home"] .nw:not(.at-top) .nw-cue { opacity: 0; } body[data-page="home"] .nw:is(.is-paused, .is-calm, :not(.at-top)) .nw-cue::after { animation: none; }
+  body[data-page="home"] .nw-foot { transition: opacity .4s var(--ease-out); } body[data-page="home"] .nw.is-out .nw-foot { opacity: 0; visibility: hidden; transition: opacity .4s var(--ease-out), visibility 0s .4s; }
   /* the nav over the room: no bar, the room runs up behind it */
   :root:not(.nw-left) body[data-page="home"]:has(.nw:not(.is-off)) .nav:not(.nav--menu) { background: linear-gradient(180deg, rgba(4, 7, 6, .78), rgba(4, 7, 6, 0)); border-bottom-color: transparent; color: var(--paper); --accent: var(--signal-bright); --nav-line: rgba(245, 242, 236, .16); --nav-fill: rgba(245, 242, 236, .62); }
   :root:not(.nw-left) body[data-page="home"]:has(.nw:not(.is-off)) .nav .brand .mark { color: var(--paper); }
