@@ -32,8 +32,8 @@ const KEYS = [
   [1.00, [-17.0, 23.0, 108.0], [0.0, 0.0, 38.0], 38],        // up and back: the whole field, the hall, the boundary beyond it
   [2.00, [-5.8, 2.1, 16.5], [0.5, 2.75, 0.0], 30],            // down to the gate
   [2.35, [0.0, 1.75, 8.0], [0.0, 1.6, -8.0], 34],            // square to the gate
-  [2.60, [0.0, 1.6, 1.8], [0.0, 1.45, -14.0], 36],           // in its mouth
-  [2.78, [0.0, 1.6, -2.4], [0.3, 2.0, -14.0], 37],           // inside: the court between the hall and the boundary
+  [2.60, [0.0, 1.6, 1.8], [0.0, 1.45, -14.0], 44],           // in its mouth
+  [2.78, [-0.6, 1.5, -2.0], [0.3, 1.4, -14.0], 54],          // inside: the court between the hall and the boundary, the wall already whole
   [3.00, [-1.8, 1.35, -2.4], [0.5, 1.35, -14.0], 56],        // the boundary, whole: five openings in one wall, seen level (the picture is shifted down under the words, so its uprights stay upright)
   [3.30, [0.0, 1.5, -10.5], [0.0, 1.4, -22.0], 37],          // to the middle opening
   [3.44, [0.0, 1.5, -13.0], [0.0, 1.3, -24.0], 37],
@@ -493,12 +493,12 @@ async function boot() {
       const cyc = Math.floor((t - i * SD) / SPER), k = cyc * NS + i, a = t - i * SD - cyc * SPER;       // a: this slip's age
       const kind = i % 3, hero = kind === 2, rej = kind === 1, dimK = kind === 0 ? 0.3 : 1;
       const lane = hero ? HL : [0, 1, 3, 4][Math.floor(hash(k * 2.71) * 4) % 4], mod = hero ? HM : Math.floor(hash(k * 5.13) * MODS) % MODS;
-      let x = hero ? 0.34 : rej ? -0.36 : 0, y = 1.25, z = 7 - a * VS0, sx = 0.34, sy = 0.02, sz = 0.48, c = PAPERHOT, kk = sstep(0, 0.5, a) * dimK, sheet = 1, tl = 0, tk = 0;
+      let x = hero ? 0.34 : rej ? -0.36 : 0, y = 1.25, z = 7 - a * VS0, sx = 0.3, sy = 0.4, sz = 0.02, c = PAPERHOT, kk = sstep(0, 0.5, a) * dimK, sheet = 1, tl = 0, tk = 0;
       if (rej) {
         const stop = 1.95;                                                                               // stops at the door, just above the threshold
         if (a > stop) {
           z = 7 - stop * VS0; c = REJ; const b = a - stop, dn = sstep(2.7, 3.4, b);
-          y = lerp(1.25, 0.03, dn); x = lerp(x, -0.72 - hash(k * 3.3) * 0.4, dn);
+          y = lerp(1.25, 0.03, dn); x = lerp(x, -0.72 - hash(k * 3.3) * 0.4, dn); sy = lerp(0.4, 0.02, dn); sz = lerp(0.02, 0.4, dn);   // logged: it is laid down beside the door
           kk = (0.8 + 0.2 * Math.sin(b * 16) * (1 - sstep(0, 0.9, b))) * (1 - 0.82 * sstep(3.0, 4.2, b)) * (1 - sstep(8, 11, b));
           if (b < 3.0) { rejOn = 1 - sstep(2.6, 3.0, b); tagRej.set(x, y + 0.02, z); }
           if (b < 1.2) pulse = [x, z, b * 1.6, (1 - b / 1.2) * 0.9];
@@ -512,7 +512,7 @@ async function boot() {
       } else {
         if (a > tg - 0.25 && a < tg + 0.3) scanK = Math.max(scanK, (1 - Math.abs(a - tg) / 0.3) * dimK);
         if (a > tg) c = APPROVED;
-        if (a > tg && a <= tb) { const w = sstep(-1.6, -10.5, z); x = lerp(x, LANES[lane], w); y = lerp(1.25, 0.5, w); }
+        if (a > tg && a <= tb) { const w = sstep(-1.6, -10.5, z); x = lerp(x, LANES[lane], w); y = lerp(1.25, 0.5, w); sy = lerp(0.4, 0.26, w); }
         if (z > -3) { tl = Math.min(2.6, a * VS0); tk = 0.3; }
         if (a > tb) {
           const mp = modAt(lane, mod), mx = mp[0], mz = mp[1], run = (a - tb) * 4.6, len = ZB - mz, turn = 0.9, since = (run - len - turn) / 4.6;
@@ -528,7 +528,7 @@ async function boot() {
       }
       if (sheet) { const cp = camera.position; kk *= 0.07 + 0.93 * sstep(2.0, 8.5, Math.hypot(x - cp.x, y - cp.y, z - cp.z)); }
       slips.put(i, x, y, z, sx, sy, sz); slips.tint(i, c, kk);
-      trails.put(i, x, y, z + sz / 2 + tl / 2, 0.022, 0.006, Math.max(tl, 0.001)); trails.tint(i, c, tl > 0.01 ? kk * tk : 0);
+      trails.put(i, x, y, z + 0.02 + tl / 2, 0.022, 0.006, Math.max(tl, 0.001)); trails.tint(i, c, tl > 0.01 ? kk * tk : 0);
     }
     slips.done(); trails.done();
     mark.put(0, AG[0], 0.4, AG[1], 0.5, 0.03, 0.5); mark.tint(0, HOT, (1.3 + 0.5 * Math.sin(t * 2.1)) * sstep(0.3, 0.8, curS)); mark.done();
@@ -688,7 +688,7 @@ async function boot() {
     if (intro) { const d = sv - 0.45; show(intro, 1 - sstep(0.1, 0.19, Math.abs(d)), -d * lift); }
     let act = -1;
     beats.forEach((li, i) => {
-      const d = sv - (i + 1), dd = i === 4 ? Math.min(d, 0.3) : d, o = i === 4 && d > 0 ? 1 : i === 0 && d < 0 ? sstep(-0.36, -0.27, d) : 1 - sstep(0.41, 0.49, Math.abs(d));   // each line keeps its words until the next takes over
+      const d = sv - (i + 1), dd = i === 4 ? Math.min(d, 0.3) : d, o = i === 4 && d > 0 ? 1 : i === 0 && d < 0 ? sstep(-0.36, -0.27, d) : 1 - sstep(0.43, 0.5, Math.abs(d));   // each line keeps its words until the next takes over
       // each line arrives its own way: the field's rises, the Council's comes from the side the camera comes from, the
       // boundary's stands on the wall and grows as the camera walks at it, the machines' comes in from the right
       let tf = `translate3d(0,${(-dd * lift).toFixed(1)}px,0)`;
@@ -707,14 +707,14 @@ async function boot() {
     } else {
       // the words stand left of the picture, across the top at the boundary, right among the machines
       const scL = sstep(0.2, 0.45, sv) * (1 - sstep(2.45, 2.6, sv)) + k5;
-      const scR = sstep(3.45, 3.6, sv) * (1 - sstep(4.4, 4.55, sv)), right = sv > 3.45 && sv < 4.55;
+      const scR = sstep(3.36, 3.5, sv) * (1 - sstep(4.42, 4.56, sv)), right = sv > 3.36 && sv < 4.56;   // the quiet comes before the words
       devU.uSide.value = G.uQS.value = right ? -1 : 1;
-      devU.uScrim.value.set(0.1, 0.62, Math.max(0.84 * scL, 0.66 * scR, 0.5 * q0), 0);
+      devU.uScrim.value.set(0.1 + 0.12 * sstep(1.5, 1.7, sv) * (1 - sstep(2.45, 2.6, sv)), 0.62, Math.max(0.88 * scL, 0.66 * scR, 0.5 * q0), 0);   // beside the Council's wall the column is wider: no lamp pool shines through the title
       devU.uScrimT.value.set(0.56, Math.max(0.86 * k3, 0.5 * scR, 0.4 * k5));
       // the wide lines (the opening line, the first, third and last title) reach past that column: a band at their own height keeps the lights off them
       const k1 = sstep(0.6, 0.76, sv) * (1 - sstep(1.36, 1.5, sv)), k0 = 1 - sstep(0.1, 0.19, Math.abs(sv - 0.45));
       if (k5 > 0) G.uQT.value.set(-0.02, 0.97 * k5, 0.12, 0.6); else if (k3 > 0) G.uQT.value.set(1.6, 0.94 * k3, 0.16, 1.3); else if (k1 > 0) G.uQT.value.set(0, 0.92 * k1, -0.62, -0.04); else G.uQT.value.set(0.13, 0.85 * k0, -0.22, 0.2);
-      G.uQuiet.value.set(right ? 0.06 : -0.34, right ? 0.5 : 0.16, Math.max(0.9 * scL, scR, 0.82 * q0), 0.7 * q0);   // the fourth line starts at the middle: its quiet reaches further in
+      G.uQuiet.value.set(right ? 0.28 : -0.34, right ? 0.6 : 0.16, Math.max(0.9 * scL, scR, 0.82 * q0), 0.7 * q0);   // the fourth line starts at the middle: its quiet reaches further in
     }
     devU.uRail.value = portrait ? 0 : 0.8 * sstep(0.35, 0.6, sv);
     devU.uFade.value = 0.4 * sstep(5.4, 6.0, sv);
@@ -771,7 +771,7 @@ async function boot() {
     const gate = sstep(2.12, 2.36, sv) * (1 - sstep(2.8, 3.0, sv));
     let bx = 0.655, by = 0.5;                                                         // right of the words
     if (portrait) { bx = 0.5; by = lerp(0.37, 0.45, gate); }
-    else { bx = lerp(bx, 0.5, sstep(2.42, 2.62, sv)); bx = lerp(bx, 0.36, sstep(3.5, 3.78, sv)); bx = lerp(bx, 0.655, sstep(4.4, 4.75, sv)); by = lerp(0.5, 0.72, sstep(2.5, 2.9, sv) * (1 - sstep(3.3, 3.56, sv))); }   // square through the gate, the court and the opening; left of the words among the machines
+    else { bx = lerp(bx, 0.5, sstep(2.42, 2.62, sv)); bx = lerp(bx, 0.36, sstep(3.5, 3.78, sv)); bx = lerp(bx, 0.655, sstep(4.4, 4.75, sv)); by = lerp(0.5, 0.72, sstep(2.42, 2.68, sv) * (1 - sstep(3.3, 3.56, sv))); }   // square through the gate, the court and the opening; left of the words among the machines
     const fx = portrait ? 0.5 : 0.63, fy = portrait ? 0.6 : 0.47;                    // the first screen: the hall stands clear of the words
     const cx = lerp(lerp(fx, bx, e), 0.5, ex), cy = lerp(lerp(fy, by, e), 0.5, ex);
     camera.setViewOffset(W, H, (0.5 - cx) * W, (0.5 - cy) * H, W, H);

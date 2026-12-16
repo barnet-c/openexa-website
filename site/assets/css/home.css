@@ -338,6 +338,7 @@ body[data-page="home"] .nw-layers { max-width: 62ch; margin-top: clamp(2rem, 5vh
   body[data-page="home"] .nw:not(.is-off) .nw-story a { pointer-events: auto; }
   body[data-page="home"] .nw:not(.is-off) .nw-intro { position: absolute; left: var(--gutter); top: 50%; translate: 0 -50%; max-width: 13ch; font-size: clamp(2.5rem, 5.4vw, 5.25rem); line-height: 1; opacity: 0; text-shadow: 0 0 3rem rgba(5, 8, 7, .7); will-change: transform, opacity; }
   body[data-page="home"] .nw:not(.is-off) .nw-intro .ph { display: block; }
+  body[data-page="home"] .nw:not(.is-off) .nw-intro::before { content: ""; position: absolute; inset: -22% -14% -22% -30%; z-index: -1; background: radial-gradient(closest-side, rgba(4, 7, 6, .82), rgba(4, 7, 6, .6) 55%, rgba(4, 7, 6, 0)); pointer-events: none; }
   body[data-page="home"] .nw:not(.is-off) .nw-beats { display: block; margin: 0; }
   body[data-page="home"] .nw:not(.is-off) .nw-beats > li { display: block; position: absolute; left: var(--gutter); top: 50%; translate: 0 -50%; width: min(34rem, 44%); opacity: 0; will-change: transform, opacity; }
   body[data-page="home"] .nw:not(.is-off) .nw-still { display: none; }
