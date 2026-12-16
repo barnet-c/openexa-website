@@ -47,7 +47,7 @@ const KEYS = [
 const FOG = /* glsl */`uniform vec3 uFogC; uniform vec2 uFogNF; float fogF(float d){ float u = clamp((d - uFogNF.x) / (uFogNF.y - uFogNF.x), 0.0, 1.0); return 1.0 - (1.0 - u) * (1.0 - u); }`;
 const HASH = /* glsl */`float h11(float n){ return fract(sin(n * 127.1 + 311.7) * 43758.5453); }`;
 // the quiet space the words stand in: light under the text column stands down (in the scene, before the lens)
-const QUIET = /* glsl */`uniform vec4 uQuiet; uniform vec2 uView; uniform float uQS; float quiet(){ vec2 n = gl_FragCoord.xy / uView * 2.0 - 1.0; return 1.0 - uQuiet.z * (1.0 - smoothstep(uQuiet.x, uQuiet.y, n.x * uQS)) * mix(1.0, smoothstep(-0.3, 0.05, n.y), step(uQS, 0.0)) - uQuiet.w * (1.0 - smoothstep(-0.62, -0.05, n.y)); }`;
+const QUIET = /* glsl */`uniform vec4 uQuiet, uQT; uniform vec2 uView; uniform float uQS; float quiet(){ vec2 n = gl_FragCoord.xy / uView * 2.0 - 1.0; return 1.0 - max(uQuiet.z * (1.0 - smoothstep(uQuiet.x, uQuiet.y, n.x * uQS)) * mix(1.0, smoothstep(-0.3, 0.05, n.y), step(uQS, 0.0)), uQT.y * (1.0 - smoothstep(uQT.x, uQT.x + 0.18, n.x)) * smoothstep(uQT.z - 0.1, uQT.z + 0.03, n.y) * (1.0 - smoothstep(uQT.w - 0.03, uQT.w + 0.1, n.y))) - uQuiet.w * (1.0 - smoothstep(-0.62, -0.05, n.y)); }`;
 
 // the library's evaluation is one task; the room is then built in short slices, so the page stays responsive throughout
 if (host) setTimeout(() => { boot().catch(() => { host.classList.add('is-off'); host.classList.remove('is-live', 'is-on'); document.documentElement.classList.remove('nw-over'); }); }, 0);
@@ -78,7 +78,7 @@ async function boot() {
   const camera = new THREE.PerspectiveCamera(28, 1.6, 0.12, 420);
   const G = {                                                   // read by every material
     uTime: { value: 0 }, uCam: { value: new THREE.Vector3() }, uFogC: { value: lin('#020403') }, uFogNF: { value: new THREE.Vector2(34, 170) },
-    uPx: { value: 1600 }, uFocus: { value: 30 }, uAp: { value: 0.03 }, uPtr: { value: new THREE.Vector4(0, 0, 0, 0) }, uBig: { value: 0 }, uWake: { value: 99 }, uQuiet: { value: new THREE.Vector4(-0.3, 0.25, 0, 0) }, uQS: { value: 1 }, uView: { value: new THREE.Vector2(1, 1) },
+    uPx: { value: 1600 }, uFocus: { value: 30 }, uAp: { value: 0.03 }, uPtr: { value: new THREE.Vector4(0, 0, 0, 0) }, uBig: { value: 0 }, uWake: { value: 99 }, uQuiet: { value: new THREE.Vector4(-0.3, 0.25, 0, 0) }, uQT: { value: new THREE.Vector4(0, 0, 0, 0) }, uQS: { value: 1 }, uView: { value: new THREE.Vector2(1, 1) },
   };
   const GREEN = lin(C.green), HOT = lin(C.hot), AGENT = lin(C.agent), PAPER = lin(C.paper);
   const u = (o) => Object.assign({}, G, o);
@@ -136,7 +136,7 @@ async function boot() {
   await slice();
   // ---------------------------------------------------------------- agents: tens of thousands of lights in ranks, one draw (and one for the floor's image)
   const pointsVS = (body) => /* glsl */`
-    uniform float uTime, uPx, uFocus, uAp, uMirror, uK, uBig, uWake, uQS; uniform vec3 uCam; uniform vec4 uPtr, uQuiet; ${FOG} ${HASH}
+    uniform float uTime, uPx, uFocus, uAp, uMirror, uK, uBig, uWake, uQS; uniform vec3 uCam; uniform vec4 uPtr, uQuiet, uQT; ${FOG} ${HASH}
     varying float vA, vB; varying vec3 vC;
     void finish(vec3 p, float size0, float bright, vec3 colr){
       if (uMirror > 0.5) p.y = -p.y;
@@ -149,7 +149,7 @@ async function boot() {
       if (uMirror > 0.5) { float g = clamp(1.0 - abs(normalize(uCam - p).y), 0.0, 1.0); vA *= 0.04 + 0.3 * g * g; }
       vC = colr; gl_PointSize = px; gl_Position = projectionMatrix * mv;
       vec2 nq = gl_Position.xy / gl_Position.w;
-      vA *= 1.0 - uQuiet.z * (1.0 - smoothstep(uQuiet.x, uQuiet.y, nq.x * uQS)) * mix(1.0, smoothstep(-0.3, 0.05, nq.y), step(uQS, 0.0)) - uQuiet.w * (1.0 - smoothstep(-0.62, -0.05, nq.y));
+      vA *= 1.0 - max(uQuiet.z * (1.0 - smoothstep(uQuiet.x, uQuiet.y, nq.x * uQS)) * mix(1.0, smoothstep(-0.3, 0.05, nq.y), step(uQS, 0.0)), uQT.y * (1.0 - smoothstep(uQT.x, uQT.x + 0.18, nq.x)) * smoothstep(uQT.z - 0.1, uQT.z + 0.03, nq.y) * (1.0 - smoothstep(uQT.w - 0.03, uQT.w + 0.1, nq.y))) - uQuiet.w * (1.0 - smoothstep(-0.62, -0.05, nq.y));
     }
     ${body}`;
   const pointsFS = /* glsl */`
@@ -679,13 +679,16 @@ async function boot() {
     const q0 = 1 - sstep(0.05, 0.3, sv);                                             // the first screen: the words' column and the foot stand quiet
     if (portrait) {
       const sc = sstep(0.2, 0.45, sv) * (1 - 0.6 * sstep(2.12, 2.36, sv) * (1 - sstep(2.8, 3.0, sv)));
-      devU.uSide.value = G.uQS.value = 1; devU.uScrim.value.set(0, 0, 0, 0.66 * sc); G.uQuiet.value.set(-0.3, 0.25, 0, Math.max(0.8 * sc, 0.8 * q0));
+      devU.uSide.value = G.uQS.value = 1; G.uQT.value.set(0, 0, 0, 0); devU.uScrim.value.set(0, 0, 0, 0.66 * sc); G.uQuiet.value.set(-0.3, 0.25, 0, Math.max(0.8 * sc, 0.8 * q0));
     } else {
       // the words stand left of the picture, on the wall at the boundary (the stone is its own quiet), right among the machines
       const scL = sstep(0.2, 0.45, sv) * (1 - 0.6 * sstep(2.12, 2.36, sv)) * (1 - sstep(2.5, 2.75, sv)) + sstep(4.55, 4.8, sv);
       const scR = sstep(3.5, 3.7, sv) * (1 - sstep(4.3, 4.5, sv)), right = sv > 3.5 && sv < 4.5;
       devU.uSide.value = G.uQS.value = right ? -1 : 1;
       devU.uScrim.value.set(0.1, 0.62, Math.max(0.84 * scL, 0.6 * scR, 0.5 * q0), 0);
+      // the wide lines (the opening line, the first and the last title) reach past that column: a band at their own height keeps the lights off them
+      const k5 = sstep(4.55, 4.8, sv), k1 = sstep(0.6, 0.76, sv) * (1 - sstep(1.24, 1.4, sv)), k0 = 1 - sstep(0.1, 0.19, Math.abs(sv - 0.45));
+      if (k5 > 0) G.uQT.value.set(-0.02, 0.97 * k5, 0.12, 0.6); else if (k1 > 0) G.uQT.value.set(0, 0.92 * k1, -0.62, -0.04); else G.uQT.value.set(0.13, 0.85 * k0, -0.22, 0.2);
       G.uQuiet.value.set(right ? 0.06 : -0.34, right ? 0.5 : 0.16, Math.max(0.9 * scL, scR, 0.82 * q0), 0.7 * q0);   // the fourth line starts at the middle: its quiet reaches further in
     }
     devU.uFade.value = 0.4 * sstep(5.4, 6.0, sv);
