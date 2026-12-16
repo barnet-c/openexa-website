@@ -561,10 +561,10 @@ async function boot() {
   const devU = {
     tScene: { value: null }, tBloom: { value: null }, tStreak: { value: null }, uRes: { value: new THREE.Vector2(1, 1) },
     uExposure: { value: 1.0 }, uBloom: { value: 0.62 }, uStreak: { value: 0.16 }, uGrain: { value: 0.018 }, uVig: { value: 0.5 }, uFrame: { value: 0 },
-    uWin: { value: new THREE.Vector4(0, 0, 1, 1) }, uWinK: { value: 0 }, uOut: { value: 0.34 }, uFade: { value: 0 }, uWash: { value: 0 }, uInk: { value: lin(C.ink) }, uScrim: { value: new THREE.Vector4(0, 0, 0, 0) }, uSide: { value: 1 },
+    uWin: { value: new THREE.Vector4(0, 0, 1, 1) }, uWinK: { value: 0 }, uOut: { value: 0.34 }, uFade: { value: 0 }, uWash: { value: 0 }, uInk: { value: lin(C.ink) }, uScrim: { value: new THREE.Vector4(0, 0, 0, 0) }, uSide: { value: 1 }, uTop: { value: 0.08 },
   };
   const developMat = fsMat(devU, /* glsl */`
-      uniform sampler2D tScene, tBloom, tStreak; uniform vec2 uRes; uniform float uExposure, uBloom, uStreak, uGrain, uVig, uFrame, uWinK, uOut, uFade, uWash; uniform vec4 uWin, uScrim; uniform vec3 uInk; uniform float uSide; varying vec2 vUv;
+      uniform sampler2D tScene, tBloom, tStreak; uniform vec2 uRes; uniform float uExposure, uBloom, uStreak, uGrain, uVig, uFrame, uWinK, uOut, uFade, uWash; uniform vec4 uWin, uScrim; uniform vec3 uInk; uniform float uSide, uTop; varying vec2 vUv;
       vec3 rrt(vec3 v){ vec3 a = v * (v + 0.0245786) - 0.000090537; vec3 b = v * (0.983729 * v + 0.4329510) + 0.238081; return a / b; }
       vec3 film(vec3 c){
         const mat3 inM = mat3(0.59719, 0.07600, 0.02840, 0.35458, 0.90834, 0.13383, 0.04823, 0.01566, 0.83777);
@@ -583,6 +583,7 @@ async function boot() {
         c *= mix(1.0, mix(uOut, 1.0, inside), uWinK);
         float sc = (1.0 - smoothstep(uScrim.x, uScrim.y, uSide > 0.0 ? vUv.x : 1.0 - vUv.x)) * uScrim.z + (1.0 - smoothstep(uScrim.w * 0.35, uScrim.w + 1e-4, vUv.y)) * step(1e-3, uScrim.w) * 0.88;
         c *= 1.0 - clamp(sc, 0.0, 0.9);                                                 // where the words stand, the room is quieter
+        c *= 1.0 - 0.78 * smoothstep(1.0 - uTop * 2.4, 1.0 - uTop * 0.7, vUv.y);            // and under the page's own bar
         c *= uExposure * 1.2;
         c *= mix(vec3(0.9, 1.0, 0.965), vec3(1.0), smoothstep(0.02, 0.5, dot(c, LW)));   // the darks lean to the brand's ink green
         c = film(c);
@@ -610,6 +611,7 @@ async function boot() {
     for (let i = 0; i < NB; i++) { const k = 2 ** (i + 1); bd.push(rt(W / k, H / k)); bu.push(rt(W / k, H / k)); }
     sk = [rt(W / 4, H / 4), rt(W / 4, H / 4)];
     devU.uRes.value.set(W, H); camera.aspect = W / H; dirty = true;
+    const nav = document.querySelector('.nav'); devU.uTop.value = nav && innerHeight ? Math.min(0.14, nav.getBoundingClientRect().height / innerHeight) : 0.08;
   }
 
   await slice();
