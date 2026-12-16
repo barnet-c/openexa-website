@@ -291,7 +291,7 @@ body[data-page="home"] .nw-beats > li { display: grid; grid-template-columns: mi
 body[data-page="home"] .nw-beats > li > :not(.nw-still) { grid-column: 1; }
 body[data-page="home"] .nw-still { grid-column: 2; grid-row: 1 / span 4; width: 100%; height: auto; border-radius: var(--r); }
 body[data-page="home"] .nw-n { display: flex; align-items: center; gap: .75rem; margin-bottom: 1.125rem; font: 400 var(--fs-label)/1 var(--mono); letter-spacing: .14em; color: rgba(245, 242, 236, .56); }
-body[data-page="home"] .nw-n b { font-weight: 500; color: var(--signal-bright); }
+body[data-page="home"] .nw-n b { font-weight: 400; color: var(--signal-bright); }
 body[data-page="home"] .nw-n i { width: 2.5rem; height: var(--hair); background: currentColor; opacity: .6; }
 body[data-page="home"] .nw-beats h3 { max-width: 12ch; font: 400 clamp(2.125rem, 4.2vw, 4.125rem)/1.02 var(--serif); letter-spacing: var(--track-display); text-wrap: balance; }
 body[data-page="home"] .nw-p { max-width: 34ch; margin-top: 1.25rem; font-size: var(--fs-body); line-height: 1.55; color: rgba(245, 242, 236, .8); text-wrap: pretty; }
@@ -424,4 +424,12 @@ body[data-page="home"] .nw .hero-video.is-playing .hv-cap { margin-top: .75rem; 
     body[data-page="home"] .nw:not(.is-off) .nw-beats > li:nth-child(4) { left: auto; right: calc(var(--gutter) + 5rem); width: min(34rem, 40%); }
     body[data-page="home"] .nw:not(.is-off) .nw-beats > li:nth-child(5) { top: calc(var(--nav-h) + clamp(1.5rem, 7svh, 4.5rem)); translate: none; }
   }
+}
+
+/* the sections far below the first screen are laid out when they come near the window, so the first picture does not
+   wait for them (their own style sheets come after it: home.js, data-late-css) */
+@media screen and (scripting: enabled) {
+  body[data-page="home"] :is(#lifecycles, #governance, #economics, #research, .cta-band), body[data-page="home"] .footer { content-visibility: auto; contain-intrinsic-size: auto 60rem; }
+  /* proofchart.css comes after first paint: its own reset, said early, keeps the italic face out of the first layout */
+  body[data-page="home"] .cost-bar > i { font-style: normal; }
 }

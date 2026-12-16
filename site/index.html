@@ -33,9 +33,7 @@
   <link rel="preload" href="assets/fonts/instrument-serif-400-latin.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="assets/css/site.css">
   <link rel="stylesheet" href="assets/css/swarm.css">
-  <link rel="stylesheet" href="assets/css/ledger.css">
-  <link rel="stylesheet" href="assets/css/arch.css">
-  <link rel="stylesheet" href="assets/css/proofchart.css">
+  <noscript><link rel="stylesheet" href="assets/css/ledger.css"><link rel="stylesheet" href="assets/css/arch.css"><link rel="stylesheet" href="assets/css/proofchart.css"></noscript>
   <link rel="stylesheet" href="assets/css/home.css">
   <script type="application/ld+json" id="ld-page">{"@context":"https://schema.org","@graph":[{"@type":"Organization","@id":"https://www.openexa.com/#organization","name":"OpenEXA","url":"https://www.openexa.com/","logo":{"@type":"ImageObject","url":"https://www.openexa.com/assets/img/icon-512.png","width":512,"height":512},"legalName":"OpenEXA Inc.","image":"https://www.openexa.com/assets/img/og/index.jpg","description":"OpenEXA builds the infrastructure on which swarms of domain-specific AI agents run a lifecycle, from first signal to auditable record. Lifecycle 01 is live on real capital.","address":{"@type":"PostalAddress","addressLocality":"Seattle","addressRegion":"WA","addressCountry":"US"}},{"@type":"WebSite","@id":"https://www.openexa.com/#website","name":"OpenEXA","url":"https://www.openexa.com/","inLanguage":"en","publisher":{"@id":"https://www.openexa.com/#organization"}},{"@type":"WebPage","@id":"https://www.openexa.com/#webpage","url":"https://www.openexa.com/","name":"OpenEXA — Security by design for agentic lifecycles","description":"End-to-end infrastructure for agentic lifecycles. Every proposal is checked against your policy before code executes, and every step goes on the record.","isPartOf":{"@id":"https://www.openexa.com/#website"},"primaryImageOfPage":"https://www.openexa.com/assets/img/og/index.jpg","inLanguage":"en","about":{"@id":"https://www.openexa.com/#organization"}}]}</script>
 </head>
@@ -104,7 +102,7 @@
                    none of it loads before it is asked for. Without JavaScript the link opens the film file. -->
               <figure class="hero-video">
                 <a class="hv-media" href="assets/video/security-and-authority-r6.mp4" data-film aria-label="Play the film Security &amp; Authority. 2 minutes 47 seconds, with sound and captions">
-                  <img src="assets/img/hero-film-960.webp" srcset="assets/img/hero-film-640.webp 640w, assets/img/hero-film-960.webp 960w, assets/img/hero-film-1280.webp 1280w" sizes="6.25rem" alt="" width="1280" height="720" decoding="async" loading="lazy">
+                  <img src="assets/img/hero-film-960.webp" srcset="assets/img/hero-film-640.webp 640w, assets/img/hero-film-960.webp 960w, assets/img/hero-film-1280.webp 1280w" sizes="6.25rem" alt="" width="1280" height="720" decoding="async" loading="lazy" fetchpriority="low">
                   <span class="hv-play" aria-hidden="true"><svg viewBox="0 0 16 16" focusable="false"><path d="M5.5 3.5v9l7-4.5z" fill="currentColor"/></svg></span>
                 </a>
                 <figcaption class="hv-cap"><span>Film · Security &amp; Authority.<span class="hv-len"> · 2 min 47 s</span></span><a href="assets/video/security-and-authority-r6.txt">Read the words</a></figcaption>
@@ -384,6 +382,6 @@
     </div>
   </footer>
 
-  <script src="assets/js/home.js" defer data-after-paint="assets/js/swarm.js assets/js/chain.js assets/js/proof.js assets/js/site.js"></script>
+  <script src="assets/js/home.js" defer data-late-css="assets/css/ledger.css assets/css/arch.css assets/css/proofchart.css" data-after-paint="assets/js/swarm.js assets/js/chain.js assets/js/proof.js assets/js/site.js"></script>
 </body>
 </html>

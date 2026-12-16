@@ -341,6 +341,7 @@ async function boot() {
     const a = new THREE.InstancedMesh(geo, worksMat(1, gain, lampK), mats.length), b = new THREE.InstancedMesh(geo, worksMat(-1, gain, lampK), mats.length);
     mats.forEach((m, i) => a.setMatrixAt(i, m)); b.instanceMatrix = a.instanceMatrix; b.scale.y = -1; a.frustumCulled = b.frustumCulled = false; scene.add(a, b); dirty = true;
   }).catch(() => {});
+  const units = [];                                              // the pieces are small files: the first frame waits for them (a moment at most), so their program is compiled with the rest, off the main thread
   const T4 = (x, z, ry = 0) => new THREE.Matrix4().makeRotationY(ry).setPosition(x, 0, z);
   const modAt = (l, m) => [LANES[l] + 1.2, MOD_Z0 - m * MOD_STEP];
   const NM = LANES.length * MODS, modCol = new THREE.InstancedBufferAttribute(new Float32Array(NM * 4), 4);
@@ -349,8 +350,8 @@ async function boot() {
     const wings = []; for (const sd of [-1, 1]) for (let k = 0; k < 23; k++) wings.push(T4(sd * WING, -2.7 - k * 2.6, -sd * Math.PI / 2));
     const ms = []; for (let l = 0; l < LANES.length; l++) for (let m = 0; m < MODS; m++) { const p = modAt(l, m); ms.push(T4(p[0], p[1])); }
     const E = 3.6;                                                // one exposure for the four bakes (each is normalised to itself: works.py prints its reference)
-    unit('portal', [0, 0], LANES.map((x) => T4(x, ZB)), 2.991 * E); unit('solid', [1, 0], bays, 0.3094 * E);
-    unit('wing', [0, 1], wings, 0.6952 * 1.0); unit('module', [1, 1], ms, 0.2659 * 2.5, modCol, 0.9);
+    units.push(unit('portal', [0, 0], LANES.map((x) => T4(x, ZB)), 2.991 * E), unit('solid', [1, 0], bays, 0.3094 * E),
+      unit('wing', [0, 1], wings, 0.6952 * 1.0), unit('module', [1, 1], ms, 0.2659 * 2.5, modCol, 0.9));
   }
   loadTex(phone ? 'works-lm-1k.webp' : 'works-lm.webp', (t) => { t.anisotropy = 4; worksU.tLM.value = t; worksU.uHas.value = 1; });
   // each opening is lit green from inside its jambs
@@ -796,6 +797,7 @@ async function boot() {
   // every program is compiled before the first frame is asked for, without holding the main thread
   const pre = new THREE.Scene(); for (const m of [brightMat, downMat, upMat, blurMat, developMat]) { const q = new THREE.Mesh(tri, m); q.frustumCulled = false; pre.add(q); }
   const go = () => requestAnimationFrame(loop);
+  await Promise.race([Promise.all(units), new Promise((r) => setTimeout(r, 1500))]);
   try {
     for (const k of scene.children.slice()) { renderer.compile(k, camera, scene); await slice(); }
     for (const k of pre.children) { renderer.compile(k, fsCam, pre); await slice(); }

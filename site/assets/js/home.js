@@ -1,4 +1,26 @@
 /* OpenEXA: Home's start-up (home group): paint first, then data-after-paint's scripts in order. */
+// the style sheets of the sections below the first screen (data-late-css): no part of the first picture, so they are
+// asked for when it has painted, and take their place in the cascade before home.css. At once when the page opens
+// anywhere but at its top (a link to a section, a return with the back button). Without script: <noscript> in the head.
+(function () {
+  'use strict';
+  const me = document.currentScript, list = ((me && me.getAttribute('data-late-css')) || '').split(/\s+/).filter(Boolean);
+  if (!list.length) return;
+  const home = document.querySelector('link[rel="stylesheet"][href$="home.css"]');
+  let done = false;
+  const add = () => {
+    if (done) return; done = true;
+    list.forEach(href => { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = href; if (home) home.before(l); else document.head.appendChild(l); });
+  };
+  const nav = (performance.getEntriesByType && performance.getEntriesByType('navigation')[0]) || {};
+  if (scrollY > 0 || location.hash.length > 1 || /^(reload|back)/.test(nav.type || '') || document.visibilityState === 'hidden') return add();
+  if (window.PerformanceObserver && (PerformanceObserver.supportedEntryTypes || []).includes('paint')) {
+    const po = new PerformanceObserver(l => { if (l.getEntriesByName('first-contentful-paint').length) { po.disconnect(); setTimeout(add, 0); } });
+    po.observe({ type: 'paint', buffered: true });
+  }
+  addEventListener('scroll', add, { once: true, passive: true });
+  setTimeout(add, 1200);
+})();
 // the night room (assets/js/world.js, a module with three.js behind it): asked for only after the page's load, so the
 // first screen is its poster until the world draws. If it has not started in nine seconds the section lets go of its
 // pinned height and reads as an ordinary one (.is-off). .nw-over on the root: the room is behind the nav (no bar; the bar returns when the room has left).
