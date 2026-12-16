@@ -46,7 +46,7 @@ const HASH = /* glsl */`float h11(float n){ return fract(sin(n * 127.1 + 311.7) 
 const QUIET = /* glsl */`uniform vec4 uQuiet; uniform vec2 uView; float quiet(){ vec2 n = gl_FragCoord.xy / uView * 2.0 - 1.0; return 1.0 - uQuiet.z * (1.0 - smoothstep(uQuiet.x, uQuiet.y, n.x)) - uQuiet.w * (1.0 - smoothstep(-0.55, 0.1, n.y)); }`;
 
 // the library's evaluation is one task; the room is then built in short slices, so the page stays responsive throughout
-if (host) setTimeout(() => { boot().catch(() => { host.classList.add('is-off'); host.classList.remove('is-live', 'is-on'); }); }, 0);
+if (host) setTimeout(() => { boot().catch(() => { host.classList.add('is-off'); host.classList.remove('is-live', 'is-on'); document.documentElement.classList.remove('nw-over'); }); }, 0);
 
 async function boot() {
   let sliceT = performance.now();
@@ -59,6 +59,8 @@ async function boot() {
   renderer.debug.checkShaderErrors = !!window.__nwDebug;        // no synchronous link-status queries in production
   await slice();
   const mqReduce = matchMedia('(prefers-reduced-motion: reduce)');
+  const mqNarrow = matchMedia('(max-width: 760px), (orientation: portrait) and (max-width: 1100px)');   // home.css's narrow layout: the words stand under the picture
+  const mqTall = matchMedia('(min-height: 500px)');
   const phone = matchMedia('(max-width: 760px), (pointer: coarse) and (max-width: 1024px)').matches;
   let reduced = mqReduce.matches;
   renderer.setPixelRatio(1);
@@ -204,7 +206,7 @@ async function boot() {
         vec3 P1 = vec3(P0.x * 0.42, 2.4 + aSeed.z * 5.5 + P0.z * 0.07, max(P0.z * 0.6, 9.0));
         vec3 p = mix(mix(P0, P1, e), mix(P1, P2, e), e);
         float a = smoothstep(0.0, 0.06, ph) * (1.0 - smoothstep(0.8, 0.99, ph)) * (1.0 - aSeed.w * 0.12);
-        a *= smoothstep(2.5, 10.0, length(uCam - p)); finish(p, (0.085 - aSeed.w * 0.006) * (1.0 + uBig * 1.4), 1.25 * a * (1.0 + uBig), uCol);
+        a *= smoothstep(2.5, 10.0, length(uCam - p)); finish(p, (0.085 - aSeed.w * 0.006) * (1.0 + uBig * 2.0), 1.25 * a * (1.0 + uBig * 2.2), uCol);
       }`, { uCol: { value: lin('#FFF1D8') } }, 5);
   }
   // dust in the lamps' air, always around the camera
@@ -240,6 +242,9 @@ async function boot() {
         vec3 V = normalize(uCam - pw); float ndv = abs(dot(N, V));
         float sheen = pow(1.0 - ndv, 2.5);
         vec3 col = lm * uGain * (0.62 + 0.62 * brush) + lm * sheen * 1.6;
+        float jamb = step(abs(pw.x), 1.35) * step(pw.y, 3.9) * step(-1.5, pw.z) * step(pw.z, 0.5) * step(abs(N.z), 0.5);
+        float eg = exp(-abs(pw.z - 0.42) * 2.4) + exp(-abs(pw.z + 1.3) * 2.4);
+        col = mix(col, vec3(0.06, 0.46, 0.25) * (0.035 + 0.3 * eg) * (0.5 + 0.7 * brush) * (0.55 + 0.45 * smoothstep(3.9, 0.0, pw.y)), jamb);
         float d = length(uCam - pw);
         gl_FragColor = vec4(mix(col * uDim, uFogC, fogF(d)), 1.0);
       }`,
@@ -323,10 +328,11 @@ async function boot() {
     print('02  MODEL LAYER', Object.assign({ at: [1.9, 0.006, 22.2] }, small));
     print('03  DOMAIN-SPECIFIC AGENTS', Object.assign({ at: [1.9, 0.006, 11.0] }, small));
     print('04  EXECUTION COUNCIL', Object.assign({ at: [1.9, 0.006, 4.2] }, small));
-    print('05  ROUTING LAYER', Object.assign({}, small, { at: [-7.4, 0.006, -18.0], align: -1 }));
-    print('06  EXECUTION LAYER', Object.assign({}, small, { at: [-7.4, 0.006, -29.0], align: -1 }));
-    print('07  MCP SERVER', Object.assign({}, small, { at: [-7.4, 0.006, -40.0], align: -1 }));
-    print('08  AUTHENTICATION LAYER', Object.assign({}, small, { at: [-7.4, 0.006, -51.0], align: -1 }));
+    const band = { h: 0.44, k: 0.34, opt: { px: 80, weight: 400, ls: 0.22 } };                       // the four that execute, across the lanes between the rows
+    print('05  ROUTING LAYER', Object.assign({ at: [0, 0.006, -18.3] }, band));
+    print('06  EXECUTION LAYER', Object.assign({ at: [0, 0.006, -29.4] }, band));
+    print('07  MCP SERVER', Object.assign({ at: [0, 0.006, -40.4] }, band));
+    print('08  AUTHENTICATION LAYER', Object.assign({ at: [0, 0.006, -51.4] }, band));
     dirty = true;
   });
 
@@ -346,7 +352,7 @@ async function boot() {
         float lineE = smoothstep(0.9, 0.985, edge);
         col = vec3(0.010, 0.014, 0.012) + top * vec3(0.012, 0.018, 0.016);
         col += uG * 0.07 * (1.0 - top) * smoothstep(0.5, -0.5, vL.y);
-        col += lineE * (vec3(0.03, 0.045, 0.04) + vCol.rgb * vCol.a * 0.5) + vCol.rgb * vCol.a * top * 0.07;` : ''}
+        col += lineE * (vec3(0.03, 0.045, 0.04) + vCol.rgb * vCol.a * 0.95) + vCol.rgb * vCol.a * (top * 0.15 + (1.0 - top) * smoothstep(-0.3, 0.5, vL.y) * 0.1);` : ''}
       ${kind === 2 ? /* glsl */`
         float front = step(0.5, abs(vN.z)); vec2 q = vL.xy + 0.5;
         float dl = length(vW - uLamp); float lit = exp(-dl * dl / 70.0) * 0.95 + 0.02;
@@ -381,9 +387,9 @@ async function boot() {
 
   // modules: seven to a lane, right of its rail; a status light on each
   const NM = LANES.length * MODS;
-  const mods = boxes(NM, 1, false), leds = boxes(NM, 0, true), stubs = boxes(NM, 0, true);
+  const mods = boxes(NM, 1, false), leds = boxes(NM, 0, true), bars = boxes(NM, 0, true), stubs = boxes(NM, 0, true);
   const modAt = (l, m) => [LANES[l] + 1.2, MOD_Z0 - m * MOD_STEP - (l % 2) * 1.3];
-  const ledK = new Float32Array(NM);
+  const ledK = new Float32Array(NM), ledS = new Float32Array(NM);                          // each module: how lit, and how long since its action arrived
   for (let l = 0; l < LANES.length; l++) for (let m = 0; m < MODS; m++) {
     const i = l * MODS + m, [x, z] = modAt(l, m);
     mods.put(i, x, 0.26, z, 1.5, 0.52, 1.0); stubs.put(i, x - 0.9, 0.01, z, 0.6, 0.008, 0.03); stubs.tint(i, GREEN, 1.2);
@@ -399,11 +405,11 @@ async function boot() {
   function updateWorld(t) {
     // ---- slips
     let scanK = 0, pulse = null, rejBest = -1, exeBest = 99, propBest = 99;
-    ledK.fill(0);
+    ledK.fill(0); ledS.fill(99);
     for (let i = 0; i < NS; i++) {
       const cyc = Math.floor((t - i * SD) / SPER), k = cyc * NS + i, a = t - i * SD - cyc * SPER;       // a: this slip's age
       const rej = hash(k * 1.37) < 0.14, lane = Math.floor(hash(k * 2.71) * 5) % 5, mod = Math.floor(hash(k * 5.13) * MODS) % MODS;
-      let x = (hash(k * 9.1) - 0.5) * 0.24, y = 1.25, z = 7 - a * VS0, sx = 0.3, sy = 0.02, sz = 0.42, c = PAPERHOT, kk = sstep(0, 0.5, a);
+      let x = (hash(k * 9.1) - 0.5) * 0.24, y = 1.25, z = 7 - a * VS0, sx = 0.3, sy = 0.02, sz = 0.42, c = PAPERHOT, kk = sstep(0, 0.5, a), sheet = 1;
       if (rej) {
         const stop = 1.95;                                                                               // stops just above the threshold
         if (a > stop) {
@@ -422,12 +428,13 @@ async function boot() {
         if (a > tg && a <= tb) { const w = sstep(-1.6, -10.5, z); x = lerp(x, LANES[lane], w); y = lerp(1.25, 0.5, w); }
         if (a > tb) {
           const mp = modAt(lane, mod), mx = mp[0], mz = mp[1], run = (a - tb) * 4.6, len = ZB - mz, turn = 0.9;
-          c = DASH; y = lerp(0.5, 0.06, sstep(0, 1.5, run)); x = LANES[lane]; sx = 0.07; sy = 0.03; sz = 0.8;
+          c = DASH; sheet = 0; y = lerp(0.5, 0.06, sstep(0, 1.5, run)); x = LANES[lane]; sx = 0.07; sy = 0.03; sz = 0.8;
           if (run < len) z = ZB - run;
           else if (run < len + turn) { z = mz; x = LANES[lane] + (run - len) * (mx - 0.75 - LANES[lane]) / turn; sx = 0.5; sz = 0.07; }
-          else { z = mz; kk = 0; const since = (run - len - turn) / 4.6, li = lane * MODS + mod; ledK[li] = Math.max(ledK[li], since < 0.12 ? 1.8 : 1 - sstep(1.0, 2.0, since)); if (since < exeBest && since < 1.8) { exeBest = since; tagExe.set(mx, 0.62, mz); } }
+          else { z = mz; kk = 0; const since = (run - len - turn) / 4.6, li = lane * MODS + mod; ledK[li] = Math.max(ledK[li], since < 0.12 ? 1.8 : 1 - sstep(1.1, 2.1, since)); ledS[li] = Math.min(ledS[li], since); if (since < exeBest && since < 1.8) { exeBest = since; tagExe.set(mx, 0.62, mz); } }
         }
       }
+      if (sheet) { const cp = camera.position; kk *= 0.07 + 0.93 * sstep(2.0, 8.5, Math.hypot(x - cp.x, y - cp.y, z - cp.z)); }
       slips.put(i, x, y, z, sx, sy, sz); slips.tint(i, c, kk);
     }
     slips.done();
@@ -436,9 +443,11 @@ async function boot() {
     if (pulse) floorU.uPulse.value.set(pulse[0], pulse[1], pulse[2], pulse[3]); else floorU.uPulse.value.w = 0;
     for (let i = 0; i < NM; i++) {
       const mp = modAt(Math.floor(i / MODS), i % MODS), k = ledK[i];
-      leds.put(i, mp[0], 0.535, mp[1] + 0.42, 1.2, 0.022, 0.03); leds.tint(i, HOT, 0.08 + k * 3.2); mods.tint(i, GREEN, k);
+      const w = 1.2 * Math.max(0.02, sstep(0, 0.9, ledS[i]));                                              // the bar fills once, left to right
+      leds.put(i, mp[0], 0.535, mp[1] + 0.42, 1.2, 0.022, 0.03); leds.tint(i, HOT, 0.1 + k * 0.25); mods.tint(i, GREEN, k);
+      bars.put(i, mp[0] - 0.6 + w / 2, 0.54, mp[1] + 0.42, w, 0.03, 0.05); bars.tint(i, HOT, k * 3.4);
     }
-    leds.done(); mods.done();
+    leds.done(); bars.done(); mods.done();
     // ---- the record: every 3.2 s one more; now and then one entry is changed, and every link after it fails
     const stepT = 3.2, n = t / stepT, base = Math.floor(n), sl = sstep(0, 0.3, n - base);
     const DEMO = 13, dn = Math.floor(t / DEMO), dt = t - dn * DEMO, victim = Math.floor((dn * DEMO) / stepT) - 6;          // the changed entry
@@ -572,7 +581,7 @@ async function boot() {
   const show = (el, o, y) => { el.style.opacity = o.toFixed(3); el.style.transform = reduced || y == null ? 'none' : `translate3d(0,${y.toFixed(1)}px,0)`; };   // never visibility:hidden: a screen reader reads the whole story in order wherever the camera is
 
   function updateDom(sv) {
-    const portrait = CW < CH * 0.8, lift = portrait ? 60 : 110;
+    const portrait = mqNarrow.matches, lift = portrait ? 60 : 110;
     const ho = 1 - sstep(0.03, 0.22, sv);
     if (first) { show(first, ho, -sv * 90); first.inert = ho < 0.05; }
     // the frame opens until it is the whole screen
@@ -603,21 +612,21 @@ async function boot() {
     const k2 = 1 - sstep(0.3, 0.45, Math.abs(sv - 2)), k4 = 1 - sstep(0.3, 0.45, Math.abs(sv - 4)), k5 = 1 - sstep(0.3, 0.45, Math.abs(sv - 5));
     const on = [propOn * k2, rejOn * k2, exeOn * k4, newOn * k5, vicOn * k5], at = [tagProp, tagRej, tagExe, tagNew, tagVic];
     tags.forEach((el, i) => {
-      tmp.copy(at[i]).project(camera); const ok = on[i] > 0.02 && tmp.z < 1 && Math.abs(tmp.x) < 0.96 && Math.abs(tmp.y) < 0.92 && (CW < CH * 0.8 ? tmp.y > -0.1 && tmp.x < 0.08 : tmp.x > 0.0);   // never over the words
+      tmp.copy(at[i]).project(camera); const ok = on[i] > 0.02 && tmp.z < 1 && Math.abs(tmp.x) < 0.96 && Math.abs(tmp.y) < 0.92 && (mqNarrow.matches ? tmp.y > -0.1 && tmp.x < 0.08 : tmp.x > 0.0);   // never over the words
       el.style.opacity = ok ? on[i].toFixed(2) : '0';
       if (ok) el.style.transform = `translate3d(${((tmp.x * 0.5 + 0.5) * CW).toFixed(1)}px,${((-tmp.y * 0.5 + 0.5) * CH).toFixed(1)}px,0)`;
     });
   }
 
   function render(t, sv) {
-    const portrait = CW < CH * 0.8, sw = dwell(clamp(sv, 0, SMAX - 1e-4));
+    const portrait = mqNarrow.matches, sw = dwell(clamp(sv, 0, SMAX - 1e-4));
     camAt(sw);
     // a breath of drift, and the pointer leans the camera
     const idle = reduced ? 0 : 1;
     cp.x += Math.sin(t * 0.21) * 0.22 * idle + ptrSX * 0.9; cp.y += Math.sin(t * 0.17 + 1.3) * 0.06 * idle + ptrSY * 0.3; ct.x += Math.sin(t * 0.13 + 2.0) * 0.12 * idle;
     G.uWake.value = idle && born && sv < 0.5 && !api.frozen ? (performance.now() - born) / 1000 - 0.35 : 99;   // the first live frame is the poster's; then one wave of light leaves the gate
     cp.y = Math.max(cp.y, 0.45);
-    camera.fov = cfov * (portrait ? 1.72 : CW < CH * 1.25 ? 1.25 : 1);
+    camera.fov = cfov * (CW < CH * 0.8 ? 1.72 : CW < CH * 1.25 ? 1.25 : 1);
     camera.position.copy(cp); camera.up.set(0, 1, 0); camera.lookAt(ct);
     // where the lens looks is where the picture's weight sits: in the film's frame on the first screen, right of the words after
     const e = sstep(0.02, 0.5, sv), ex = sstep(5.3, 5.9, sv);
@@ -680,7 +689,7 @@ async function boot() {
   await slice();
   // ---------------------------------------------------------------- wiring
   const api = window.__nw = {
-    hold: null, frozen: false, nowin: false, agents: NA, get s() { return s; }, get quality() { return quality; }, get size() { return [W, H]; },
+    hold: null, frozen: false, nowin: false, agents: NA, get frames() { return frames; }, get s() { return s; }, get quality() { return quality; }, get size() { return [W, H]; },
     at(v, t) { api.hold = v; s = v; if (t != null) time = t; dirty = true; },
     snap(v, t, q) { if (v != null) { s = v; api.hold = v; } if (t != null) time = t; updateDom(s); render(time, s); return canvas.toDataURL('image/jpeg', q || 0.9); },
     tick(t) { api.frozen = true; s = scrollS(); time = t; updateDom(s); render(time, s); begin(); },     // one exact frame (for recording)
@@ -700,6 +709,8 @@ async function boot() {
   if (filmFig) for (const ev of ['play', 'playing', 'pause', 'ended']) filmFig.addEventListener(ev, () => { dirty = true; }, true);
   const setReduced = () => { reduced = mqReduce.matches; host.classList.toggle('is-calm', reduced); if (motionBtn) motionBtn.hidden = reduced; dirty = true; if (reduced) { time = 9.4; shown = Math.min(Math.round(scrollS()), 5); } };
   mqReduce.addEventListener('change', setReduced); setReduced();
+  mqNarrow.addEventListener('change', () => { measure(); dirty = true; });
+  mqTall.addEventListener('change', () => { if (!mqTall.matches) off(); });
   if (motionBtn) motionBtn.addEventListener('click', () => { paused = !paused; motionBtn.textContent = paused ? 'Play motion' : 'Pause motion'; motionBtn.setAttribute('aria-pressed', String(paused)); host.classList.toggle('is-paused', paused); });
   canvas.addEventListener('webglcontextlost', (ev) => { ev.preventDefault(); off(); });
   rail.forEach((li, i) => { const b = li.querySelector('button'); if (b) b.addEventListener('click', () => { const r = host.getBoundingClientRect(), span = r.height - CH; scrollTo({ top: scrollY + r.top + span * (i + 1) / SMAX, behavior: reduced ? 'auto' : 'smooth' }); }); });

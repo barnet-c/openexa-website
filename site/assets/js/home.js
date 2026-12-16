@@ -1,24 +1,26 @@
 /* OpenEXA: Home's start-up (home group): paint first, then data-after-paint's scripts in order. */
 // the night room (assets/js/world.js, a module with three.js behind it): asked for only after the page's load, so the
 // first screen is its poster until the world draws. If it has not started in nine seconds the section lets go of its
-// pinned height and reads as an ordinary one (.is-off). .nw-left on the root: the room is above the window (the nav's bar returns).
+// pinned height and reads as an ordinary one (.is-off). .nw-over on the root: the room is behind the nav (no bar; the bar returns when the room has left).
 (function () {
   'use strict';
   const w = document.querySelector('[data-world]'), root = document.documentElement;
   if (!w) return;
-  const left = () => root.classList.toggle('nw-left', w.getBoundingClientRect().bottom - (w.classList.contains('is-off') ? 0 : innerHeight * 0.6) < 120);   // live, the next section overlaps the room's last 60svh
+  const left = () => root.classList.toggle('nw-over', !w.classList.contains('is-off') && w.getBoundingClientRect().bottom - innerHeight * 0.6 > 120);   // the next section overlaps the room's last 60svh
+  const quit = () => { w.classList.add('is-off'); left(); };
   addEventListener('scroll', left, { passive: true }); addEventListener('resize', left, { passive: true }); left();
   let asked = false;
   const load = () => {
     if (asked) return; asked = true;
+    if (!matchMedia('(min-height: 500px)').matches) { quit(); return; }     // too short to pin: the ordinary section
     const add = () => {
       const s = document.createElement('script'); s.type = 'module'; s.src = 'assets/js/world.js';
-      s.addEventListener('error', () => w.classList.add('is-off'));
+      s.addEventListener('error', quit);
       document.head.appendChild(s);
     };
     // the library is two files; evaluating the first on its own keeps each start-up task short
     import('../vendor/three/three.core.min.js').then(() => setTimeout(add, 0), add);
-    setTimeout(() => { if (!w.classList.contains('is-live')) w.classList.add('is-off'); }, 9000);
+    setTimeout(() => { if (!w.classList.contains('is-live')) quit(); }, 9000);
   };
   // after the page's own load and its first paint, then in an idle moment: the room never competes with the first
   // screen for the main thread, and the poster is what paints first
