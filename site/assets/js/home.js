@@ -21,6 +21,15 @@
   addEventListener('scroll', add, { once: true, passive: true });
   setTimeout(add, 1200);
 })();
+// the sections far below are skipped until they are near (content-visibility, home.css), with a stand-in height. A jump
+// inside the page (a link to a section, the chapter list, a changed hash) needs their true heights first, or it lands short.
+(function () {
+  'use strict';
+  const exact = () => document.documentElement.classList.add('cv-off');
+  if (location.hash.length > 1) exact();
+  document.addEventListener('click', e => { const a = e.target && e.target.closest && e.target.closest('a[href*="#"], [data-jump], .nav-ch a, .nav-ch button'); if (a) exact(); }, true);
+  addEventListener('hashchange', exact);
+})();
 // the night room (assets/js/world.js, a module with three.js behind it): asked for only after the page's load, so the
 // first screen is its poster until the world draws. If it has not started in nine seconds the section lets go of its
 // pinned height and reads as an ordinary one (.is-off). .nw-over on the root: the room is behind the nav (no bar; the bar returns when the room has left).

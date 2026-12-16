@@ -430,6 +430,8 @@ body[data-page="home"] .nw .hero-video.is-playing .hv-cap { margin-top: .75rem; 
    wait for them (their own style sheets come after it: home.js, data-late-css) */
 @media screen and (scripting: enabled) {
   body[data-page="home"] :is(#lifecycles, #governance, #economics, #research, .cta-band), body[data-page="home"] .footer { content-visibility: auto; contain-intrinsic-size: auto 60rem; }
+  /* a jump inside the page needs every section's true height first: home.js sets .cv-off on the root before one */
+  html.cv-off body[data-page="home"] main > .hero ~ section, html.cv-off body[data-page="home"] :is(#lifecycles, #governance, #economics, #research, .cta-band), html.cv-off body[data-page="home"] .footer { content-visibility: visible; }
   /* proofchart.css comes after first paint: its own reset, said early, keeps the italic face out of the first layout */
   body[data-page="home"] .cost-bar > i { font-style: normal; }
 }

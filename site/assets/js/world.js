@@ -673,7 +673,7 @@ async function boot() {
     } else {
       // the words stand left of the picture, on the wall at the boundary (the stone is its own quiet), right among the machines
       const scL = sstep(0.2, 0.45, sv) * (1 - 0.6 * sstep(2.12, 2.36, sv)) * (1 - sstep(2.5, 2.75, sv)) + sstep(4.55, 4.8, sv);
-      const scR = sstep(3.62, 3.85, sv) * (1 - sstep(4.2, 4.45, sv)), right = sv > 3.5 && sv < 4.5;
+      const scR = sstep(3.5, 3.7, sv) * (1 - sstep(4.3, 4.5, sv)), right = sv > 3.5 && sv < 4.5;
       devU.uSide.value = G.uQS.value = right ? -1 : 1;
       devU.uScrim.value.set(0.1, 0.62, Math.max(0.84 * scL, 0.6 * scR, 0.5 * q0), 0);
       G.uQuiet.value.set(right ? 0.06 : -0.34, right ? 0.5 : 0.16, Math.max(0.9 * scL, scR, 0.82 * q0), 0.7 * q0);   // the fourth line starts at the middle: its quiet reaches further in
