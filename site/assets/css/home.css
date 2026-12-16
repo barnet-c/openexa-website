@@ -276,6 +276,7 @@ body[data-page="home"] .nw .hero-stats span { font: 400 var(--fs-small)/1.4 var(
 }
 @keyframes nw-in { from { opacity: 0; translate: 0 1.1rem; filter: blur(6px); } to { opacity: 1; translate: 0 0; filter: blur(0); } }
 
+body[data-page="home"] .nw-mark { position: absolute; left: 0; top: 100svh; width: 0; height: calc(100% - 100svh); visibility: hidden; pointer-events: none; }
 /* the story as a list (no script, no WebGL, print) */
 body[data-page="home"] .nw-story { padding-block: var(--sec-close, 5rem) var(--sec-foot, 5rem); background: var(--ink); }
 body[data-page="home"] .nw-intro { max-width: 18ch; font: 400 var(--fs-display)/1.04 var(--serif); letter-spacing: var(--track-display); }
@@ -301,6 +302,7 @@ body[data-page="home"] .nw-layers { max-width: 62ch; margin-top: clamp(2rem, 5vh
   body[data-page="home"] .nw .hero-stats b { display: block; font-size: 1.5rem; }
   body[data-page="home"] .nw .hero-stats span { display: block; margin-top: .375rem; }
   body[data-page="home"] .nw .hv-play { width: 3.5rem; height: 3.5rem; }
+  body[data-page="home"] .nw .hv-cap .hv-len { display: none; }
   body[data-page="home"] .nw-beats > li { display: block; }
   body[data-page="home"] .nw-still { margin-top: 1.25rem; }
 }
@@ -315,6 +317,7 @@ body[data-page="home"] .nw-layers { max-width: 62ch; margin-top: clamp(2rem, 5vh
   body[data-page="home"] .nw.is-calm .nw-cv { transition-duration: .26s; }
   body[data-page="home"] .nw:not(.is-off) :is(.nw-first, .nw-story) { position: absolute; inset: 0; }
   body[data-page="home"] .nw:not(.is-off) .nw-first { will-change: transform, opacity; }
+  body[data-page="home"] .nw:not(.is-off) .nw-first::before { content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none; background: radial-gradient(ellipse 46% 52% at 22% 52%, rgba(4, 7, 6, .74), rgba(4, 7, 6, 0) 100%), linear-gradient(0deg, rgba(4, 7, 6, .9), rgba(4, 7, 6, 0) 24%); }
   body[data-page="home"] .nw:not(.is-off) .hero-grid { height: 100svh; min-height: 0; }
   /* the film's frame is clear glass: the room shows through it; one hairline that world.js opens to the whole screen */
   body[data-page="home"] .nw.is-on .hv-media { background: transparent; box-shadow: none; }

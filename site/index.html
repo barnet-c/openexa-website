@@ -80,10 +80,10 @@
          the same room; pressing play puts the film in it (home.js). Without JavaScript or WebGL (.is-off) the section is
          an ordinary one: the first screen on its poster, then the five steps as a list with one still each. Every sentence
          here is a claim the site already makes on Security Architecture, Trust and in the film's words. -->
-    <section class="hero nw is-dark" id="world" data-world data-chapter="Security" data-n="01" aria-label="OpenEXA">
+    <section class="hero nw is-dark" id="world" data-world aria-label="OpenEXA">
       <div class="nw-stage">
         <div class="nw-view" aria-hidden="true">
-          <img class="nw-poster" src="assets/img/world/poster-1440.jpg" srcset="assets/img/world/poster-780.jpg 780w, assets/img/world/poster-1440.jpg 1440w" sizes="100vw" alt="" width="1440" height="900" decoding="async" fetchpriority="high">
+          <picture><source media="(max-width: 760px)" srcset="assets/img/world/poster-780.jpg" width="780" height="1688"><img class="nw-poster" src="assets/img/world/poster-1440.jpg" alt="" width="1440" height="900" decoding="async" fetchpriority="high"></picture>
           <canvas class="nw-cv"></canvas>
           <i class="nw-frame"></i>
         </div>
@@ -142,6 +142,7 @@
         </ol>
         <div class="nw-foot"><span class="nw-sch">Schematic · Illustrative</span><span class="nw-cue" aria-hidden="true">Scroll</span><button class="nw-motion" type="button" hidden>Pause motion</button></div>
       </div>
+      <section class="nw-mark" data-chapter="Security" data-n="01" aria-hidden="true"></section>
     </section>
 
     <!-- ============ 02 THE LAB (one proposal, gate by gate) ============ -->

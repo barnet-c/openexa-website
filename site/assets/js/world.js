@@ -27,14 +27,15 @@ const SMAX = 6;                        // stations: 0 the first screen, 1-5 the 
 
 // the camera's line: [station, position, target, field of view]
 const KEYS = [
-  [0.00, [-6.5, 2.3, 40.0], [0.0, 3.0, 0.0], 26],
-  [1.00, [-10.0, 1.3, 27.0], [1.5, 2.3, 0.0], 30],
-  [2.00, [-3.6, 1.75, 8.6], [0.7, 2.1, 0.0], 30],
-  [2.62, [0.0, 1.6, 1.8], [0.0, 1.4, -14.0], 36],
-  [3.00, [0.5, 1.7, -5.6], [0.0, 1.5, -14.0], 34],
-  [3.55, [1.6, 2.7, -15.6], [0.0, 0.4, -30.0], 34],
-  [4.00, [5.6, 4.3, -19.0], [0.0, 0.2, -33.0], 32],
-  [5.00, [-2.3, 1.5, -61.5], [2.6, 1.0, -74.0], 28],
+  [0.00, [-8.0, 3.0, 66.0], [0.0, 3.3, 0.0], 20],            // the first screen: a long lens on the hall, across the ranks
+  [1.00, [-17.0, 23.0, 108.0], [0.0, 0.0, 38.0], 38],        // up and back: the whole field, the hall, the boundary beyond it
+  [2.00, [-5.8, 2.1, 16.5], [0.5, 2.75, 0.0], 30],            // down to the gate
+  [2.60, [0.0, 1.6, 1.8], [0.0, 1.45, -14.0], 36],           // in its mouth
+  [2.78, [0.0, 1.6, -2.4], [1.0, 1.5, -14.0], 35],
+  [3.00, [-5.5, 1.7, -6.2], [3.5, 1.6, -14.5], 34],          // the boundary, seen along its length
+  [3.55, [1.6, 2.7, -15.6], [0.0, 0.4, -30.0], 34],          // through it
+  [4.00, [5.6, 4.3, -19.0], [0.0, 0.2, -33.0], 32],          // the rails and the modules
+  [5.00, [-2.3, 1.5, -61.5], [2.6, 1.0, -74.0], 28],         // the record
   [6.00, [-2.3, 2.4, -66.0], [2.6, 2.6, -90.0], 28],
 ].map((k) => ({ s: k[0], p: new THREE.Vector3(...k[1]), t: new THREE.Vector3(...k[2]), f: k[3] }));
 
@@ -63,7 +64,7 @@ function boot() {
   const camera = new THREE.PerspectiveCamera(28, 1.6, 0.12, 420);
   const G = {                                                   // read by every material
     uTime: { value: 0 }, uCam: { value: new THREE.Vector3() }, uFogC: { value: lin('#020403') }, uFogNF: { value: new THREE.Vector2(34, 170) },
-    uPx: { value: 1600 }, uFocus: { value: 30 }, uAp: { value: 0.03 }, uPtr: { value: new THREE.Vector4(0, 0, 0, 0) },
+    uPx: { value: 1600 }, uFocus: { value: 30 }, uAp: { value: 0.03 }, uPtr: { value: new THREE.Vector4(0, 0, 0, 0) }, uBig: { value: 0 },
   };
   const GREEN = lin(C.green), HOT = lin(C.hot), AGENT = lin(C.agent), PAPER = lin(C.paper);
   const u = (o) => Object.assign({}, G, o);
@@ -100,8 +101,10 @@ function boot() {
         L += vec3(0.9, 1.0, 0.95) * uPtr.w * exp(-dot(p - uPtr.xz, p - uPtr.xz) / 14.0);                   // the pointer's
         float pr = length(p - uPulse.xy); L += vec3(1.0, 0.25, 0.2) * uPulse.w * exp(-pow((pr - uPulse.z) / 0.22, 2.0));
         vec3 col = uInk * 0.55 + L * (0.05 + grid * 0.85) * mix(vec3(1.0), uGrid, 0.35);
+        float wl = 0.05 + fwidth(p.y) * 0.9; col += uG * exp(-pow(zb / wl, 2.0)) * 3.2 * min(1.0, 0.07 / wl + 0.25) * exp(-abs(p.x) / 70.0);
+        float wr = 0.022 + fwidth(p.x) * 0.9; col += uG * rails * exp(-pow(lane / wr, 2.0)) * 1.3 * min(1.0, 0.03 / wr + 0.2);
         float ndv = clamp(normalize(uCam - vW).y, 0.0, 1.0);
-        float a = mix(0.9, 0.4, pow(1.0 - ndv, 3.0));                                                      // what is under the floor is its mirror image
+        float a = mix(0.95, 0.64, pow(1.0 - ndv, 3.0));                                                      // what is under the floor is its mirror image
         float f = fogF(d);
         gl_FragColor = vec4(mix(col, uFogC, f), mix(a, 1.0, f));
       }`,
@@ -110,17 +113,17 @@ function boot() {
 
   // ---------------------------------------------------------------- agents: tens of thousands of lights in ranks, one draw (and one for the floor's image)
   const pointsVS = (body) => /* glsl */`
-    uniform float uTime, uPx, uFocus, uAp, uMirror, uK; uniform vec3 uCam; uniform vec4 uPtr; ${FOG} ${HASH}
+    uniform float uTime, uPx, uFocus, uAp, uMirror, uK, uBig; uniform vec3 uCam; uniform vec4 uPtr; ${FOG} ${HASH}
     varying float vA, vB; varying vec3 vC;
     void finish(vec3 p, float size0, float bright, vec3 colr){
       if (uMirror > 0.5) p.y = -p.y;
       vec4 mv = viewMatrix * vec4(p, 1.0); float d = max(-mv.z, 0.05);
       float base = size0 * uPx / d; float coc = 2.0 * uAp * uPx * abs(d - uFocus) / (d * uFocus);       // the lens: what is off the plane of focus opens into a disc
-      float size = min(base + coc, 0.075 * uPx); float px = max(size, 1.5);
+      float size = min(base + coc, 0.034 * uPx); float px = max(size, 1.5);
       vB = clamp(coc / max(base, 0.5) * 0.7, 0.0, 1.0);
       float spread = (base * base) / (size * size);
       vA = bright * mix(spread, 1.0, 0.22) * min(1.0, size / 1.5) * (1.0 - fogF(d)) * uK;
-      if (uMirror > 0.5) { float g = clamp(1.0 - abs(normalize(uCam - p).y), 0.0, 1.0); vA *= 0.1 + 0.5 * g * g; }
+      if (uMirror > 0.5) { float g = clamp(1.0 - abs(normalize(uCam - p).y), 0.0, 1.0); vA *= 0.04 + 0.3 * g * g; }
       vC = colr; gl_PointSize = px; gl_Position = projectionMatrix * mv;
     }
     ${body}`;
@@ -128,7 +131,7 @@ function boot() {
     varying float vA, vB; varying vec3 vC;
     void main(){
       vec2 q = gl_PointCoord * 2.0 - 1.0; float r = length(q); if (r > 1.0 || vA < 0.002) discard;
-      float core = exp(-r * r * 9.0) * 1.5 + pow(1.0 - r, 3.0) * 0.16;
+      float core = exp(-r * r * 7.0) + pow(1.0 - r, 3.0) * 0.1;
       float disc = smoothstep(1.0, 0.82, r) * (0.34 + 0.3 * r * r);
       gl_FragColor = vec4(vC * mix(core, disc, vB) * vA, 1.0);
     }`;
@@ -165,12 +168,12 @@ function boot() {
         vec2 dp = p.xz - uPtr.xz; float near = uPtr.w * exp(-dot(dp, dp) / 9.0);
         float wave = exp(-pow((length(p.xz) - mod(uTime * 9.0, 190.0)) / 5.0, 2.0));       // a breath that leaves the gate and crosses the ranks
         vec3 c = mix(uCol, vec3(1.0, 0.93, 0.8), step(0.93, aSeed.w) * 0.6);
-        finish(p, 0.3, aSeed.x * tw * (1.0 + near * 5.0 + wave * 0.9), c);
+        finish(p, 0.19 * (1.0 + uBig), aSeed.x * tw * 0.62 * (1.0 + uBig * 1.3) * (1.0 + near * 4.0 + wave * 0.8), c);
       }`, { uCol: { value: AGENT } }, 4);
   }
 
   // proposals: light leaving agents for the gate, each with a short tail
-  const NP = phone ? 700 : 1500, TAIL = 5;
+  const NP = phone ? 520 : 1100, TAIL = 8;
   {
     const rnd = rng(4242), from = new Float32Array(NP * TAIL * 3), sd = new Float32Array(NP * TAIL * 4);
     for (let i = 0; i < NP; i++) {
@@ -183,13 +186,13 @@ function boot() {
     pointsPair(geo, /* glsl */`
       attribute vec4 aSeed; uniform vec3 uCol;
       void main(){
-        float ph = fract(uTime * aSeed.y + aSeed.x) - aSeed.w * 0.011;
+        float ph = fract(uTime * aSeed.y + aSeed.x) - aSeed.w * 0.0042;
         float uu = clamp(ph, 0.0, 1.0); float e = uu * uu * (3.0 - 2.0 * uu);
         vec3 P0 = position, P2 = vec3((aSeed.z - 0.5) * 0.5, 1.25, 7.0);
-        vec3 P1 = vec3(P0.x * 0.42, 1.6 + aSeed.z * 4.2 + P0.z * 0.03, max(P0.z * 0.6, 9.0));
+        vec3 P1 = vec3(P0.x * 0.42, 2.4 + aSeed.z * 5.5 + P0.z * 0.07, max(P0.z * 0.6, 9.0));
         vec3 p = mix(mix(P0, P1, e), mix(P1, P2, e), e);
-        float a = smoothstep(0.0, 0.06, ph) * (1.0 - smoothstep(0.93, 1.0, ph)) * (1.0 - aSeed.w * 0.19);
-        finish(p, 0.2 - aSeed.w * 0.022, 2.4 * a, uCol);
+        float a = smoothstep(0.0, 0.06, ph) * (1.0 - smoothstep(0.8, 0.99, ph)) * (1.0 - aSeed.w * 0.12);
+        a *= smoothstep(2.5, 10.0, length(uCam - p)); finish(p, (0.085 - aSeed.w * 0.006) * (1.0 + uBig * 1.4), 1.25 * a * (1.0 + uBig), uCol);
       }`, { uCol: { value: lin('#FFF1D8') } }, 5);
   }
   // dust in the lamps' air, always around the camera
@@ -208,16 +211,16 @@ function boot() {
   }
 
   // ---------------------------------------------------------------- the hall of the Execution Council (Blender: geometry + baked light)
-  const hallU = u({ tLM: { value: null }, uHas: { value: 0 }, uGain: { value: 1.7 } });
+  const hallU = u({ tLM: { value: null }, uHas: { value: 0 }, uGain: { value: 1.45 } });
   const hallMat = (mirror) => new THREE.ShaderMaterial({
-    uniforms: Object.assign({}, hallU, { uDim: { value: mirror ? 0.8 : 1 } }), side: THREE.DoubleSide,
+    uniforms: Object.assign({}, hallU, { uDim: { value: mirror ? 0.42 : 1 } }), side: THREE.DoubleSide,
     vertexShader: /* glsl */`varying vec3 vW, vN; varying vec2 vUv; void main(){ vUv = uv; vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; vN = normal; gl_Position = projectionMatrix * viewMatrix * w; }`,
     fragmentShader: /* glsl */`
       uniform sampler2D tLM; uniform float uHas, uGain, uDim; uniform vec3 uCam; varying vec3 vW, vN; varying vec2 vUv; ${FOG} ${HASH}
       void main(){
         vec3 N = normalize(vN); vec3 pw = vec3(vW.x, abs(vW.y), vW.z);
         vec3 lm;
-        if (uHas > 0.5) lm = texture2D(tLM, vUv).rgb;
+        if (uHas > 0.5) { lm = texture2D(tLM, vUv).rgb; lm *= mix(1.0, 0.3, clamp((lm.g - lm.r) * 4.0, 0.0, 1.0)); }
         else { float f = 0.1 + 0.9 * exp(-pow(pw.x / 8.5, 2.0)); lm = vec3(0.8, 0.5, 0.17) * f * (0.12 + 0.6 * smoothstep(0.0, 4.9, pw.y)) * max(N.z, 0.15); }
         float s = pw.x * abs(N.z) + pw.z * abs(N.x) + (pw.x + pw.z) * abs(N.y);
         float brush = 0.5 * h11(floor(s * 90.0)) + 0.3 * h11(floor(s * 260.0)) + 0.2 * h11(floor(s * 31.0));       // brushed along the upright
@@ -246,7 +249,7 @@ function boot() {
   const strip = (a, b, w, h, color, k, mirror = true) => {
     const g = new THREE.BoxGeometry(Math.abs(b[0] - a[0]) || w, Math.abs(b[1] - a[1]) || h, Math.abs(b[2] - a[2]) || w);
     const mat = glowMat(color, k), m = new THREE.Mesh(g, mat); m.position.set((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2); m.renderOrder = 3; scene.add(m);
-    if (mirror) { const mm = new THREE.Mesh(g, glowMat(color, k * 0.35)); mm.position.copy(m.position); mm.position.y *= -1; mm.renderOrder = 3; scene.add(mm); }
+    if (mirror) { const mm = new THREE.Mesh(g, glowMat(color, k * 0.07)); mm.position.copy(m.position); mm.position.y *= -1; mm.renderOrder = 3; scene.add(mm); }
     return m;
   };
   // the gate: green on its inner edges, a scan line on the threshold
@@ -255,20 +258,20 @@ function boot() {
   const scan = strip([-HALL.gw + 0.05, 0.03, 0.2], [HALL.gw - 0.05, 0.03, 0.2], 0.04, 0.02, HOT, 2.5, false);
   const veil = new THREE.Mesh(new THREE.PlaneGeometry(HALL.gw * 2, HALL.gh), glowMat(GREEN, 0.05)); veil.position.set(0, HALL.gh / 2, -0.2); veil.renderOrder = 3; scene.add(veil);
   // the boundary: one line of light across the floor and a curtain of typed lines above it
-  strip([-140, 0.012, ZB], [140, 0.012, ZB], 0.07, 0.012, HOT, 5.5, false);
+  strip([-60, 0.012, ZB], [60, 0.012, ZB], 0.05, 0.012, HOT, 2.2, false);
   const curtainMat = (k) => new THREE.ShaderMaterial({
     uniforms: u({ uG: { value: GREEN }, uK: { value: k } }), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, side: THREE.DoubleSide,
     vertexShader: /* glsl */`varying vec3 vW; void main(){ vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
     fragmentShader: /* glsl */`
       uniform vec3 uG, uCam; uniform float uK, uTime; varying vec3 vW; ${FOG} ${HASH}
       void main(){
-        float x = vW.x, y = abs(vW.y); float c = floor(x / 0.3), f = fract(x / 0.3);
+        float x = vW.x, y = abs(vW.y); float c = floor(x / 0.22), f = fract(x / 0.22);
         float hh = h11(c); float top = mix(0.7, 9.0, hh * hh);
-        float soft = 1.0 - smoothstep(0.25, 0.8, fwidth(x / 0.3));
+        float soft = 1.0 - smoothstep(0.25, 0.8, fwidth(x / 0.22));
         float line = smoothstep(0.1, 0.0, abs(f - 0.5)) * soft;
         float a = line * smoothstep(top, top * 0.15, y) * (0.34 + 0.16 * sin(uTime * 0.7 + hh * 40.0));
         a += smoothstep(0.05, 0.0, abs(y - top * 0.55)) * step(0.62, hh) * smoothstep(0.45, 0.4, abs(f - 0.5)) * 0.5 * soft;   // a field's mark
-        a += exp(-y * 0.8) * 0.085;
+        a += exp(-y * 0.55) * 0.13 + exp(-y * 3.0) * 0.25;
         float lx = abs(mod(x + 1.5, 3.0) - 1.5), inl = step(abs(x), 7.6);
         float slot = inl * step(lx, 0.5) * step(y, 1.0);
         a = mix(a, 0.02, slot);                                                                                               // each lane has one typed opening
@@ -279,8 +282,7 @@ function boot() {
   });
   for (const m of [0, 1]) { const c = new THREE.Mesh(new THREE.PlaneGeometry(240, 10), curtainMat(m ? 0.4 : 1.15)); c.position.set(0, m ? -5 : 5, ZB); c.renderOrder = 3; scene.add(c); }
   // rails below the boundary
-  for (const x of LANES) strip([x, 0.01, ZB], [x, 0.01, -62], 0.035, 0.008, GREEN, 1.5, false);
-
+  
   // ---------------------------------------------------------------- words in the world (the film's own prints)
   const fontsReady = (document.fonts && document.fonts.load) ? Promise.all([document.fonts.load('500 64px "IBM Plex Mono"'), document.fonts.load('400 64px "IBM Plex Mono"')]).catch(() => {}) : Promise.resolve();
   const textTex = (text, { px = 96, weight = 500, ls = 0.16 } = {}) => {
@@ -300,17 +302,17 @@ function boot() {
   };
   fontsReady.then(() => {
     print('EXECUTION COUNCIL', { h: 0.66, at: [0, 5.56, 0.512], flat: false, ink: true, opt: { ls: 0.34 } });
-    print('AGENTS DECIDE', { h: 0.62, at: [1.9, 0.006, ZB + 2.3], align: 1, k: 0.42, opt: { ls: 0.2 } });
-    print('CODE EXECUTES', { h: 0.62, at: [1.9, 0.006, ZB - 2.5], align: 1, k: 0.42, opt: { ls: 0.2 } });
+    print('AGENTS DECIDE', { h: 0.62, at: [0, 0.006, ZB + 2.3], k: 0.42, opt: { ls: 0.2 } });
+    print('CODE EXECUTES', { h: 0.62, at: [0, 0.006, ZB - 2.5], k: 0.42, opt: { ls: 0.2 } });
     const small = { h: 0.3, k: 0.3, align: 1, opt: { px: 72, weight: 400, ls: 0.14 } };
     print('01  SIGNAL INTELLIGENCE', Object.assign({ at: [1.9, 0.006, 31.4] }, small));
     print('02  MODEL LAYER', Object.assign({ at: [1.9, 0.006, 22.2] }, small));
     print('03  DOMAIN-SPECIFIC AGENTS', Object.assign({ at: [1.9, 0.006, 11.0] }, small));
     print('04  EXECUTION COUNCIL', Object.assign({ at: [1.9, 0.006, 4.2] }, small));
-    print('05  ROUTING LAYER', Object.assign({ at: [7.2, 0.006, -18.0] }, small));
-    print('06  EXECUTION LAYER', Object.assign({ at: [7.2, 0.006, -29.0] }, small));
-    print('07  MCP SERVER', Object.assign({ at: [7.2, 0.006, -40.0] }, small));
-    print('08  AUTHENTICATION LAYER', Object.assign({ at: [7.2, 0.006, -51.0] }, small));
+    print('05  ROUTING LAYER', Object.assign({}, small, { at: [-7.4, 0.006, -18.0], align: -1 }));
+    print('06  EXECUTION LAYER', Object.assign({}, small, { at: [-7.4, 0.006, -29.0], align: -1 }));
+    print('07  MCP SERVER', Object.assign({}, small, { at: [-7.4, 0.006, -40.0], align: -1 }));
+    print('08  AUTHENTICATION LAYER', Object.assign({}, small, { at: [-7.4, 0.006, -51.0], align: -1 }));
     dirty = true;
   });
 
@@ -332,13 +334,13 @@ function boot() {
         col += lineE * (vec3(0.03, 0.045, 0.04) + vCol.rgb * vCol.a * 0.5) + vCol.rgb * vCol.a * top * 0.07;` : ''}
       ${kind === 2 ? /* glsl */`
         float front = step(0.5, abs(vN.z)); vec2 q = vL.xy + 0.5;
-        float dl = length(vW - uLamp); float lit = exp(-dl * dl / 150.0) * 1.5 + 0.03;
+        float dl = length(vW - uLamp); float lit = exp(-dl * dl / 70.0) * 0.95 + 0.02;
         float brush = 0.6 + 0.4 * h11(floor(vW.y * 140.0) + vAux.x * 7.0);
         vec3 brass = vec3(0.86, 0.58, 0.2) * lit * brush * mix(0.3, 1.0, front);
-        float row = floor(q.y * 11.0), fr = fract(q.y * 11.0); float len = 0.3 + 0.55 * h11(row * 3.7 + vAux.x * 91.0);
-        float ink = front * step(1.0, row) * step(row, 8.0) * step(0.25, fr) * step(fr, 0.62) * step(0.1, q.x) * step(q.x, 0.1 + len * 0.8);
-        ink = max(ink, front * step(9.0, row) * step(row, 9.5) * step(0.2, fr) * step(fr, 0.8) * step(0.1, q.x) * step(q.x, 0.9));   // the hash line
-        brass *= 1.0 - ink * 0.86;
+        float row = floor(q.y * 16.0), fr = fract(q.y * 16.0); float len = 0.3 + 0.55 * h11(row * 3.7 + vAux.x * 91.0);
+        float ink = front * step(2.0, row) * step(row, 11.0) * step(0.36, fr) * step(fr, 0.6) * step(0.12, q.x) * step(q.x, 0.12 + len * 0.76);
+        ink = max(ink, front * step(13.0, row) * step(row, 13.5) * step(0.2, fr) * step(fr, 0.75) * step(0.12, q.x) * step(q.x, 0.88));   // the hash line
+        brass *= 1.0 - ink * 0.8;
         vec3 e2 = abs(vL) * 2.0; float rim = smoothstep(0.93, 1.0, max(e2.x, e2.y)) * front;
         col = mix(brass, vCol.rgb * (0.55 + 0.45 * brush) * (1.0 - ink * 0.7), vCol.a) + rim * mix(vec3(0.5, 0.36, 0.14) * lit, vCol.rgb * 1.6, vCol.a);` : ''}
       float d = length(uCam - vW);
@@ -373,8 +375,8 @@ function boot() {
   }
   stubs.done();
   // slips: one file of proposals through the gate; a rejection stops there; the rest cross the boundary and run once
-  const NS = 64, SD = 0.3, SPER = NS * SD, slips = boxes(NS, 0, true);
-  const PAPERHOT = lin('#FFF1D8', 2.0), APPROVED = lin(C.hot, 2.3), REJ = lin(C.reject, 2.8), DASH = lin(C.hot, 3.0), RECRED = lin(C.reject, 1.5);
+  const NS = 112, SD = 0.17, SPER = NS * SD, VS0 = 3.0, slips = boxes(NS, 0, true);
+  const PAPERHOT = lin('#FFF1D8', 1.25), APPROVED = lin(C.hot, 1.6), REJ = lin(C.reject, 2.8), DASH = lin(C.hot, 3.0), RECRED = lin(C.reject, 1.5);
   // records: a row that only grows; each links to the one before
   const recs = boxes(REC.n, 2, false), links = boxes(REC.n, 0, true);
 
@@ -385,23 +387,23 @@ function boot() {
     ledK.fill(0);
     for (let i = 0; i < NS; i++) {
       const cyc = Math.floor((t - i * SD) / SPER), k = cyc * NS + i, a = t - i * SD - cyc * SPER;       // a: this slip's age
-      const rej = hash(k * 1.37) < 0.2, lane = Math.floor(hash(k * 2.71) * 5) % 5, mod = Math.floor(hash(k * 5.13) * MODS) % MODS;
-      let x = (hash(k * 9.1) - 0.5) * 0.24, y = 1.25, z = 7 - a * 2.6, sx = 0.3, sy = 0.02, sz = 0.42, c = PAPERHOT, kk = sstep(0, 0.5, a);
+      const rej = hash(k * 1.37) < 0.14, lane = Math.floor(hash(k * 2.71) * 5) % 5, mod = Math.floor(hash(k * 5.13) * MODS) % MODS;
+      let x = (hash(k * 9.1) - 0.5) * 0.24, y = 1.25, z = 7 - a * VS0, sx = 0.3, sy = 0.02, sz = 0.42, c = PAPERHOT, kk = sstep(0, 0.5, a);
       if (rej) {
-        const stop = 2.25;                                                                               // stops just above the threshold
+        const stop = 1.95;                                                                               // stops just above the threshold
         if (a > stop) {
-          z = 7 - stop * 2.6; c = REJ; const b = a - stop;
+          z = 7 - stop * VS0; c = REJ; const b = a - stop;
           y = lerp(1.25, 0.03, sstep(0.9, 1.5, b)); x = lerp(x, -0.62 - hash(k * 3.3) * 0.5, sstep(0.9, 1.6, b));
           kk = (0.6 + 0.4 * Math.sin(b * 16) * (1 - sstep(0, 0.9, b))) * (1 - 0.85 * sstep(1.4, 2.4, b)) * (1 - sstep(7, 10, b));
           if (b < 1.7 && rejBest < 0) { rejBest = b; tagRej.set(x, y + 0.12, z); }
           if (b < 1.2) pulse = [x, z, b * 1.6, (1 - b / 1.2) * 0.9];
-        } else if (a > 1.2 && a < propBest) { propBest = a; tagProp.set(x, y + 0.1, z); }
+        } else if (a > 0.5 && a < propBest) { propBest = a; tagProp.set(x, y + 0.1, z); }
       } else {
-        if (a > 1.2 && a < 2.4 && a < propBest) { propBest = a; tagProp.set(x, y + 0.1, z); }
-        const tg = 7 / 2.6;                                                                              // at the wall's face
+        if (a > 0.5 && a < 1.6 && a < propBest) { propBest = a; tagProp.set(x, y + 0.1, z); }
+        const tg = 7 / VS0;                                                                              // at the wall's face
         if (a > tg - 0.25 && a < tg + 0.3) scanK = Math.max(scanK, 1 - Math.abs(a - tg) / 0.3);
         if (a > tg) c = APPROVED;
-        const tb = (7 - ZB) / 2.6;                                                                       // at the boundary
+        const tb = (7 - ZB) / VS0;                                                                       // at the boundary
         if (a > tg && a <= tb) { const w = sstep(-1.6, -10.5, z); x = lerp(x, LANES[lane], w); y = lerp(1.25, 0.5, w); }
         if (a > tb) {
           const mp = modAt(lane, mod), mx = mp[0], mz = mp[1], run = (a - tb) * 4.6, len = ZB - mz, turn = 0.9;
@@ -462,14 +464,14 @@ function boot() {
         c += texture2D(tex, vUv + px).rgb + texture2D(tex, vUv - px).rgb + texture2D(tex, vUv + px * vec2(1.0, -1.0)).rgb + texture2D(tex, vUv + px * vec2(-1.0, 1.0)).rgb;
         gl_FragColor = vec4(mix(texture2D(base, vUv).rgb, c / 16.0, k), 1.0); }`);
   const blurMat = fsMat({ tex: { value: null }, dir: { value: new THREE.Vector2() }, hot: { value: 0 } }, /* glsl */`uniform sampler2D tex; uniform vec2 dir; uniform float hot; varying vec2 vUv;
-      vec3 tap(vec2 uv){ vec3 c = texture2D(tex, uv).rgb; if (hot > 0.5) { float l = dot(c, vec3(0.2126, 0.7152, 0.0722)); c *= smoothstep(0.5, 2.6, l); } return c; }
+      vec3 tap(vec2 uv){ vec3 c = texture2D(tex, uv).rgb; if (hot > 0.5) { float l = dot(c, vec3(0.2126, 0.7152, 0.0722)); c *= smoothstep(1.1, 4.0, l); } return c; }
       void main(){ vec3 c = tap(vUv) * 0.2270270270;
         c += (tap(vUv + dir * 1.3846153846) + tap(vUv - dir * 1.3846153846)) * 0.3162162162;
         c += (tap(vUv + dir * 3.2307692308) + tap(vUv - dir * 3.2307692308)) * 0.0702702703;
         gl_FragColor = vec4(c, 1.0); }`);
   const devU = {
     tScene: { value: null }, tBloom: { value: null }, tStreak: { value: null }, uRes: { value: new THREE.Vector2(1, 1) },
-    uExposure: { value: 1.0 }, uBloom: { value: 0.62 }, uStreak: { value: 0.5 }, uGrain: { value: 0.018 }, uVig: { value: 0.5 }, uFrame: { value: 0 },
+    uExposure: { value: 1.0 }, uBloom: { value: 0.62 }, uStreak: { value: 0.16 }, uGrain: { value: 0.018 }, uVig: { value: 0.5 }, uFrame: { value: 0 },
     uWin: { value: new THREE.Vector4(0, 0, 1, 1) }, uWinK: { value: 0 }, uFade: { value: 0 }, uWash: { value: 0 }, uInk: { value: lin(C.ink) }, uScrim: { value: new THREE.Vector4(0, 0, 0, 0) },
   };
   const developMat = fsMat(devU, /* glsl */`
@@ -491,8 +493,8 @@ function boot() {
         // the film's frame: a window; what is outside it is the same room, held back
         vec2 e = min(vUv - uWin.xy, uWin.zw - vUv); float inside = smoothstep(0.0, 0.0015, min(e.x, e.y));
         c *= mix(1.0, mix(0.34, 1.0, inside), uWinK);
-        float sc = (1.0 - smoothstep(uScrim.x, uScrim.y, vUv.x)) * uScrim.z + (1.0 - smoothstep(0.0, uScrim.w + 1e-4, vUv.y)) * step(1e-3, uScrim.w) * 0.75;
-        c *= 1.0 - clamp(sc, 0.0, 0.85);                                                 // where the words stand, the room is quieter
+        float sc = (1.0 - smoothstep(uScrim.x, uScrim.y, vUv.x)) * uScrim.z + (1.0 - smoothstep(uScrim.w * 0.35, uScrim.w + 1e-4, vUv.y)) * step(1e-3, uScrim.w) * 0.88;
+        c *= 1.0 - clamp(sc, 0.0, 0.9);                                                 // where the words stand, the room is quieter
         c *= uExposure * 1.2;
         c *= mix(vec3(0.9, 1.0, 0.965), vec3(1.0), smoothstep(0.02, 0.5, dot(c, LW)));   // the darks lean to the brand's ink green
         c = film(c);
@@ -572,7 +574,7 @@ function boot() {
     if (act !== lastAct) { lastAct = act; rail.forEach((li, i) => li.classList.toggle('is-on', i === act)); }
     host.classList.toggle('in-story', sv > 0.5 && sv < 5.6);
     const sc = sstep(0.55, 0.95, sv) * (1 - sstep(5.5, 5.9, sv));
-    if (portrait) devU.uScrim.value.set(0, 0, 0, 0.5 * sc); else devU.uScrim.value.set(0.12, 0.6, 0.62 * sc, 0);
+    if (portrait) devU.uScrim.value.set(0, 0, 0, 0.66 * sc); else devU.uScrim.value.set(0.1, 0.62, 0.84 * sc, 0);
     devU.uFade.value = sstep(5.5, 5.96, sv);
     root.classList.toggle('nw-over', onScreen && host.getBoundingClientRect().bottom > 120);
   }
@@ -603,8 +605,9 @@ function boot() {
     camera.updateMatrixWorld();
     G.uTime.value = t; G.uCam.value.copy(camera.position);
     G.uPx.value = H / (2 * Math.tan((camera.fov * Math.PI) / 360));
-    G.uFocus.value = lerp(camera.position.distanceTo(ct), 14, sstep(0.5, 1.0, sv) * (1 - sstep(1.4, 1.9, sv)));
-    G.uAp.value = lerp(0.034, 0.014, sstep(2.2, 3.2, sv));
+    G.uFocus.value = camera.position.distanceTo(ct); G.uBig.value = sstep(0.45, 0.95, sv) * (1 - sstep(1.2, 1.75, sv));
+    G.uAp.value = lerp(0.016, 0.01, sstep(2.2, 3.2, sv));
+    { const far = 1 - sstep(1.25, 1.9, sv); G.uFogNF.value.set(lerp(34, 110, far), lerp(170, 560, far)); }
     // the pointer's light on the floor
     G.uPtr.value.w = 0;
     if (ptrOn > 0.01) { ndc.set(ptrX, ptrY); ray.setFromCamera(ndc, camera); if (ray.ray.intersectPlane(ground, hit) && hit.distanceTo(camera.position) < 90) G.uPtr.value.set(hit.x, 0, hit.z, 0.5); }
@@ -628,7 +631,7 @@ function boot() {
   function begin() { if (started) return; started = true; host.classList.add('is-on'); }
   function loop(now) {
     requestAnimationFrame(loop);
-    if (!visible || !onScreen || host.classList.contains('is-off')) { last = 0; return; }
+    if (!visible || !onScreen || api.frozen || host.classList.contains('is-off')) { last = 0; return; }
     const dt = last ? Math.min((now - last) / 1000, 0.1) : 0.016; last = now;
     sTarget = api.hold != null ? api.hold : scrollS();
     ptrSX += (ptrX * ptrOn - ptrSX) * (1 - Math.exp(-dt * 3)); ptrSY += (ptrY * ptrOn - ptrSY) * (1 - Math.exp(-dt * 3));
@@ -652,9 +655,10 @@ function boot() {
 
   // ---------------------------------------------------------------- wiring
   const api = window.__nw = {
-    hold: null, agents: NA, get s() { return s; }, get quality() { return quality; }, get size() { return [W, H]; },
+    hold: null, frozen: false, agents: NA, get s() { return s; }, get quality() { return quality; }, get size() { return [W, H]; },
     at(v, t) { api.hold = v; s = v; if (t != null) time = t; dirty = true; },
-    snap(v, t) { if (v != null) { s = v; api.hold = v; } if (t != null) time = t; updateDom(s); render(time, s); return canvas.toDataURL('image/jpeg', 0.9); },
+    snap(v, t, q) { if (v != null) { s = v; api.hold = v; } if (t != null) time = t; updateDom(s); render(time, s); return canvas.toDataURL('image/jpeg', q || 0.9); },
+    tick(t) { api.frozen = true; s = scrollS(); time = t; updateDom(s); render(time, s); begin(); },     // one exact frame (for recording)
     fps(n = 120) { return new Promise((res) => { const t0 = performance.now(); let k = 0; const f = () => { if (++k >= n) res(Math.round(n * 1000 / (performance.now() - t0))); else requestAnimationFrame(f); }; requestAnimationFrame(f); }); },
   };
   host.classList.add('is-live'); host.classList.remove('is-off');
