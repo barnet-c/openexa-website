@@ -772,7 +772,7 @@ async function boot() {
     let bx = 0.655, by = 0.5;                                                         // right of the words
     if (portrait) { bx = 0.5; by = lerp(0.37, 0.45, gate); }
     else { bx = lerp(bx, 0.5, sstep(2.42, 2.62, sv)); bx = lerp(bx, 0.36, sstep(3.5, 3.78, sv)); bx = lerp(bx, 0.655, sstep(4.4, 4.75, sv)); by = lerp(0.5, 0.72, sstep(2.5, 2.9, sv) * (1 - sstep(3.3, 3.56, sv))); }   // square through the gate, the court and the opening; left of the words among the machines
-    const fx = portrait ? 0.5 : 0.66, fy = portrait ? 0.6 : 0.47;                    // the first screen: the hall stands clear of the words
+    const fx = portrait ? 0.5 : 0.63, fy = portrait ? 0.6 : 0.47;                    // the first screen: the hall stands clear of the words
     const cx = lerp(lerp(fx, bx, e), 0.5, ex), cy = lerp(lerp(fy, by, e), 0.5, ex);
     camera.setViewOffset(W, H, (0.5 - cx) * W, (0.5 - cy) * H, W, H);
     camera.updateMatrixWorld();
@@ -851,7 +851,7 @@ async function boot() {
     stage.addEventListener('pointerleave', () => { ptrOn = 0; });
   }
   if (filmFig) for (const ev of ['play', 'playing', 'pause', 'ended']) filmFig.addEventListener(ev, () => { dirty = true; }, true);
-  const setReduced = () => { reduced = mqReduce.matches; host.classList.toggle('is-calm', reduced); if (motionBtn) motionBtn.hidden = reduced; dirty = true; if (reduced) { time = 9.4; shown = Math.min(Math.round(scrollS()), 5); } };
+  const setReduced = () => { reduced = mqReduce.matches; host.classList.toggle('is-calm', reduced); if (motionBtn) motionBtn.hidden = reduced; dirty = true; if (reduced) { time = 32.1; shown = Math.min(Math.round(scrollS()), 5); } };
   mqReduce.addEventListener('change', setReduced); setReduced();
   mqNarrow.addEventListener('change', () => { measure(); dirty = true; });
   mqTall.addEventListener('change', () => { if (!mqTall.matches) off(); });

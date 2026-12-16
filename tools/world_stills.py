@@ -14,7 +14,7 @@ from playwright.sync_api import sync_playwright
 PORT = sys.argv[1] if len(sys.argv) > 1 else '8191'
 OUT = Path(__file__).resolve().parent.parent / 'site' / 'assets' / 'img' / 'world'
 OUT.mkdir(parents=True, exist_ok=True)
-T = 9.4
+T = 32.1          # a moment when each step shows its event: a proposal stopped at the door, the followed one in the court, a machine run, a changed entry
 
 def shots(p, vp, dsf, mobile, jobs):
     b = p.chromium.launch(headless=True, args=['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'])
