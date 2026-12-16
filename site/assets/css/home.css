@@ -445,14 +445,16 @@ body[data-page="home"] .lc-reg .is-road > span:last-child { border-style: dashed
 body[data-page="home"] #research .research-card::after { content: ""; grid-area: 1 / 1; align-self: end; height: calc(2 * var(--hair)); background: var(--accent); transform: scaleX(0); transform-origin: 0 50%; transition: transform var(--dur-draw) var(--ease-draw); }
 body[data-page="home"] #research .research-card::before { transition: background-color var(--dur-move) var(--ease-out); }
 body[data-page="home"] #research .rc-mark { transition: transform var(--dur-move) var(--ease-out); }
-body[data-page="home"] #research .research-card:is(:hover, :focus-visible)::after { transform: none; }
-@media (hover: hover) {
+body[data-page="home"] #research .research-card:focus-visible::after { transform: none; }
+@media (hover: hover) {   /* a tap never leaves a stuck state on a touch screen */
+  body[data-page="home"] #research .research-card:hover::after { transform: none; }
   body[data-page="home"] #research .research-card:hover::before { background: color-mix(in srgb, var(--paper-3) 86%, var(--ink)); }
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
   body[data-page="home"] #research .research-card:hover .rc-mark { transform: translateY(-.25rem); }
 }
 @media (prefers-reduced-motion: reduce) {
   body[data-page="home"] #research .research-card::after, body[data-page="home"] #research .research-card::before, body[data-page="home"] #research .rc-mark { transition: none; }
-  body[data-page="home"] #research .research-card:hover .rc-mark { transform: none; }
 }
 @media (min-width: 960px) {
   body[data-page="home"] :is(#lifecycles, #economics, #research) .ch-head { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); column-gap: clamp(2.5rem, 5vw, 4.5rem); align-items: end; }
