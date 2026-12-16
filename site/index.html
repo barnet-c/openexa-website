@@ -42,7 +42,7 @@
 <body data-page="home">
   <a class="skip" href="#main">Skip to content</a>
 
-  <header class="nav nav--solid">
+  <header class="nav nav--solid nav--dark">
     <div class="container">
       <a class="brand" href="index.html" aria-label="OpenEXA, home"><i class="mark"></i>OpenEXA</a>
       <nav class="nav-links" aria-label="Primary">
@@ -74,69 +74,73 @@
 
   <main id="main">
 
-    <!-- ============ HERO: the first screen, on paper; the film is its one dark object (owner, 15 Dec 2026) ============ -->
-    <section class="hero" aria-label="OpenEXA">
-      <div class="container">
-        <div class="hero-grid">
-          <div class="hero-copy">
-            <h1 class="display-1" data-reveal><span class="nb">Security by design.</span><br><span class="nb">Agents decide.</span><br><span class="nb">Code executes.</span></h1>
-            <p class="lede hero-sub" data-reveal>End-to-end infrastructure for&nbsp;agentic lifecycles. Every&nbsp;proposal is checked against your&nbsp;policy before code executes, and&nbsp;every step goes on the&nbsp;record.</p>
-            <div class="hero-cta" data-reveal>
-              <a class="btn" href="access.html">Request access <svg class="arr" aria-hidden="true" focusable="false" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M2 8h11M9 4l4 4-4 4"/></svg></a>
-              <a class="btn btn--ghost" href="platform.html">Security architecture</a>
-            </div>
-          </div>
-          <!-- HERO FILM: a still of the film "Security & Authority." (assets/img/hero-film-*.webp) that home.js swaps for the
-               player on click. The film is the site's own file (assets/video/); none of it loads before it is asked for.
-               Without JavaScript the link opens the film file. To change the film: add the new mp4 under a NEW name
-               (assets/video is cached for 30 days), replace the three stills and the words file, update the length here. -->
-          <figure class="hero-video" data-reveal>
-            <a class="hv-media" href="assets/video/security-and-authority-r6.mp4" data-film aria-label="Play the film Security &amp; Authority. 2 minutes 47 seconds, with sound and captions">
-              <img src="assets/img/hero-film-960.webp" srcset="assets/img/hero-film-640.webp 640w, assets/img/hero-film-960.webp 960w, assets/img/hero-film-1280.webp 1280w" sizes="(min-width: 961px) min(46vw, 46rem), 92vw" alt="" width="1280" height="720" decoding="async" fetchpriority="high">
-              <span class="hv-play" aria-hidden="true"><svg viewBox="0 0 16 16" focusable="false"><path d="M5.5 3.5v9l7-4.5z" fill="currentColor"/></svg></span>
-            </a>
-            <figcaption class="hv-cap"><span>Film · Security &amp; Authority.<span class="hv-len"> · 2 min 47 s</span></span><a href="assets/video/security-and-authority-r6.txt">Read the words</a></figcaption>
-          </figure>
-          <div class="hero-stats" role="group" aria-label="Key figures" data-reveal>
-            <div><b>5–50K</b><span>Agents per lifecycle</span></div>
-            <div><b>90%</b><span>Cost &amp; risk eliminated</span></div>
-            <div><b>6</b><span>Lifecycle classes</span></div>
-          </div>
+    <!-- ============ THE NIGHT ROOM: the first screen and the security story on one pinned stage (assets/js/world.js) ============
+         The film "Security & Authority." was drawn by a three.js world; this is that world in real time, with the reader's
+         scroll as the camera: the first screen, then five stations. The film's frame on the first screen is a window into
+         the same room; pressing play puts the film in it (home.js). Without JavaScript or WebGL (.is-off) the section is
+         an ordinary one: the first screen on its poster, then the five steps as a list with one still each. Every sentence
+         here is a claim the site already makes on Security Architecture, Trust and in the film's words. -->
+    <section class="hero nw is-dark" id="world" data-world data-chapter="Security" data-n="01" aria-label="OpenEXA">
+      <div class="nw-stage">
+        <div class="nw-view" aria-hidden="true">
+          <img class="nw-poster" src="assets/img/world/poster-1440.jpg" srcset="assets/img/world/poster-780.jpg 780w, assets/img/world/poster-1440.jpg 1440w" sizes="100vw" alt="" width="1440" height="900" decoding="async" fetchpriority="high">
+          <canvas class="nw-cv"></canvas>
+          <i class="nw-frame"></i>
         </div>
-      </div>
-    </section>
 
-    <!-- ============ 01 SECURITY: one drawing, five steps (boundary.js) ============
-         The agents at the centre, eight rings around them: four that decide, the boundary, four that execute, and the record
-         around them all. boundary.js draws it on the canvas and moves through the five steps as the reader scrolls; without
-         JavaScript the five steps read as a list beside the still drawing (assets/img/boundary.svg, written by
-         tools/boundary_still.py from the same geometry). Every sentence here is a claim the site already makes on
-         Security Architecture, Trust and in the film's words. -->
-    <section class="section sec" id="security" data-chapter="Security" data-n="01">
-      <div class="container">
-        <div class="sec-pin" data-boundary>
-          <div class="sec-stage">
-            <div class="sec-copy">
-              <h2 class="display-2 ch-title" data-reveal><span class="ph">Built so no single error</span> <span class="ph">reaches a live outcome.</span></h2>
-              <ol class="sec-steps">
-                <li class="is-on"><h3 class="h4"><span class="sec-n" aria-hidden="true">01</span><span class="sec-t">Thousands of agents propose.</span></h3><p>Each agent does one job. All of them estimate, so any of them can be wrong.</p></li>
-                <li><h3 class="h4"><span class="sec-n" aria-hidden="true">02</span><span class="sec-t">The Council checks every proposal.</span></h3><p>The Execution Council checks each one against your policy. A rejection stops above the boundary and is logged.</p></li>
-                <li><h3 class="h4"><span class="sec-n" aria-hidden="true">03</span><span class="sec-t">One boundary.</span></h3><p>A typed schema stands between the four layers that decide and the four that execute. Nothing crosses it without a decision.</p></li>
-                <li><h3 class="h4"><span class="sec-n" aria-hidden="true">04</span><span class="sec-t">Code executes.</span></h3><p>Below the boundary, deterministic code routes each approved action and runs it exactly once, inside permissions that are scoped and revocable.</p></li>
-                <li><h3 class="h4"><span class="sec-n" aria-hidden="true">05</span><span class="sec-t">Every step goes on the record.</span></h3><p>The record is append-only and hash-chained. Change one entry and every link after it fails.</p></li>
-              </ol>
-              <p class="sec-more"><a class="link-arrow" href="platform.html">The security architecture <svg class="arr" aria-hidden="true" focusable="false" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M2 8h11M9 4l4 4-4 4"/></svg></a></p>
-            </div>
-            <figure class="sec-fig" aria-label="The agents at the centre and eight layers around them: four that decide inside the boundary, four that execute outside it, and the record around them all. Schematic.">
-              <div class="sec-plate">
-                <canvas class="sec-cv" aria-hidden="true"></canvas>
-                <img class="sec-still" src="assets/img/boundary.svg" width="640" height="640" alt="" loading="lazy" decoding="async">
+        <div class="nw-first">
+          <div class="container">
+            <div class="hero-grid">
+              <div class="hero-copy">
+                <h1 class="display-1"><span class="nb">Security by design.</span><br><span class="nb">Agents decide.</span><br><span class="nb">Code executes.</span></h1>
+                <p class="lede hero-sub">End-to-end infrastructure for&nbsp;agentic lifecycles. Every&nbsp;proposal is checked against your&nbsp;policy before code executes, and&nbsp;every step goes on the&nbsp;record.</p>
+                <div class="hero-cta">
+                  <a class="btn" href="access.html">Request access <svg class="arr" aria-hidden="true" focusable="false" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M2 8h11M9 4l4 4-4 4"/></svg></a>
+                  <a class="btn btn--ghost" href="platform.html">Security architecture</a>
+                </div>
               </div>
-              <p class="sec-layers">The layers, from the centre out. Four decide: signal intelligence, the model layer, domain-specific agents, the Execution Council. Then the boundary. Four execute: the routing layer, the execution layer, the MCP server, the authentication layer. The record runs around them all.</p>
-              <figcaption class="sec-cap"><span class="sec-key"><span class="k k-p">Proposal</span><span class="k k-x">Executed</span><span class="k k-r">Rejected, logged</span></span><span class="sec-sch">Schematic · Illustrative</span><button class="sec-motion" type="button" data-boundary-motion hidden>Pause motion</button></figcaption>
-            </figure>
+              <!-- HERO FILM: on the live stage the frame is clear glass over the world (the still is hidden once the world
+                   draws); home.js swaps the link for the player on click. The film is the site's own file (assets/video/);
+                   none of it loads before it is asked for. Without JavaScript the link opens the film file. -->
+              <figure class="hero-video">
+                <a class="hv-media" href="assets/video/security-and-authority-r6.mp4" data-film aria-label="Play the film Security &amp; Authority. 2 minutes 47 seconds, with sound and captions">
+                  <img src="assets/img/hero-film-960.webp" srcset="assets/img/hero-film-640.webp 640w, assets/img/hero-film-960.webp 960w, assets/img/hero-film-1280.webp 1280w" sizes="(min-width: 961px) min(46vw, 46rem), 92vw" alt="" width="1280" height="720" decoding="async">
+                  <span class="hv-play" aria-hidden="true"><svg viewBox="0 0 16 16" focusable="false"><path d="M5.5 3.5v9l7-4.5z" fill="currentColor"/></svg></span>
+                </a>
+                <figcaption class="hv-cap"><span>Film · Security &amp; Authority.<span class="hv-len"> · 2 min 47 s</span></span><a href="assets/video/security-and-authority-r6.txt">Read the words</a></figcaption>
+              </figure>
+              <div class="hero-stats" role="group" aria-label="Key figures">
+                <div><b>5–50K</b><span>Agents per lifecycle</span></div>
+                <div><b>90%</b><span>Cost &amp; risk eliminated</span></div>
+                <div><b>6</b><span>Lifecycle classes</span></div>
+              </div>
+            </div>
           </div>
         </div>
+
+        <div class="nw-story" id="security">
+          <div class="container">
+            <h2 class="nw-intro"><span class="ph">Built so no single error</span> <span class="ph">reaches a live outcome.</span></h2>
+            <ol class="nw-beats">
+              <li><p class="nw-n" aria-hidden="true"><b>01</b><i></i>05</p><h3>Thousands of agents propose.</h3><p class="nw-p">Each agent does one job. All of them estimate, so any of them can be wrong.</p><img class="nw-still" src="assets/img/world/beat-1.jpg" width="960" height="600" alt="" loading="lazy" decoding="async"></li>
+              <li><p class="nw-n" aria-hidden="true"><b>02</b><i></i>05</p><h3>The Council checks every proposal.</h3><p class="nw-p">The Execution Council checks each one against your policy. A rejection stops above the boundary and is logged.</p><img class="nw-still" src="assets/img/world/beat-2.jpg" width="960" height="600" alt="" loading="lazy" decoding="async"></li>
+              <li><p class="nw-n" aria-hidden="true"><b>03</b><i></i>05</p><h3>One boundary.</h3><p class="nw-p">A typed schema stands between the four layers that decide and the four that execute. Nothing crosses it without a decision.</p><img class="nw-still" src="assets/img/world/beat-3.jpg" width="960" height="600" alt="" loading="lazy" decoding="async"></li>
+              <li><p class="nw-n" aria-hidden="true"><b>04</b><i></i>05</p><h3>Code executes.</h3><p class="nw-p">Below the boundary, deterministic code routes each approved action and runs it exactly once, inside permissions that are scoped and revocable.</p><img class="nw-still" src="assets/img/world/beat-4.jpg" width="960" height="600" alt="" loading="lazy" decoding="async"></li>
+              <li><p class="nw-n" aria-hidden="true"><b>05</b><i></i>05</p><h3>Every step goes on the record.</h3><p class="nw-p">The record is append-only and hash-chained. Change one entry and every link after it fails.</p><img class="nw-still" src="assets/img/world/beat-5.jpg" width="960" height="600" alt="" loading="lazy" decoding="async"><p class="nw-more"><a class="link-arrow" href="platform.html">The security architecture <svg class="arr" aria-hidden="true" focusable="false" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M2 8h11M9 4l4 4-4 4"/></svg></a></p></li>
+            </ol>
+            <p class="nw-layers">The layers, in the order the camera meets them. Four decide: signal intelligence, the model layer, domain-specific agents, the Execution Council. Then the boundary. Four execute: the routing layer, the execution layer, the MCP server, the authentication layer. The record runs after them all. Schematic.</p>
+          </div>
+        </div>
+
+        <span class="nw-tag" aria-hidden="true">Proposal</span><span class="nw-tag nw-tag--r" aria-hidden="true">Rejected, logged</span><span class="nw-tag nw-tag--x" aria-hidden="true">Executed</span>
+        <ol class="nw-rail" aria-label="The five steps">
+          <li><button type="button" aria-label="Step 1: Thousands of agents propose"><span>01</span></button></li>
+          <li><button type="button" aria-label="Step 2: The Council checks every proposal"><span>02</span></button></li>
+          <li><button type="button" aria-label="Step 3: One boundary"><span>03</span></button></li>
+          <li><button type="button" aria-label="Step 4: Code executes"><span>04</span></button></li>
+          <li><button type="button" aria-label="Step 5: Every step goes on the record"><span>05</span></button></li>
+        </ol>
+        <div class="nw-foot"><span class="nw-sch">Schematic · Illustrative</span><span class="nw-cue" aria-hidden="true">Scroll</span><button class="nw-motion" type="button" hidden>Pause motion</button></div>
       </div>
     </section>
 
@@ -379,6 +383,6 @@
     </div>
   </footer>
 
-  <script src="assets/js/home.js" defer data-after-paint="assets/js/boundary.js assets/js/swarm.js assets/js/chain.js assets/js/proof.js assets/js/site.js"></script>
+  <script src="assets/js/home.js" defer data-after-paint="assets/js/swarm.js assets/js/chain.js assets/js/proof.js assets/js/site.js"></script>
 </body>
 </html>

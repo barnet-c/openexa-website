@@ -1,4 +1,26 @@
 /* OpenEXA: Home's start-up (home group): paint first, then data-after-paint's scripts in order. */
+// the night room (assets/js/world.js, a module with three.js behind it): asked for only after the first paint, so the
+// first screen is its poster until the world draws. If it has not started in eight seconds the section lets go of its
+// pinned height and reads as an ordinary one (.is-off). .nw-left on the root: the room is above the window (the nav's bar returns).
+(function () {
+  'use strict';
+  const w = document.querySelector('[data-world]'), root = document.documentElement;
+  if (!w) return;
+  const left = () => root.classList.toggle('nw-left', w.getBoundingClientRect().bottom < 120);
+  addEventListener('scroll', left, { passive: true }); addEventListener('resize', left, { passive: true }); left();
+  let asked = false;
+  const load = () => {
+    if (asked) return; asked = true;
+    const s = document.createElement('script'); s.type = 'module'; s.src = 'assets/js/world.js';
+    s.addEventListener('error', () => w.classList.add('is-off'));
+    document.head.appendChild(s);
+    setTimeout(() => { if (!w.classList.contains('is-live')) w.classList.add('is-off'); }, 8000);
+  };
+  if (window.PerformanceObserver && (PerformanceObserver.supportedEntryTypes || []).includes('paint')) {
+    const po = new PerformanceObserver(l => { if (l.getEntriesByName('first-contentful-paint').length) { po.disconnect(); setTimeout(load, 80); } });
+    po.observe({ type: 'paint', buffered: true }); setTimeout(load, 3000);
+  } else addEventListener('load', load, { once: true });
+})();
 (function () {
   'use strict';
   // the hero film: a still until it is asked for, then the player in its place, playing (the film is the site's own file;

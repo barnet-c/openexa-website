@@ -1,0 +1,678 @@
+/* OpenEXA Home: the night room, live. The film "Security & Authority." was drawn by a three.js world (24 summed renders
+   a frame); this is the same room in one pass, with the reader's scroll as the camera. One continuous move: the first
+   screen, then five stations (agents propose, the Council checks, the boundary, code executes, the record).
+   Loaded after first paint by home.js as a module; three r181 is vendored (assets/vendor/three). The hall is modelled
+   and its light baked in Blender (tools/blender/hall.py -> assets/world/). No frame is drawn while the stage is off
+   screen or the tab is hidden. Reduced motion: no camera travel and no clock, one still per station, crossfaded. */
+import * as THREE from '../vendor/three/three.module.min.js';
+
+const host = document.querySelector('[data-world]');
+const root = document.documentElement;
+const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+const lerp = (a, b, u) => a + (b - a) * u;
+const sstep = (a, b, x) => { const u = clamp((x - a) / (b - a)); return u * u * (3 - 2 * u); };
+const rng = (seed) => () => { seed |= 0; seed = (seed + 0x6D2B79F5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+const hash = (n) => { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
+const lin = (hex, k = 1) => { const c = new THREE.Color(hex); return new THREE.Vector3(c.r * k, c.g * k, c.b * k); };
+
+// the film's colours (kit.js)
+const C = { agent: '#DDF3E6', lamp: '#FFDCB0', green: '#4FCB93', hot: '#7BE3B4', reject: '#D9675D', paper: '#F5F2EC', ink: '#0E1512' };
+// the hall, as tools/blender/hall.py builds it
+const HALL = { half: 24, h: 6.2, t: 1.4, gw: 1.15, gh: 3.7, fz: 4.9 };
+const ZB = -14;                        // the boundary
+const LANES = [-6, -3, 0, 3, 6];       // where approved actions cross it
+const MODS = 7, MOD_Z0 = -21, MOD_STEP = 5.5;
+const REC = { x: 2.6, z0: -66, step: 1.25, n: 44 };
+const SMAX = 6;                        // stations: 0 the first screen, 1-5 the story, 6 the hand-over
+
+// the camera's line: [station, position, target, field of view]
+const KEYS = [
+  [0.00, [-6.5, 2.3, 40.0], [0.0, 3.0, 0.0], 26],
+  [1.00, [-10.0, 1.3, 27.0], [1.5, 2.3, 0.0], 30],
+  [2.00, [-3.6, 1.75, 8.6], [0.7, 2.1, 0.0], 30],
+  [2.62, [0.0, 1.6, 1.8], [0.0, 1.4, -14.0], 36],
+  [3.00, [0.5, 1.7, -5.6], [0.0, 1.5, -14.0], 34],
+  [3.55, [1.6, 2.7, -15.6], [0.0, 0.4, -30.0], 34],
+  [4.00, [5.6, 4.3, -19.0], [0.0, 0.2, -33.0], 32],
+  [5.00, [-2.3, 1.5, -61.5], [2.6, 1.0, -74.0], 28],
+  [6.00, [-2.3, 2.4, -66.0], [2.6, 2.6, -90.0], 28],
+].map((k) => ({ s: k[0], p: new THREE.Vector3(...k[1]), t: new THREE.Vector3(...k[2]), f: k[3] }));
+
+const FOG = /* glsl */`uniform vec3 uFogC; uniform vec2 uFogNF; float fogF(float d){ float u = clamp((d - uFogNF.x) / (uFogNF.y - uFogNF.x), 0.0, 1.0); return 1.0 - (1.0 - u) * (1.0 - u); }`;
+const HASH = /* glsl */`float h11(float n){ return fract(sin(n * 127.1 + 311.7) * 43758.5453); }`;
+
+if (host) boot();
+
+function boot() {
+  const stage = host.querySelector('.nw-stage'), canvas = host.querySelector('.nw-cv');
+  const off = () => { host.classList.add('is-off'); host.classList.remove('is-live', 'is-on'); root.classList.remove('nw-over'); };
+  if (!stage || !canvas) return off();
+  let renderer;
+  try { renderer = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: false, powerPreference: 'high-performance', stencil: false }); } catch (e) { return off(); }
+  const mqReduce = matchMedia('(prefers-reduced-motion: reduce)');
+  const phone = matchMedia('(max-width: 760px), (pointer: coarse) and (max-width: 1024px)').matches;
+  let reduced = mqReduce.matches;
+  renderer.setPixelRatio(1);
+  renderer.outputColorSpace = THREE.LinearSRGBColorSpace;      // the develop pass writes display values itself
+  renderer.toneMapping = THREE.NoToneMapping;
+  renderer.setClearColor(0x000000, 1);
+  const hdr = renderer.extensions.has('EXT_color_buffer_float') || renderer.extensions.has('EXT_color_buffer_half_float');
+  const rtType = hdr ? THREE.HalfFloatType : THREE.UnsignedByteType;
+
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(28, 1.6, 0.12, 420);
+  const G = {                                                   // read by every material
+    uTime: { value: 0 }, uCam: { value: new THREE.Vector3() }, uFogC: { value: lin('#020403') }, uFogNF: { value: new THREE.Vector2(34, 170) },
+    uPx: { value: 1600 }, uFocus: { value: 30 }, uAp: { value: 0.03 }, uPtr: { value: new THREE.Vector4(0, 0, 0, 0) },
+  };
+  const GREEN = lin(C.green), HOT = lin(C.hot), AGENT = lin(C.agent), PAPER = lin(C.paper);
+  const u = (o) => Object.assign({}, G, o);
+  let dirty = true;
+
+  // ---------------------------------------------------------------- the floor: wet black, a grid that shows only where light falls
+  const floorU = u({
+    tHall: { value: null }, uHall: { value: 0 }, uG: { value: GREEN }, uInk: { value: lin('#060A08') }, uGrid: { value: lin('#9fc9b6') },
+    uPulse: { value: new THREE.Vector4(0, 0, -1, 0) }, uRec: { value: new THREE.Vector3(REC.x, REC.z0, 0) },
+  });
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(900, 900), new THREE.ShaderMaterial({
+    uniforms: floorU, transparent: true, depthWrite: false,
+    vertexShader: /* glsl */`varying vec3 vW; void main(){ vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
+    fragmentShader: /* glsl */`
+      uniform sampler2D tHall; uniform float uHall, uTime; uniform vec3 uCam, uG, uInk, uGrid, uRec; uniform vec4 uPtr, uPulse; varying vec3 vW; ${FOG}
+      void main(){
+        vec2 p = vW.xz; float d = length(uCam - vW);
+        vec2 gw = fwidth(p); vec2 gg = abs(fract(p - 0.5) - 0.5) / gw; float grid = 1.0 - min(min(gg.x, gg.y) / 1.25, 1.0);
+        vec2 p4 = p * 0.25; vec2 g4 = abs(fract(p4 - 0.5) - 0.5) / fwidth(p4);
+        grid = grid * 0.5 + (1.0 - min(min(g4.x, g4.y) / 1.25, 1.0)) * 0.5;
+        grid *= 1.0 - smoothstep(0.1, 0.45, max(gw.x, gw.y));
+        vec3 L = vec3(0.0);
+        vec2 huv = vec2((p.x + 32.0) / 64.0, (30.0 - p.y) / 40.0);
+        if (uHall > 0.0) {
+          if (huv.x > 0.0 && huv.x < 1.0 && huv.y > 0.0 && huv.y < 1.0) { vec2 e = min(huv, 1.0 - huv); L += texture2D(tHall, huv).rgb * uHall * smoothstep(0.0, 0.06, min(e.x, e.y)); }
+        } else { L += vec3(1.0, 0.8, 0.55) * 0.5 * exp(-dot(p, p) / 90.0) * step(0.0, p.y); }
+        float zb = abs(p.y - (${ZB.toFixed(1)}));
+        L += uG * (exp(-zb / 0.55) * 1.1 + exp(-zb / 5.0) * 0.16) * exp(-abs(p.x) / 46.0);                  // the boundary's light on the floor
+        float lane = abs(mod(p.x + 1.5, 3.0) - 1.5);
+        float rails = step(abs(p.x), 7.5) * step(p.y, ${ZB.toFixed(1)}) * step(-62.0, p.y);
+        L += uG * rails * (exp(-lane / 0.22) * 0.34 + 0.035);                                              // the rails'
+        L += vec3(0.86, 1.0, 0.92) * 0.05 * smoothstep(7.0, 12.0, p.y) * exp(-max(d - 6.0, 0.0) / 26.0);   // the agents'
+        L += vec3(1.0, 0.82, 0.6) * uRec.z * exp(-(pow(p.x - uRec.x, 2.0) * 0.12 + pow(p.y - uRec.y, 2.0) * 0.012)); // the record's lamp
+        L += vec3(0.9, 1.0, 0.95) * uPtr.w * exp(-dot(p - uPtr.xz, p - uPtr.xz) / 14.0);                   // the pointer's
+        float pr = length(p - uPulse.xy); L += vec3(1.0, 0.25, 0.2) * uPulse.w * exp(-pow((pr - uPulse.z) / 0.22, 2.0));
+        vec3 col = uInk * 0.55 + L * (0.05 + grid * 0.85) * mix(vec3(1.0), uGrid, 0.35);
+        float ndv = clamp(normalize(uCam - vW).y, 0.0, 1.0);
+        float a = mix(0.9, 0.4, pow(1.0 - ndv, 3.0));                                                      // what is under the floor is its mirror image
+        float f = fogF(d);
+        gl_FragColor = vec4(mix(col, uFogC, f), mix(a, 1.0, f));
+      }`,
+  }));
+  floor.rotation.x = -Math.PI / 2; floor.renderOrder = 1; scene.add(floor);
+
+  // ---------------------------------------------------------------- agents: tens of thousands of lights in ranks, one draw (and one for the floor's image)
+  const pointsVS = (body) => /* glsl */`
+    uniform float uTime, uPx, uFocus, uAp, uMirror, uK; uniform vec3 uCam; uniform vec4 uPtr; ${FOG} ${HASH}
+    varying float vA, vB; varying vec3 vC;
+    void finish(vec3 p, float size0, float bright, vec3 colr){
+      if (uMirror > 0.5) p.y = -p.y;
+      vec4 mv = viewMatrix * vec4(p, 1.0); float d = max(-mv.z, 0.05);
+      float base = size0 * uPx / d; float coc = 2.0 * uAp * uPx * abs(d - uFocus) / (d * uFocus);       // the lens: what is off the plane of focus opens into a disc
+      float size = min(base + coc, 0.075 * uPx); float px = max(size, 1.5);
+      vB = clamp(coc / max(base, 0.5) * 0.7, 0.0, 1.0);
+      float spread = (base * base) / (size * size);
+      vA = bright * mix(spread, 1.0, 0.22) * min(1.0, size / 1.5) * (1.0 - fogF(d)) * uK;
+      if (uMirror > 0.5) { float g = clamp(1.0 - abs(normalize(uCam - p).y), 0.0, 1.0); vA *= 0.1 + 0.5 * g * g; }
+      vC = colr; gl_PointSize = px; gl_Position = projectionMatrix * mv;
+    }
+    ${body}`;
+  const pointsFS = /* glsl */`
+    varying float vA, vB; varying vec3 vC;
+    void main(){
+      vec2 q = gl_PointCoord * 2.0 - 1.0; float r = length(q); if (r > 1.0 || vA < 0.002) discard;
+      float core = exp(-r * r * 9.0) * 1.5 + pow(1.0 - r, 3.0) * 0.16;
+      float disc = smoothstep(1.0, 0.82, r) * (0.34 + 0.3 * r * r);
+      gl_FragColor = vec4(vC * mix(core, disc, vB) * vA, 1.0);
+    }`;
+  const pointsPair = (geo, body, uni, order) => [0, 1].map((m) => {
+    const mat = new THREE.ShaderMaterial({ uniforms: u(Object.assign({ uMirror: { value: m }, uK: { value: 1 } }, uni)), vertexShader: pointsVS(body), fragmentShader: pointsFS, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true });
+    const pts = new THREE.Points(geo, mat); pts.frustumCulled = false; pts.renderOrder = order; scene.add(pts); return pts;
+  });
+
+  const A = [];                                                 // every agent: x, z, light, phase, rate, kind
+  {
+    const rnd = rng(808), step = 0.6, NX = 280, NZ = 232, keep = phone ? 0.5 : 1;
+    for (let j = 0; j < NZ; j++) {
+      if (j % 24 >= 22) continue;
+      const z = 9 + j * step, thin = 0.94 - 0.5 * sstep(60, 140, z);
+      for (let i = 0; i < NX; i++) {
+        const x = (i - NX / 2 + 0.5) * step, cc = Math.floor(Math.abs(x) / step);
+        if (cc < 3 || (cc - 3) % 24 >= 22) continue;
+        if (rnd() > thin * keep) continue;
+        A.push(x + (rnd() - 0.5) * 0.05, z + (rnd() - 0.5) * 0.05, 0.75 + 1.6 * Math.pow(rnd(), 2.2), rnd() * 6.283, 0.5 + rnd() * 1.4, rnd());
+      }
+    }
+  }
+  const NA = A.length / 6;
+  {
+    const pos = new Float32Array(NA * 3), seed = new Float32Array(NA * 4);
+    for (let i = 0; i < NA; i++) { pos[i * 3] = A[i * 6]; pos[i * 3 + 2] = A[i * 6 + 1]; seed.set([A[i * 6 + 2], A[i * 6 + 3], A[i * 6 + 4], A[i * 6 + 5]], i * 4); }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('aSeed', new THREE.BufferAttribute(seed, 4));
+    pointsPair(geo, /* glsl */`
+      attribute vec4 aSeed; uniform vec3 uCol;
+      void main(){
+        vec3 p = position; p.y = 0.34 + 0.035 * sin(uTime * aSeed.z + aSeed.y);
+        float tw = 0.8 + 0.2 * sin(uTime * aSeed.z * 1.7 + aSeed.y * 3.1);
+        vec2 dp = p.xz - uPtr.xz; float near = uPtr.w * exp(-dot(dp, dp) / 9.0);
+        float wave = exp(-pow((length(p.xz) - mod(uTime * 9.0, 190.0)) / 5.0, 2.0));       // a breath that leaves the gate and crosses the ranks
+        vec3 c = mix(uCol, vec3(1.0, 0.93, 0.8), step(0.93, aSeed.w) * 0.6);
+        finish(p, 0.3, aSeed.x * tw * (1.0 + near * 5.0 + wave * 0.9), c);
+      }`, { uCol: { value: AGENT } }, 4);
+  }
+
+  // proposals: light leaving agents for the gate, each with a short tail
+  const NP = phone ? 700 : 1500, TAIL = 5;
+  {
+    const rnd = rng(4242), from = new Float32Array(NP * TAIL * 3), sd = new Float32Array(NP * TAIL * 4);
+    for (let i = 0; i < NP; i++) {
+      let a; do { a = Math.floor(rnd() * NA); } while (A[a * 6 + 1] > 74 || Math.abs(A[a * 6]) > 52);
+      const ph = rnd(), sp = 0.045 + rnd() * 0.04, lift = rnd();
+      for (let k = 0; k < TAIL; k++) { const o = (i * TAIL + k); from.set([A[a * 6], 0.36, A[a * 6 + 1]], o * 3); sd.set([ph, sp, lift, k], o * 4); }
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(from, 3)); geo.setAttribute('aSeed', new THREE.BufferAttribute(sd, 4));
+    pointsPair(geo, /* glsl */`
+      attribute vec4 aSeed; uniform vec3 uCol;
+      void main(){
+        float ph = fract(uTime * aSeed.y + aSeed.x) - aSeed.w * 0.011;
+        float uu = clamp(ph, 0.0, 1.0); float e = uu * uu * (3.0 - 2.0 * uu);
+        vec3 P0 = position, P2 = vec3((aSeed.z - 0.5) * 0.5, 1.25, 7.0);
+        vec3 P1 = vec3(P0.x * 0.42, 1.6 + aSeed.z * 4.2 + P0.z * 0.03, max(P0.z * 0.6, 9.0));
+        vec3 p = mix(mix(P0, P1, e), mix(P1, P2, e), e);
+        float a = smoothstep(0.0, 0.06, ph) * (1.0 - smoothstep(0.93, 1.0, ph)) * (1.0 - aSeed.w * 0.19);
+        finish(p, 0.2 - aSeed.w * 0.022, 2.4 * a, uCol);
+      }`, { uCol: { value: lin('#FFF1D8') } }, 5);
+  }
+  // dust in the lamps' air, always around the camera
+  {
+    const n = phone ? 500 : 1100, rnd = rng(99), pos = new Float32Array(n * 3);
+    for (let i = 0; i < n * 3; i++) pos[i] = rnd();
+    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    const mat = new THREE.ShaderMaterial({ uniforms: u({ uMirror: { value: 0 }, uK: { value: 1 } }), vertexShader: pointsVS(/* glsl */`
+      void main(){
+        vec3 box = vec3(44.0, 9.0, 44.0); vec3 p = position * box; p.x += sin(uTime * 0.05 + position.z * 20.0) * 0.6; p.y += uTime * 0.02;
+        p = mod(p - uCam + box * 0.5, box) - box * 0.5 + uCam; p.y = abs(p.y) + 0.05;
+        float warm = exp(-(p.x * p.x * 0.004 + p.z * p.z * 0.02));                         // dust shows where the hall's lamps are
+        finish(p, 0.03, 0.22 + warm * 1.4, mix(vec3(0.75, 0.95, 0.86), vec3(1.0, 0.86, 0.66), warm));
+      }`), fragmentShader: pointsFS, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true });
+    const pts = new THREE.Points(geo, mat); pts.frustumCulled = false; pts.renderOrder = 6; scene.add(pts);
+  }
+
+  // ---------------------------------------------------------------- the hall of the Execution Council (Blender: geometry + baked light)
+  const hallU = u({ tLM: { value: null }, uHas: { value: 0 }, uGain: { value: 1.7 } });
+  const hallMat = (mirror) => new THREE.ShaderMaterial({
+    uniforms: Object.assign({}, hallU, { uDim: { value: mirror ? 0.8 : 1 } }), side: THREE.DoubleSide,
+    vertexShader: /* glsl */`varying vec3 vW, vN; varying vec2 vUv; void main(){ vUv = uv; vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; vN = normal; gl_Position = projectionMatrix * viewMatrix * w; }`,
+    fragmentShader: /* glsl */`
+      uniform sampler2D tLM; uniform float uHas, uGain, uDim; uniform vec3 uCam; varying vec3 vW, vN; varying vec2 vUv; ${FOG} ${HASH}
+      void main(){
+        vec3 N = normalize(vN); vec3 pw = vec3(vW.x, abs(vW.y), vW.z);
+        vec3 lm;
+        if (uHas > 0.5) lm = texture2D(tLM, vUv).rgb;
+        else { float f = 0.1 + 0.9 * exp(-pow(pw.x / 8.5, 2.0)); lm = vec3(0.8, 0.5, 0.17) * f * (0.12 + 0.6 * smoothstep(0.0, 4.9, pw.y)) * max(N.z, 0.15); }
+        float s = pw.x * abs(N.z) + pw.z * abs(N.x) + (pw.x + pw.z) * abs(N.y);
+        float brush = 0.5 * h11(floor(s * 90.0)) + 0.3 * h11(floor(s * 260.0)) + 0.2 * h11(floor(s * 31.0));       // brushed along the upright
+        vec3 V = normalize(uCam - pw); float ndv = abs(dot(N, V));
+        float sheen = pow(1.0 - ndv, 2.5);
+        vec3 col = lm * uGain * (0.62 + 0.62 * brush) + lm * sheen * 1.6;
+        float d = length(uCam - pw);
+        gl_FragColor = vec4(mix(col * uDim, uFogC, fogF(d)), 1.0);
+      }`,
+  });
+  const hallGroup = new THREE.Group(); scene.add(hallGroup);
+  fetch(new URL('../world/hall.bin', import.meta.url)).then((r) => r.ok ? r.arrayBuffer() : Promise.reject()).then((buf) => {
+    const f = new Float32Array(buf), n = f[0], pos = new Float32Array(n * 3), uv = new Float32Array(n * 2);
+    for (let i = 0; i < n; i++) { pos.set([f[1 + i * 5], f[2 + i * 5], f[3 + i * 5]], i * 3); uv.set([f[4 + i * 5], f[5 + i * 5]], i * 2); }
+    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); geo.computeVertexNormals();
+    const a = new THREE.Mesh(geo, hallMat(false)), b = new THREE.Mesh(geo, hallMat(true)); b.scale.y = -1;
+    a.frustumCulled = b.frustumCulled = false; hallGroup.add(a, b); dirty = true;
+  }).catch(() => {});
+  const texLoader = new THREE.TextureLoader();
+  const loadTex = (name, done) => texLoader.load(new URL('../world/' + name, import.meta.url).href, (t) => { t.colorSpace = THREE.SRGBColorSpace; done(t); dirty = true; });
+  loadTex('hall-lm.webp', (t) => { t.anisotropy = 4; hallU.tLM.value = t; hallU.uHas.value = 1; });
+  loadTex('hall-floor.webp', (t) => { t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; floorU.tHall.value = t; floorU.uHall.value = 1.25; });
+
+  // light that is a thing: strips, veils, prints. All additive; `mirror` adds its image in the floor.
+  const glowMat = (color, k, extra = {}) => new THREE.MeshBasicMaterial(Object.assign({ color: new THREE.Color(color.x * k, color.y * k, color.z * k), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, side: THREE.DoubleSide }, extra));
+  const strip = (a, b, w, h, color, k, mirror = true) => {
+    const g = new THREE.BoxGeometry(Math.abs(b[0] - a[0]) || w, Math.abs(b[1] - a[1]) || h, Math.abs(b[2] - a[2]) || w);
+    const mat = glowMat(color, k), m = new THREE.Mesh(g, mat); m.position.set((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2); m.renderOrder = 3; scene.add(m);
+    if (mirror) { const mm = new THREE.Mesh(g, glowMat(color, k * 0.35)); mm.position.copy(m.position); mm.position.y *= -1; mm.renderOrder = 3; scene.add(mm); }
+    return m;
+  };
+  // the gate: green on its inner edges, a scan line on the threshold
+  for (const z of [0.42, -HALL.t + 0.1]) for (const sd of [-1, 1]) strip([sd * (HALL.gw - 0.02), 0.05, z], [sd * (HALL.gw - 0.02), HALL.gh - 0.03, z], 0.03, 0.03, GREEN, 2.4);
+  strip([-HALL.gw, HALL.gh - 0.02, 0.42], [HALL.gw, HALL.gh - 0.02, 0.42], 0.03, 0.03, GREEN, 2.4);
+  const scan = strip([-HALL.gw + 0.05, 0.03, 0.2], [HALL.gw - 0.05, 0.03, 0.2], 0.04, 0.02, HOT, 2.5, false);
+  const veil = new THREE.Mesh(new THREE.PlaneGeometry(HALL.gw * 2, HALL.gh), glowMat(GREEN, 0.05)); veil.position.set(0, HALL.gh / 2, -0.2); veil.renderOrder = 3; scene.add(veil);
+  // the boundary: one line of light across the floor and a curtain of typed lines above it
+  strip([-140, 0.012, ZB], [140, 0.012, ZB], 0.07, 0.012, HOT, 5.5, false);
+  const curtainMat = (k) => new THREE.ShaderMaterial({
+    uniforms: u({ uG: { value: GREEN }, uK: { value: k } }), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, side: THREE.DoubleSide,
+    vertexShader: /* glsl */`varying vec3 vW; void main(){ vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
+    fragmentShader: /* glsl */`
+      uniform vec3 uG, uCam; uniform float uK, uTime; varying vec3 vW; ${FOG} ${HASH}
+      void main(){
+        float x = vW.x, y = abs(vW.y); float c = floor(x / 0.3), f = fract(x / 0.3);
+        float hh = h11(c); float top = mix(0.7, 9.0, hh * hh);
+        float soft = 1.0 - smoothstep(0.25, 0.8, fwidth(x / 0.3));
+        float line = smoothstep(0.1, 0.0, abs(f - 0.5)) * soft;
+        float a = line * smoothstep(top, top * 0.15, y) * (0.34 + 0.16 * sin(uTime * 0.7 + hh * 40.0));
+        a += smoothstep(0.05, 0.0, abs(y - top * 0.55)) * step(0.62, hh) * smoothstep(0.45, 0.4, abs(f - 0.5)) * 0.5 * soft;   // a field's mark
+        a += exp(-y * 0.8) * 0.085;
+        float lx = abs(mod(x + 1.5, 3.0) - 1.5), inl = step(abs(x), 7.6);
+        float slot = inl * step(lx, 0.5) * step(y, 1.0);
+        a = mix(a, 0.02, slot);                                                                                               // each lane has one typed opening
+        a += inl * ((smoothstep(0.54, 0.5, lx) - smoothstep(0.5, 0.46, lx)) * step(y, 1.02) + step(lx, 0.52) * smoothstep(0.035, 0.0, abs(y - 1.0))) * 1.5;
+        a *= exp(-abs(x) / 42.0) * (1.0 - fogF(length(uCam - vW)));
+        gl_FragColor = vec4(uG * a * uK, 1.0);
+      }`,
+  });
+  for (const m of [0, 1]) { const c = new THREE.Mesh(new THREE.PlaneGeometry(240, 10), curtainMat(m ? 0.4 : 1.15)); c.position.set(0, m ? -5 : 5, ZB); c.renderOrder = 3; scene.add(c); }
+  // rails below the boundary
+  for (const x of LANES) strip([x, 0.01, ZB], [x, 0.01, -62], 0.035, 0.008, GREEN, 1.5, false);
+
+  // ---------------------------------------------------------------- words in the world (the film's own prints)
+  const fontsReady = (document.fonts && document.fonts.load) ? Promise.all([document.fonts.load('500 64px "IBM Plex Mono"'), document.fonts.load('400 64px "IBM Plex Mono"')]).catch(() => {}) : Promise.resolve();
+  const textTex = (text, { px = 96, weight = 500, ls = 0.16 } = {}) => {
+    const cv = document.createElement('canvas'), c = cv.getContext('2d'); const font = `${weight} ${px}px "IBM Plex Mono", ui-monospace, monospace`;
+    c.font = font; const adv = c.measureText('M').width * (1 + ls); const w = Math.ceil(adv * text.length + px * 0.4), h = Math.ceil(px * 1.5);
+    cv.width = w; cv.height = h; c.font = font; c.fillStyle = '#fff'; c.textBaseline = 'middle';
+    for (let i = 0; i < text.length; i++) c.fillText(text[i], px * 0.2 + i * adv, h * 0.52);
+    const t = new THREE.CanvasTexture(cv); t.anisotropy = 8; return { t, ar: w / h };
+  };
+  const print = (text, { h = 0.5, at, flat = true, ink = false, k = 0.5, align = 0, opt } = {}) => {
+    const { t, ar } = textTex(text, opt); const w = h * ar;
+    const mat = ink ? new THREE.MeshBasicMaterial({ map: t, color: 0x0a0804, transparent: true, depthWrite: false })
+      : new THREE.MeshBasicMaterial({ map: t, color: new THREE.Color(PAPER.x * k, PAPER.y * k, PAPER.z * k), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat);
+    if (flat) m.rotation.x = -Math.PI / 2;
+    m.position.set(at[0] + align * w / 2, at[1], at[2]); m.renderOrder = 2; scene.add(m); return m;
+  };
+  fontsReady.then(() => {
+    print('EXECUTION COUNCIL', { h: 0.66, at: [0, 5.56, 0.512], flat: false, ink: true, opt: { ls: 0.34 } });
+    print('AGENTS DECIDE', { h: 0.62, at: [1.9, 0.006, ZB + 2.3], align: 1, k: 0.42, opt: { ls: 0.2 } });
+    print('CODE EXECUTES', { h: 0.62, at: [1.9, 0.006, ZB - 2.5], align: 1, k: 0.42, opt: { ls: 0.2 } });
+    const small = { h: 0.3, k: 0.3, align: 1, opt: { px: 72, weight: 400, ls: 0.14 } };
+    print('01  SIGNAL INTELLIGENCE', Object.assign({ at: [1.9, 0.006, 31.4] }, small));
+    print('02  MODEL LAYER', Object.assign({ at: [1.9, 0.006, 22.2] }, small));
+    print('03  DOMAIN-SPECIFIC AGENTS', Object.assign({ at: [1.9, 0.006, 11.0] }, small));
+    print('04  EXECUTION COUNCIL', Object.assign({ at: [1.9, 0.006, 4.2] }, small));
+    print('05  ROUTING LAYER', Object.assign({ at: [7.2, 0.006, -18.0] }, small));
+    print('06  EXECUTION LAYER', Object.assign({ at: [7.2, 0.006, -29.0] }, small));
+    print('07  MCP SERVER', Object.assign({ at: [7.2, 0.006, -40.0] }, small));
+    print('08  AUTHENTICATION LAYER', Object.assign({ at: [7.2, 0.006, -51.0] }, small));
+    dirty = true;
+  });
+
+  // ---------------------------------------------------------------- boxes by the hundred: slips, modules, records (one draw each, and its image)
+  const boxVS = /* glsl */`attribute vec4 aCol; attribute vec4 aAux; varying vec3 vW, vN, vL; varying vec4 vCol, vAux;
+    void main(){ vL = position; vN = normal; vCol = aCol; vAux = aAux; vec4 w = modelMatrix * instanceMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`;
+  const boxFS = (kind) => /* glsl */`
+    uniform vec3 uCam, uG, uLamp; uniform float uMir, uTime; varying vec3 vW, vN, vL; varying vec4 vCol, vAux; ${FOG} ${HASH}
+    void main(){
+      if (vW.y * uMir < 0.0) discard;
+      vec3 col = vec3(0.0); float top = step(0.5, vN.y);
+      ${kind === 0 ? 'col = vCol.rgb * vCol.a;' : ''}
+      ${kind === 1 ? /* glsl */`
+        vec3 e = abs(vL) * 2.0;
+        float edge = top > 0.5 ? max(e.x, e.z) : max(e.y, max(e.x * step(abs(vN.x), 0.5), e.z * step(abs(vN.z), 0.5)));
+        float lineE = smoothstep(0.9, 0.985, edge);
+        col = vec3(0.010, 0.014, 0.012) + top * vec3(0.012, 0.018, 0.016);
+        col += uG * 0.07 * (1.0 - top) * smoothstep(0.5, -0.5, vL.y);
+        col += lineE * (vec3(0.03, 0.045, 0.04) + vCol.rgb * vCol.a * 0.5) + vCol.rgb * vCol.a * top * 0.07;` : ''}
+      ${kind === 2 ? /* glsl */`
+        float front = step(0.5, abs(vN.z)); vec2 q = vL.xy + 0.5;
+        float dl = length(vW - uLamp); float lit = exp(-dl * dl / 150.0) * 1.5 + 0.03;
+        float brush = 0.6 + 0.4 * h11(floor(vW.y * 140.0) + vAux.x * 7.0);
+        vec3 brass = vec3(0.86, 0.58, 0.2) * lit * brush * mix(0.3, 1.0, front);
+        float row = floor(q.y * 11.0), fr = fract(q.y * 11.0); float len = 0.3 + 0.55 * h11(row * 3.7 + vAux.x * 91.0);
+        float ink = front * step(1.0, row) * step(row, 8.0) * step(0.25, fr) * step(fr, 0.62) * step(0.1, q.x) * step(q.x, 0.1 + len * 0.8);
+        ink = max(ink, front * step(9.0, row) * step(row, 9.5) * step(0.2, fr) * step(fr, 0.8) * step(0.1, q.x) * step(q.x, 0.9));   // the hash line
+        brass *= 1.0 - ink * 0.86;
+        vec3 e2 = abs(vL) * 2.0; float rim = smoothstep(0.93, 1.0, max(e2.x, e2.y)) * front;
+        col = mix(brass, vCol.rgb * (0.55 + 0.45 * brush) * (1.0 - ink * 0.7), vCol.a) + rim * mix(vec3(0.5, 0.36, 0.14) * lit, vCol.rgb * 1.6, vCol.a);` : ''}
+      float d = length(uCam - vW);
+      gl_FragColor = vec4(mix(col, uFogC, fogF(d)) * (uMir < 0.0 ? 0.8 : 1.0), 1.0);
+    }`;
+  const boxU = u({ uG: { value: GREEN }, uLamp: { value: new THREE.Vector3(0, 3, REC.z0) } });
+  const boxes = (n, kind, glow) => {
+    const geo = new THREE.BoxGeometry(1, 1, 1);
+    const col = new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4), aux = new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4);
+    geo.setAttribute('aCol', col); geo.setAttribute('aAux', aux);
+    const mk = (mir) => new THREE.ShaderMaterial(Object.assign({ uniforms: Object.assign({}, boxU, { uMir: { value: mir } }), vertexShader: boxVS, fragmentShader: boxFS(kind), side: THREE.DoubleSide }, glow ? { blending: THREE.AdditiveBlending, depthWrite: false, transparent: true } : {}));
+    const a = new THREE.InstancedMesh(geo, mk(1), n), b = new THREE.InstancedMesh(geo, mk(-1), n);
+    b.instanceMatrix = a.instanceMatrix; b.scale.y = -1; a.frustumCulled = b.frustumCulled = false; if (glow) a.renderOrder = b.renderOrder = 3;
+    scene.add(a, b);
+    const M = a.instanceMatrix.array; M.fill(0);
+    return {
+      n, col, aux,
+      put(i, x, y, z, sx, sy, sz) { const o = i * 16; M[o] = sx; M[o + 5] = sy; M[o + 10] = sz; M[o + 12] = x; M[o + 13] = y; M[o + 14] = z; M[o + 15] = 1; },
+      tint(i, c, k) { const o = i * 4; col.array[o] = c.x; col.array[o + 1] = c.y; col.array[o + 2] = c.z; col.array[o + 3] = k; },
+      done() { a.instanceMatrix.needsUpdate = true; col.needsUpdate = true; },
+    };
+  };
+
+  // modules: seven to a lane, right of its rail; a status light on each
+  const NM = LANES.length * MODS;
+  const mods = boxes(NM, 1, false), leds = boxes(NM, 0, true), stubs = boxes(NM, 0, true);
+  const modAt = (l, m) => [LANES[l] + 1.2, MOD_Z0 - m * MOD_STEP - (l % 2) * 1.3];
+  const ledK = new Float32Array(NM);
+  for (let l = 0; l < LANES.length; l++) for (let m = 0; m < MODS; m++) {
+    const i = l * MODS + m, [x, z] = modAt(l, m);
+    mods.put(i, x, 0.26, z, 1.5, 0.52, 1.0); stubs.put(i, x - 0.9, 0.01, z, 0.6, 0.008, 0.03); stubs.tint(i, GREEN, 1.2);
+  }
+  stubs.done();
+  // slips: one file of proposals through the gate; a rejection stops there; the rest cross the boundary and run once
+  const NS = 64, SD = 0.3, SPER = NS * SD, slips = boxes(NS, 0, true);
+  const PAPERHOT = lin('#FFF1D8', 2.0), APPROVED = lin(C.hot, 2.3), REJ = lin(C.reject, 2.8), DASH = lin(C.hot, 3.0), RECRED = lin(C.reject, 1.5);
+  // records: a row that only grows; each links to the one before
+  const recs = boxes(REC.n, 2, false), links = boxes(REC.n, 0, true);
+
+  const tagRej = new THREE.Vector3(), tagExe = new THREE.Vector3(), tagProp = new THREE.Vector3(); let rejOn = 0, exeOn = 0, propOn = 0;
+  function updateWorld(t) {
+    // ---- slips
+    let scanK = 0, pulse = null, rejBest = -1, exeBest = 99, propBest = 99;
+    ledK.fill(0);
+    for (let i = 0; i < NS; i++) {
+      const cyc = Math.floor((t - i * SD) / SPER), k = cyc * NS + i, a = t - i * SD - cyc * SPER;       // a: this slip's age
+      const rej = hash(k * 1.37) < 0.2, lane = Math.floor(hash(k * 2.71) * 5) % 5, mod = Math.floor(hash(k * 5.13) * MODS) % MODS;
+      let x = (hash(k * 9.1) - 0.5) * 0.24, y = 1.25, z = 7 - a * 2.6, sx = 0.3, sy = 0.02, sz = 0.42, c = PAPERHOT, kk = sstep(0, 0.5, a);
+      if (rej) {
+        const stop = 2.25;                                                                               // stops just above the threshold
+        if (a > stop) {
+          z = 7 - stop * 2.6; c = REJ; const b = a - stop;
+          y = lerp(1.25, 0.03, sstep(0.9, 1.5, b)); x = lerp(x, -0.62 - hash(k * 3.3) * 0.5, sstep(0.9, 1.6, b));
+          kk = (0.6 + 0.4 * Math.sin(b * 16) * (1 - sstep(0, 0.9, b))) * (1 - 0.85 * sstep(1.4, 2.4, b)) * (1 - sstep(7, 10, b));
+          if (b < 1.7 && rejBest < 0) { rejBest = b; tagRej.set(x, y + 0.12, z); }
+          if (b < 1.2) pulse = [x, z, b * 1.6, (1 - b / 1.2) * 0.9];
+        } else if (a > 1.2 && a < propBest) { propBest = a; tagProp.set(x, y + 0.1, z); }
+      } else {
+        if (a > 1.2 && a < 2.4 && a < propBest) { propBest = a; tagProp.set(x, y + 0.1, z); }
+        const tg = 7 / 2.6;                                                                              // at the wall's face
+        if (a > tg - 0.25 && a < tg + 0.3) scanK = Math.max(scanK, 1 - Math.abs(a - tg) / 0.3);
+        if (a > tg) c = APPROVED;
+        const tb = (7 - ZB) / 2.6;                                                                       // at the boundary
+        if (a > tg && a <= tb) { const w = sstep(-1.6, -10.5, z); x = lerp(x, LANES[lane], w); y = lerp(1.25, 0.5, w); }
+        if (a > tb) {
+          const mp = modAt(lane, mod), mx = mp[0], mz = mp[1], run = (a - tb) * 4.6, len = ZB - mz, turn = 0.9;
+          c = DASH; y = lerp(0.5, 0.06, sstep(0, 1.5, run)); x = LANES[lane]; sx = 0.07; sy = 0.03; sz = 0.8;
+          if (run < len) z = ZB - run;
+          else if (run < len + turn) { z = mz; x = LANES[lane] + (run - len) * (mx - 0.75 - LANES[lane]) / turn; sx = 0.5; sz = 0.07; }
+          else { z = mz; kk = 0; const since = (run - len - turn) / 4.6, li = lane * MODS + mod; ledK[li] = Math.max(ledK[li], since < 0.12 ? 1.8 : 1 - sstep(1.0, 2.0, since)); if (since < exeBest && since < 1.8) { exeBest = since; tagExe.set(mx, 0.62, mz); } }
+        }
+      }
+      slips.put(i, x, y, z, sx, sy, sz); slips.tint(i, c, kk);
+    }
+    slips.done();
+    rejOn = rejBest >= 0 ? 1 : 0; exeOn = exeBest < 99 ? 1 : 0; propOn = propBest < 99 ? 1 : 0;
+    scan.material.color.setRGB(HOT.x, HOT.y, HOT.z).multiplyScalar(1.2 + scanK * 5);
+    if (pulse) floorU.uPulse.value.set(pulse[0], pulse[1], pulse[2], pulse[3]); else floorU.uPulse.value.w = 0;
+    for (let i = 0; i < NM; i++) {
+      const mp = modAt(Math.floor(i / MODS), i % MODS), k = ledK[i];
+      leds.put(i, mp[0], 0.535, mp[1] + 0.42, 1.2, 0.022, 0.03); leds.tint(i, HOT, 0.08 + k * 3.2); mods.tint(i, GREEN, k);
+    }
+    leds.done(); mods.done();
+    // ---- the record: every 3.2 s one more; now and then one entry is changed, and every link after it fails
+    const stepT = 3.2, n = t / stepT, base = Math.floor(n), sl = sstep(0, 0.3, n - base);
+    const DEMO = 13, dn = Math.floor(t / DEMO), dt = t - dn * DEMO, victim = Math.floor((dn * DEMO) / stepT) - 6;          // the changed entry
+    const broken = dt > 2.2 && dt < 9.5, front = (dt - 2.6) * 6.5, heal = sstep(8.6, 9.5, dt);
+    for (let i = 0; i < REC.n; i++) {
+      const id = base - i, slot = i + sl - 1;                                                                               // slot -1: still under the floor
+      const z = REC.z0 - Math.max(slot, 0) * REC.step, rise = clamp(slot + 1);
+      recs.put(i, REC.x, 0.78 * rise + (rise - 1) * 0.8, z, 0.95, 1.56, 0.07); recs.aux.array[i * 4] = hash(id * 3.3);
+      let red = 0, lred = 0;
+      if (broken) { if (id === victim) red = 1 - heal; if (id > victim && (id - victim) < front) lred = 1 - heal; }
+      recs.tint(i, RECRED, red * 0.9);
+      links.put(i, REC.x - 0.3, 1.63 * rise, z - REC.step / 2, 0.022, 0.022, slot > 0 ? REC.step : 0.001);
+      links.tint(i, lred > 0 ? REJ : GREEN, (lred > 0 ? 0.3 + 0.7 * (0.5 + 0.5 * Math.sin(t * 20 + i)) : 1.1) * rise);
+    }
+    recs.aux.needsUpdate = true; recs.done(); links.done();
+  }
+
+  // ---------------------------------------------------------------- develop: bloom, a streak on the hottest lights, the film's curve, grain
+  const tri = new THREE.BufferGeometry(); tri.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3));
+  const fsQuad = new THREE.Mesh(tri, null); fsQuad.frustumCulled = false; const fsScene = new THREE.Scene(); fsScene.add(fsQuad); const fsCam = new THREE.Camera();
+  const VS = /* glsl */`varying vec2 vUv; void main(){ vUv = position.xy * 0.5 + 0.5; gl_Position = vec4(position.xy, 0.0, 1.0); }`;
+  const fsMat = (uniforms, fragmentShader) => new THREE.ShaderMaterial({ uniforms, vertexShader: VS, fragmentShader, depthTest: false, depthWrite: false });
+  const pass = (mat, target) => { fsQuad.material = mat; renderer.setRenderTarget(target); renderer.render(fsScene, fsCam); };
+  const DOWN = /* glsl */`vec3 down13(sampler2D t, vec2 uv, vec2 px){
+      vec3 a = texture2D(t, uv + px * vec2(-2.0, 2.0)).rgb, b = texture2D(t, uv + px * vec2(0.0, 2.0)).rgb, c = texture2D(t, uv + px * vec2(2.0, 2.0)).rgb;
+      vec3 d = texture2D(t, uv + px * vec2(-2.0, 0.0)).rgb, e = texture2D(t, uv).rgb, f = texture2D(t, uv + px * vec2(2.0, 0.0)).rgb;
+      vec3 g = texture2D(t, uv + px * vec2(-2.0, -2.0)).rgb, h = texture2D(t, uv + px * vec2(0.0, -2.0)).rgb, i = texture2D(t, uv + px * vec2(2.0, -2.0)).rgb;
+      vec3 j = texture2D(t, uv + px * vec2(-1.0, 1.0)).rgb, k = texture2D(t, uv + px * vec2(1.0, 1.0)).rgb, l = texture2D(t, uv + px * vec2(-1.0, -1.0)).rgb, m = texture2D(t, uv + px * vec2(1.0, -1.0)).rgb;
+      return e * 0.125 + (a + c + g + i) * 0.03125 + (b + d + f + h) * 0.0625 + (j + k + l + m) * 0.125; }`;
+  const brightMat = fsMat({ tex: { value: null }, px: { value: new THREE.Vector2() }, at: { value: 0.9 } }, /* glsl */`uniform sampler2D tex; uniform vec2 px; uniform float at; varying vec2 vUv; ${DOWN}
+      void main(){ vec3 c = min(down13(tex, vUv, px), vec3(24.0)); float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
+        float knee = at * 0.5, s = clamp(l - at + knee, 0.0, 2.0 * knee); s = s * s / (4.0 * knee + 1e-4);
+        gl_FragColor = vec4(c * max(s, l - at) / max(l, 1e-4), 1.0); }`);
+  const downMat = fsMat({ tex: { value: null }, px: { value: new THREE.Vector2() } }, /* glsl */`uniform sampler2D tex; uniform vec2 px; varying vec2 vUv; ${DOWN} void main(){ gl_FragColor = vec4(down13(tex, vUv, px), 1.0); }`);
+  const upMat = fsMat({ tex: { value: null }, base: { value: null }, px: { value: new THREE.Vector2() }, k: { value: 0.72 } }, /* glsl */`uniform sampler2D tex, base; uniform vec2 px; uniform float k; varying vec2 vUv;
+      void main(){ vec3 c = texture2D(tex, vUv).rgb * 4.0;
+        c += (texture2D(tex, vUv + px * vec2(1.0, 0.0)).rgb + texture2D(tex, vUv - px * vec2(1.0, 0.0)).rgb + texture2D(tex, vUv + px * vec2(0.0, 1.0)).rgb + texture2D(tex, vUv - px * vec2(0.0, 1.0)).rgb) * 2.0;
+        c += texture2D(tex, vUv + px).rgb + texture2D(tex, vUv - px).rgb + texture2D(tex, vUv + px * vec2(1.0, -1.0)).rgb + texture2D(tex, vUv + px * vec2(-1.0, 1.0)).rgb;
+        gl_FragColor = vec4(mix(texture2D(base, vUv).rgb, c / 16.0, k), 1.0); }`);
+  const blurMat = fsMat({ tex: { value: null }, dir: { value: new THREE.Vector2() }, hot: { value: 0 } }, /* glsl */`uniform sampler2D tex; uniform vec2 dir; uniform float hot; varying vec2 vUv;
+      vec3 tap(vec2 uv){ vec3 c = texture2D(tex, uv).rgb; if (hot > 0.5) { float l = dot(c, vec3(0.2126, 0.7152, 0.0722)); c *= smoothstep(0.5, 2.6, l); } return c; }
+      void main(){ vec3 c = tap(vUv) * 0.2270270270;
+        c += (tap(vUv + dir * 1.3846153846) + tap(vUv - dir * 1.3846153846)) * 0.3162162162;
+        c += (tap(vUv + dir * 3.2307692308) + tap(vUv - dir * 3.2307692308)) * 0.0702702703;
+        gl_FragColor = vec4(c, 1.0); }`);
+  const devU = {
+    tScene: { value: null }, tBloom: { value: null }, tStreak: { value: null }, uRes: { value: new THREE.Vector2(1, 1) },
+    uExposure: { value: 1.0 }, uBloom: { value: 0.62 }, uStreak: { value: 0.5 }, uGrain: { value: 0.018 }, uVig: { value: 0.5 }, uFrame: { value: 0 },
+    uWin: { value: new THREE.Vector4(0, 0, 1, 1) }, uWinK: { value: 0 }, uFade: { value: 0 }, uWash: { value: 0 }, uInk: { value: lin(C.ink) }, uScrim: { value: new THREE.Vector4(0, 0, 0, 0) },
+  };
+  const developMat = fsMat(devU, /* glsl */`
+      uniform sampler2D tScene, tBloom, tStreak; uniform vec2 uRes; uniform float uExposure, uBloom, uStreak, uGrain, uVig, uFrame, uWinK, uFade, uWash; uniform vec4 uWin, uScrim; uniform vec3 uInk; varying vec2 vUv;
+      vec3 rrt(vec3 v){ vec3 a = v * (v + 0.0245786) - 0.000090537; vec3 b = v * (0.983729 * v + 0.4329510) + 0.238081; return a / b; }
+      vec3 film(vec3 c){
+        const mat3 inM = mat3(0.59719, 0.07600, 0.02840, 0.35458, 0.90834, 0.13383, 0.04823, 0.01566, 0.83777);
+        const mat3 outM = mat3(1.60475, -0.10208, -0.00327, -0.53108, 1.10813, -0.07276, -0.07367, -0.00605, 1.07602);
+        return clamp(outM * rrt(inM * c), 0.0, 1.0); }
+      float hash(vec2 p){ vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+      const vec3 LW = vec3(0.2126, 0.7152, 0.0722);
+      void main(){
+        vec3 c = texture2D(tScene, vUv).rgb;
+        vec3 b = texture2D(tBloom, vUv).rgb;
+        c += b * uBloom;
+        vec3 s = texture2D(tStreak, vUv).rgb; c += mix(s, vec3(dot(s, LW)) * vec3(0.86, 1.0, 0.95), 0.35) * uStreak;
+        c += dot(b, LW) * vec3(1.0, 0.3, 0.1) * 0.035;                                   // halation
+        c += vec3(0.31, 0.8, 0.58) * uWash;                                              // crossing the boundary
+        // the film's frame: a window; what is outside it is the same room, held back
+        vec2 e = min(vUv - uWin.xy, uWin.zw - vUv); float inside = smoothstep(0.0, 0.0015, min(e.x, e.y));
+        c *= mix(1.0, mix(0.34, 1.0, inside), uWinK);
+        float sc = (1.0 - smoothstep(uScrim.x, uScrim.y, vUv.x)) * uScrim.z + (1.0 - smoothstep(0.0, uScrim.w + 1e-4, vUv.y)) * step(1e-3, uScrim.w) * 0.75;
+        c *= 1.0 - clamp(sc, 0.0, 0.85);                                                 // where the words stand, the room is quieter
+        c *= uExposure * 1.2;
+        c *= mix(vec3(0.9, 1.0, 0.965), vec3(1.0), smoothstep(0.02, 0.5, dot(c, LW)));   // the darks lean to the brand's ink green
+        c = film(c);
+        float l = dot(c, LW); c = mix(vec3(l), c, 1.08);
+        vec2 q = (vUv - 0.5) * vec2(1.0, uRes.y / uRes.x) * 2.0; c *= 1.0 - uVig * smoothstep(0.35, 1.3, length(q));
+        c += vec3(0.0009, 0.0016, 0.0013) * (1.0 - smoothstep(0.0, 0.08, l));
+        c = mix(c, uInk, uFade);
+        c = mix(c * 12.92, 1.055 * pow(max(c, 0.0), vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c));
+        float n = hash(gl_FragCoord.xy + uFrame * vec2(17.13, 31.71)) + hash(gl_FragCoord.yx + uFrame * vec2(7.77, 3.19)) - 1.0;
+        c += n * uGrain * (0.45 + 0.55 * (1.0 - smoothstep(0.0, 0.7, l))) * (1.0 - uFade * 0.6);
+        gl_FragColor = vec4(c, 1.0);
+      }`);
+
+  let W = 2, H = 2, CW = 1, CH = 1, quality = 1, sceneRT = null, bd = [], bu = [], sk = [];
+  const NB = phone ? 4 : 5;
+  const rt = (w, h, depth) => new THREE.WebGLRenderTarget(Math.max(2, Math.round(w)), Math.max(2, Math.round(h)), { type: rtType, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: false, depthBuffer: !!depth });
+  function resize() {
+    CW = stage.clientWidth || 1; CH = stage.clientHeight || 1;
+    const dpr = Math.min(window.devicePixelRatio || 1, phone ? 2 : 1.5) * quality;
+    const w = Math.round(CW * dpr), h = Math.round(CH * dpr);
+    if (w === W && h === H) return;
+    W = w; H = h; renderer.setSize(W, H, false);
+    [sceneRT, ...bd, ...bu, ...sk].forEach((t) => t && t.dispose());
+    sceneRT = rt(W, H, true); bd = []; bu = [];
+    for (let i = 0; i < NB; i++) { const k = 2 ** (i + 1); bd.push(rt(W / k, H / k)); bu.push(rt(W / k, H / k)); }
+    sk = [rt(W / 4, H / 4), rt(W / 4, H / 4)];
+    devU.uRes.value.set(W, H); camera.aspect = W / H; dirty = true;
+  }
+
+  // ---------------------------------------------------------------- the camera's line
+  const cr = (out, a, b, c, d, t) => { const t2 = t * t, t3 = t2 * t; for (const k of ['x', 'y', 'z']) out[k] = 0.5 * (2 * b[k] + (c[k] - a[k]) * t + (2 * a[k] - 5 * b[k] + 4 * c[k] - d[k]) * t2 + (3 * b[k] - a[k] - 3 * c[k] + d[k]) * t3); return out; };
+  const dwell = (sv) => { const i = Math.floor(sv), f = sv - i, x = clamp((f - 0.13) / 0.74); return i + x * x * x * (x * (x * 6 - 15) + 10); };
+  const cp = new THREE.Vector3(), ct = new THREE.Vector3(), tmp = new THREE.Vector3(); let cfov = 28;
+  function camAt(sw) {
+    let i = 0; while (i < KEYS.length - 2 && sw >= KEYS[i + 1].s) i++;
+    const a = KEYS[i], b = KEYS[i + 1], p0 = KEYS[Math.max(i - 1, 0)], p3 = KEYS[Math.min(i + 2, KEYS.length - 1)], t = clamp((sw - a.s) / (b.s - a.s));
+    cr(cp, p0.p, a.p, b.p, p3.p, t); cr(ct, p0.t, a.t, b.t, p3.t, t); cfov = lerp(a.f, b.f, t * t * (3 - 2 * t));
+  }
+
+  // ---------------------------------------------------------------- the page around the picture
+  const first = host.querySelector('.nw-first'), frameEl = host.querySelector('.nw-frame'), filmFig = host.querySelector('.hero-video');
+  const intro = host.querySelector('.nw-intro'), beats = Array.from(host.querySelectorAll('.nw-beats > li')), more = host.querySelector('.nw-more');
+  const rail = Array.from(host.querySelectorAll('.nw-rail > li')), motionBtn = host.querySelector('.nw-motion'), tags = Array.from(host.querySelectorAll('.nw-tag'));
+  let time = 6.0, last = 0, s = 0, sTarget = 0, shown = 0, paused = false, visible = !document.hidden, onScreen = true, started = false, swapping = false;
+  let ptrX = 0, ptrY = 0, ptrSX = 0, ptrSY = 0, ptrOn = 0, frames = 0, slow = 0, lastAct = -2;
+  const ray = new THREE.Raycaster(), ndc = new THREE.Vector2(), ground = new THREE.Plane(new THREE.Vector3(0, 1, 0), -0.34), hit = new THREE.Vector3();
+  let winRect = [0.55, 0.3, 0.95, 0.7];                          // the film frame on the stage: left, top, right, bottom (0-1)
+  function measure() {
+    const el = filmFig && filmFig.querySelector('.hv-media, video'); if (!el || !first) return;
+    const st = first.style.transform; first.style.transform = 'none';
+    const a = stage.getBoundingClientRect(), b = el.getBoundingClientRect(); first.style.transform = st;
+    if (b.width > 0 && a.width > 0) winRect = [(b.left - a.left) / a.width, (b.top - a.top) / a.height, (b.right - a.left) / a.width, (b.bottom - a.top) / a.height];
+  }
+  const playing = () => { const v = filmFig && filmFig.querySelector('video'); return !!v && !v.paused && !v.ended; };
+  const show = (el, o, y) => { el.style.opacity = o.toFixed(3); el.style.transform = reduced || y == null ? 'none' : `translate3d(0,${y.toFixed(1)}px,0)`; el.style.visibility = o < 0.004 ? 'hidden' : ''; };
+
+  function updateDom(sv) {
+    const portrait = CW < CH * 0.8, lift = portrait ? 60 : 110;
+    const ho = 1 - sstep(0.03, 0.3, sv);
+    if (first) { show(first, ho, -sv * 90); first.inert = ho < 0.05; }
+    // the frame opens until it is the whole screen
+    const e = sstep(0.02, 0.46, sv), wr = [lerp(winRect[0], 0, e), lerp(winRect[1], 0, e), lerp(winRect[2], 1, e), lerp(winRect[3], 1, e)];
+    devU.uWin.value.set(wr[0], 1 - wr[3], wr[2], 1 - wr[1]); devU.uWinK.value = playing() ? 0 : 1 - sstep(0.4, 0.46, sv);
+    if (frameEl) {
+      frameEl.style.opacity = (1 - sstep(0.28, 0.46, sv)).toFixed(3);
+      frameEl.style.transform = `translate3d(${(wr[0] * CW).toFixed(1)}px,${(wr[1] * CH).toFixed(1)}px,0)`; frameEl.style.width = ((wr[2] - wr[0]) * CW).toFixed(1) + 'px'; frameEl.style.height = ((wr[3] - wr[1]) * CH).toFixed(1) + 'px';
+    }
+    if (intro) { const d = sv - 0.6; show(intro, 1 - sstep(0.12, 0.24, Math.abs(d)), -d * lift); }
+    let act = -1;
+    beats.forEach((li, i) => {
+      const d = sv - (i + 1); let o;
+      if (i === 4) { o = d < 0 ? 1 - sstep(0.3, 0.46, -d) : 1 - sstep(0.5, 0.8, d); show(li, o, -Math.min(d, 0.3) * lift); }
+      else { o = 1 - sstep(0.3, 0.46, Math.abs(d)); show(li, o, -d * lift); }
+      if (o > 0.5) act = i;
+    });
+    if (more) { const o = 1 - sstep(0.3, 0.46, Math.abs(sv - 5.05)); more.style.opacity = o.toFixed(3); more.inert = o < 0.5; }
+    if (act !== lastAct) { lastAct = act; rail.forEach((li, i) => li.classList.toggle('is-on', i === act)); }
+    host.classList.toggle('in-story', sv > 0.5 && sv < 5.6);
+    const sc = sstep(0.55, 0.95, sv) * (1 - sstep(5.5, 5.9, sv));
+    if (portrait) devU.uScrim.value.set(0, 0, 0, 0.5 * sc); else devU.uScrim.value.set(0.12, 0.6, 0.62 * sc, 0);
+    devU.uFade.value = sstep(5.5, 5.96, sv);
+    root.classList.toggle('nw-over', onScreen && host.getBoundingClientRect().bottom > 120);
+  }
+  function placeTags(sv) {
+    const k2 = 1 - sstep(0.3, 0.45, Math.abs(sv - 2)), k4 = 1 - sstep(0.3, 0.45, Math.abs(sv - 4));
+    const on = [propOn * k2, rejOn * k2, exeOn * k4], at = [tagProp, tagRej, tagExe];
+    tags.forEach((el, i) => {
+      tmp.copy(at[i]).project(camera); const ok = on[i] > 0.02 && tmp.z < 1 && Math.abs(tmp.x) < 0.96 && Math.abs(tmp.y) < 0.92;
+      el.style.opacity = ok ? on[i].toFixed(2) : '0';
+      if (ok) el.style.transform = `translate3d(${((tmp.x * 0.5 + 0.5) * CW).toFixed(1)}px,${((-tmp.y * 0.5 + 0.5) * CH).toFixed(1)}px,0)`;
+    });
+  }
+
+  function render(t, sv) {
+    const portrait = CW < CH * 0.8, sw = dwell(clamp(sv, 0, SMAX - 1e-4));
+    camAt(sw);
+    // a breath of drift, and the pointer leans the camera
+    const idle = reduced ? 0 : 1;
+    cp.x += Math.sin(t * 0.21) * 0.22 * idle + ptrSX * 0.9; cp.y += Math.sin(t * 0.17 + 1.3) * 0.06 * idle + ptrSY * 0.3; ct.x += Math.sin(t * 0.13 + 2.0) * 0.12 * idle;
+    cp.y = Math.max(cp.y, 0.45);
+    camera.fov = cfov * (portrait ? 1.72 : CW < CH * 1.25 ? 1.25 : 1);
+    camera.position.copy(cp); camera.up.set(0, 1, 0); camera.lookAt(ct);
+    // where the lens looks is where the picture's weight sits: in the film's frame on the first screen, right of the words after
+    const e = sstep(0.02, 0.5, sv), ex = sstep(5.3, 5.9, sv);
+    const bx = portrait ? 0.5 : 0.655, by = portrait ? 0.37 : 0.5;
+    const cx = lerp(lerp((winRect[0] + winRect[2]) / 2, bx, e), 0.5, ex), cy = lerp(lerp((winRect[1] + winRect[3]) / 2, by, e), 0.5, ex);
+    camera.setViewOffset(W, H, (0.5 - cx) * W, (0.5 - cy) * H, W, H);
+    camera.updateMatrixWorld();
+    G.uTime.value = t; G.uCam.value.copy(camera.position);
+    G.uPx.value = H / (2 * Math.tan((camera.fov * Math.PI) / 360));
+    G.uFocus.value = lerp(camera.position.distanceTo(ct), 14, sstep(0.5, 1.0, sv) * (1 - sstep(1.4, 1.9, sv)));
+    G.uAp.value = lerp(0.034, 0.014, sstep(2.2, 3.2, sv));
+    // the pointer's light on the floor
+    G.uPtr.value.w = 0;
+    if (ptrOn > 0.01) { ndc.set(ptrX, ptrY); ray.setFromCamera(ndc, camera); if (ray.ray.intersectPlane(ground, hit) && hit.distanceTo(camera.position) < 90) G.uPtr.value.set(hit.x, 0, hit.z, 0.5); }
+    floorU.uRec.value.set(REC.x - 1.2, camera.position.z - 9, 0.5 * sstep(4.4, 5, sv));
+    boxU.uLamp.value.set(REC.x - 3.5, 2.6, Math.min(camera.position.z - 5, REC.z0 + 4));
+    devU.uWash.value = 0.11 * Math.exp(-Math.pow((camera.position.z - ZB) / 1.6, 2));
+    updateWorld(t);
+    renderer.setRenderTarget(sceneRT); renderer.clear(); renderer.render(scene, camera);
+    brightMat.uniforms.tex.value = sceneRT.texture; brightMat.uniforms.px.value.set(1 / W, 1 / H); pass(brightMat, bd[0]);
+    for (let i = 1; i < NB; i++) { downMat.uniforms.tex.value = bd[i - 1].texture; downMat.uniforms.px.value.set(1 / bd[i - 1].width, 1 / bd[i - 1].height); pass(downMat, bd[i]); }
+    for (let i = NB - 2; i >= 0; i--) { const src = i === NB - 2 ? bd[NB - 1] : bu[i + 1]; upMat.uniforms.tex.value = src.texture; upMat.uniforms.base.value = bd[i].texture; upMat.uniforms.px.value.set(1 / src.width, 1 / src.height); pass(upMat, bu[i]); }
+    const sw4 = 1 / sk[0].width; const hb = (src, dst, k, hot) => { blurMat.uniforms.tex.value = src.texture; blurMat.uniforms.dir.value.set(sw4 * k, 0); blurMat.uniforms.hot.value = hot; pass(blurMat, dst); };
+    hb(bd[1], sk[0], 1.5, 1); hb(sk[0], sk[1], 4, 0); hb(sk[1], sk[0], 9, 0); hb(sk[0], sk[1], 20, 0);
+    devU.tScene.value = sceneRT.texture; devU.tBloom.value = bu[0].texture; devU.tStreak.value = sk[1].texture; devU.uFrame.value = (frames++) % 4096;
+    devU.uGrain.value = reduced || paused ? 0.012 : 0.018;
+    pass(developMat, null);
+    placeTags(sv);
+  }
+
+  function scrollS() { const r = host.getBoundingClientRect(), span = r.height - CH; return span > 0 ? clamp(-r.top / span) * SMAX : 0; }
+  function begin() { if (started) return; started = true; host.classList.add('is-on'); }
+  function loop(now) {
+    requestAnimationFrame(loop);
+    if (!visible || !onScreen || host.classList.contains('is-off')) { last = 0; return; }
+    const dt = last ? Math.min((now - last) / 1000, 0.1) : 0.016; last = now;
+    sTarget = api.hold != null ? api.hold : scrollS();
+    ptrSX += (ptrX * ptrOn - ptrSX) * (1 - Math.exp(-dt * 3)); ptrSY += (ptrY * ptrOn - ptrSY) * (1 - Math.exp(-dt * 3));
+    if (reduced) {
+      // one still per station, crossfaded; no travel, no clock
+      const want = Math.min(Math.round(sTarget), 5); s = sTarget; updateDom(sTarget);
+      if (want !== shown && !swapping) { swapping = true; canvas.style.opacity = '0'; setTimeout(() => { shown = want; dirty = true; swapping = false; canvas.style.opacity = ''; }, 260); }
+      if (dirty && !swapping) { render(time, shown + (sTarget > 5.5 ? sTarget - 5 : 0)); dirty = false; begin(); }
+      return;
+    }
+    const before = s; s += (sTarget - s) * (1 - Math.exp(-dt * 6.5)); if (Math.abs(sTarget - s) < 0.0004) s = sTarget;
+    const moving = Math.abs(s - before) > 1e-5 || Math.abs(ptrSX - ptrX * ptrOn) > 0.002;
+    if (paused && !moving && !dirty) return;
+    if (playing() && s < 0.02 && !dirty) return;                                       // the film is on: the room waits
+    if (!paused) time += dt;
+    updateDom(s); render(time, s); dirty = false; begin();
+    // hold the frame rate: give up resolution before smoothness
+    if (dt > 0.024) slow++; else slow = Math.max(0, slow - 1);
+    if (slow > 45 && quality > 0.6 && api.hold == null) { quality *= 0.85; slow = 0; resize(); }
+  }
+
+  // ---------------------------------------------------------------- wiring
+  const api = window.__nw = {
+    hold: null, agents: NA, get s() { return s; }, get quality() { return quality; }, get size() { return [W, H]; },
+    at(v, t) { api.hold = v; s = v; if (t != null) time = t; dirty = true; },
+    snap(v, t) { if (v != null) { s = v; api.hold = v; } if (t != null) time = t; updateDom(s); render(time, s); return canvas.toDataURL('image/jpeg', 0.9); },
+    fps(n = 120) { return new Promise((res) => { const t0 = performance.now(); let k = 0; const f = () => { if (++k >= n) res(Math.round(n * 1000 / (performance.now() - t0))); else requestAnimationFrame(f); }; requestAnimationFrame(f); }); },
+  };
+  host.classList.add('is-live'); host.classList.remove('is-off');
+  resize(); measure();
+  if (window.ResizeObserver) new ResizeObserver(() => { resize(); measure(); dirty = true; }).observe(stage); else addEventListener('resize', () => { resize(); measure(); dirty = true; });
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { measure(); dirty = true; });
+  new IntersectionObserver((es) => { onScreen = es[es.length - 1].isIntersecting; if (!onScreen) root.classList.remove('nw-over'); dirty = true; }, { rootMargin: '80px' }).observe(host);
+  document.addEventListener('visibilitychange', () => { visible = !document.hidden; last = 0; });
+  addEventListener('scroll', () => { dirty = true; }, { passive: true });
+  if (matchMedia('(hover: hover) and (pointer: fine)').matches) {
+    stage.addEventListener('pointermove', (ev) => { const r = stage.getBoundingClientRect(); ptrX = ((ev.clientX - r.left) / r.width) * 2 - 1; ptrY = -(((ev.clientY - r.top) / r.height) * 2 - 1); ptrOn = 1; }, { passive: true });
+    stage.addEventListener('pointerleave', () => { ptrOn = 0; });
+  }
+  const setReduced = () => { reduced = mqReduce.matches; host.classList.toggle('is-calm', reduced); if (motionBtn) motionBtn.hidden = reduced; dirty = true; if (reduced) { time = 9.4; shown = Math.min(Math.round(scrollS()), 5); } };
+  mqReduce.addEventListener('change', setReduced); setReduced();
+  if (motionBtn) motionBtn.addEventListener('click', () => { paused = !paused; motionBtn.textContent = paused ? 'Play motion' : 'Pause motion'; motionBtn.setAttribute('aria-pressed', String(paused)); host.classList.toggle('is-paused', paused); });
+  canvas.addEventListener('webglcontextlost', (ev) => { ev.preventDefault(); off(); });
+  rail.forEach((li, i) => { const b = li.querySelector('button'); if (b) b.addEventListener('click', () => { const r = host.getBoundingClientRect(), span = r.height - CH; scrollTo({ top: scrollY + r.top + span * (i + 1) / SMAX, behavior: reduced ? 'auto' : 'smooth' }); }); });
+  if (filmFig) new MutationObserver(() => { measure(); dirty = true; }).observe(filmFig, { childList: true, subtree: true });
+  requestAnimationFrame(loop);
+}
