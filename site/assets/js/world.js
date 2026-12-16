@@ -409,7 +409,7 @@ async function boot() {
     void main(){
       if (vW.y * uMir < 0.0) discard;
       vec3 col = vec3(0.0); float top = step(0.5, vN.y);
-      ${kind === 0 ? 'col = vCol.rgb * vCol.a * (0.05 + 0.95 * smoothstep(1.4, 7.0, length(uCam - vW))) * quiet();' : ''}
+      ${kind === 0 ? 'col = vCol.rgb * vCol.a * (0.04 + 0.96 * smoothstep(2.4, 7.5, length(uCam - vW))) * quiet();' : ''}
       ${kind === 1 ? /* glsl */`
         vec3 e = abs(vL) * 2.0;
         float edge = top > 0.5 ? max(e.x, e.z) : max(e.y, max(e.x * step(abs(vN.x), 0.5), e.z * step(abs(vN.z), 0.5)));
@@ -742,9 +742,10 @@ async function boot() {
         else {
           if (!tagW[i]) tagW[i] = el.offsetWidth;
           const w = tagW[i], px = (tmp.x * 0.5 + 0.5) * CW, py = (-tmp.y * 0.5 + 0.5) * CH, pad = narrow ? 10 : 24, lim = CW - pad - (narrow ? 0 : 76);
-          const fitR = px + 20 + w <= lim, fitL = px - 20 - w >= pad, left = i === 1 ? fitL : !fitR && fitL;       // the stopped one reads to the left of the door, the followed one to its right
+          const minL = !narrow && sv > 1.5 && sv < 2.5 ? CW * 0.47 : pad;                                                  // beside the Council's door a label keeps off the words' column
+          const fitR = px + 20 + w <= lim, fitL = px - 20 - w >= minL, left = i === 1 ? fitL : !fitR && fitL;       // the stopped one reads to the left of the door, the followed one to its right
           let x = left ? px - 20 - w : px + 20, y = py - 15, side = left ? 'is-l' : '';
-          if (!left && !fitR) { x = clamp(px - w / 2, pad, CW - pad - w); y = i === 1 ? py - 50 : py + 20; side = 'is-c'; }
+          if (!left && (i === 1 || !fitR) && !(i === 1 && narrow && fitR)) { x = clamp(px - w / 2, minL, Math.max(minL, CW - pad - w)); y = i === 1 ? py - 54 : py + 22; side = 'is-c'; }
           if (el._side !== side) { el.classList.remove('is-l', 'is-c'); if (side) el.classList.add(side); el._side = side; }
           el.style.transform = `translate3d(${x.toFixed(1)}px,${y.toFixed(1)}px,0)`;
         }
