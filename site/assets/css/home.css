@@ -297,7 +297,11 @@ body[data-page="home"] .hero-stats span { font: 400 var(--fs-small)/1.4 var(--sa
 body[data-page="home"] .sec { padding-block: 0; border-top: var(--hair) solid var(--line); }
 body[data-page="home"] .sec-stage { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); column-gap: clamp(1rem, 2.2vw, 2rem); align-items: center; padding-block: var(--sec-close) var(--sec-foot); }
 body[data-page="home"] .sec-pin.is-live { height: calc(100svh - var(--nav-h) + var(--sec-steps, 4) * var(--sec-step, 78svh)); }
-body[data-page="home"] .sec-pin.is-live .sec-stage { position: sticky; top: var(--nav-h); height: calc(100svh - var(--nav-h)); padding-block: clamp(1rem, 3.5vh, 2.5rem); }
+/* the same height before the script starts, so a reader who opens the page lower down (a deep link, a reload, Back)
+   finds every later section in its place at the first paint. Windows the script unpins (.is-flat) are left out by size;
+   home.js sets .is-off when boundary.js does not start. */
+@media screen and (scripting: enabled) and (min-width: 360px) and (min-height: 480px) { body[data-page="home"] .sec-pin:not(.is-live, .is-off) { height: calc(100svh - var(--nav-h) + 4 * var(--sec-step, 78svh)); } }
+body[data-page="home"] .sec-pin.is-live .sec-stage { --sec-vpad: clamp(1rem, 3.5vh, 2.5rem); position: sticky; top: var(--nav-h); height: calc(100svh - var(--nav-h)); padding-block: var(--sec-vpad); }
 body[data-page="home"] .sec-copy { grid-column: 1 / span 5; min-width: 0; }
 body[data-page="home"] .sec-copy .ch-title { max-width: 16ch; font-size: min(var(--fs-display), max(1.875rem, 6.4vh)); }
 body[data-page="home"] .sec-steps { --sec-pad: clamp(.5rem, 1.7vh, .95rem); margin-top: clamp(1.5rem, 4vh, 2.75rem); border-top: var(--hair) solid var(--line-strong); }
@@ -327,7 +331,7 @@ body[data-page="home"] .sec-fig { grid-column: 6 / -1; min-width: 0; margin: 0; 
 body[data-page="home"] .sec-plate { position: relative; aspect-ratio: 1 / 1; max-height: calc(100svh - var(--nav-h) - 6.5rem); margin-inline: auto; background: var(--paper-3); overflow: hidden; }
 body[data-page="home"] .sec-pin:not(.is-live) .sec-plate { max-height: none; }
 /* pinned, side by side: the figure is as wide as its square plate, at the measure's right edge, so its caption sits under the plate */
-body[data-page="home"] .sec-pin.is-live:not(.is-flat) .sec-fig { justify-self: end; width: min(100%, calc(100svh - var(--nav-h) - 6.5rem)); }
+body[data-page="home"] .sec-pin.is-live:not(.is-flat) .sec-fig { justify-self: end; width: min(100%, calc(100svh - var(--nav-h) - 2 * var(--sec-vpad, 2.5rem) - 4rem)); }  /* the square plate and its two-line caption (4rem) inside the stage */
 body[data-page="home"] .sec-cv { position: absolute; inset: 0; width: 100%; height: 100%; display: none; }
 body[data-page="home"] .sec-pin.is-live .sec-cv { display: block; }
 body[data-page="home"] .sec-still { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }

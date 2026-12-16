@@ -73,7 +73,7 @@ async def main():
         lit = {}
         for head in ("the-result", "the-setup"):
             await pg.evaluate(f"(() => {{ const h = document.getElementById('{head}'); scrollTo(0, scrollY + h.getBoundingClientRect().top - innerHeight / 4); }})()")
-            await pg.wait_for_timeout(500)
+            await pg.wait_for_timeout(1500)  # html scrolls smoothly: after the ten page turns above the scroll takes ~1 s to arrive (15 Dec 2026: read at 500 ms it was still 140 px short, nothing lit yet)
             lit[head] = await pg.evaluate("(() => { const s = document.querySelector('.np-stage'); return s ? { has: s.classList.contains('has-lit'), rule: !!s.querySelector('.np-rule.is-lit'), n: s.querySelectorAll('.is-lit').length, shown: !!s.getClientRects().length } : null; })()")
         assert lit["the-result"] and lit["the-result"]["shown"] and lit["the-result"]["has"] and lit["the-result"]["rule"], ("note 09 at 'The result': the plate's rule lit", lit)
         assert not lit["the-setup"]["has"] and lit["the-setup"]["n"] == 0, ("note 09 at 'The setup': nothing lit", lit)
@@ -129,9 +129,9 @@ async def main():
         await pg.evaluate("document.querySelector('#research').scrollIntoView()"); await pg.wait_for_timeout(1500)
         await pg.screenshot(path=shot(f"home-research.png"))
         # the chapters live in the nav's readout list now (the fixed right rail is gone); it lists every chapter of the page
-        # (7 until hc11, 6 since Home's §02 left, 5 since hc13r when §03 #proof left)
+        # (7 until hc11, 6 since Home's §02 left, 5 since hc13r when §03 #proof left, 6 since 15 Dec 2026: 01 #security)
         nch = await pg.evaluate("document.querySelectorAll('main section[data-chapter]').length")
-        assert nch == 5 and await pg.locator(".nav-ch-list a").count() == nch and await pg.locator(".chapters").count() == 0, nch
+        assert nch == 6 and await pg.locator(".nav-ch-list a").count() == nch and await pg.locator(".chapters").count() == 0, nch
         # insights redirect
         await pg.goto(f"{BASE}/insights.html", wait_until="load"); await pg.wait_for_timeout(800)
         assert pg.url.endswith("/research.html"), pg.url

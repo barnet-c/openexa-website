@@ -5726,14 +5726,16 @@ async def boundary_net(b):
 
 @check
 async def boundary_fit(b):
-    """the pinned stage holds its tallest step (15 Dec 2026; boundary.js fit()). At 1440 x 900, 1366 x 650, 1024 x 768
-    and 390 x 664 the section is live and pinned, and at rest on each of the five steps: nothing drawn inside
+    """the pinned stage holds its tallest step (15 Dec 2026; boundary.js fit()). At 1440 x 900, 1366 x 768, 1280 x 720,
+    1366 x 650, 1024 x 768 and 390 x 664 the section is live and pinned, and at rest on each of the five steps: nothing drawn inside
     .sec-stage passes the stage's box (1 px), the open step's sentence is whole (not cut), and the stage itself stands
     between the bar's foot and the window's foot. At 320 x 568 the window cannot hold the stage, so the section is flat
     (.is-flat, OXA.boundary.flat, step -2, no data-step, the stage not sticky): five open steps, each with its title
     and whole sentence inside the window, no title a button, the drawing shown and drawn, nothing past the stage."""
     bad, notes = [], []
-    for w, h, touch in ((1440, 900, False), (1366, 650, False), (1024, 768, False), (390, 664, True)):
+    # 1366 x 768 and 1280 x 720, the common laptop windows: on 15 Dec the plate and its two-line caption stood 4-7 px
+    # past the stage there and the section went flat, which no other size here showed
+    for w, h, touch in ((1440, 900, False), (1366, 768, False), (1280, 720, False), (1366, 650, False), (1024, 768, False), (390, 664, True)):
         errs = []
         ctx, pg = await open_page(b, "index.html", w, h, touch=touch, errs=errs)
         tag = f"index.html@{w}x{h}"
