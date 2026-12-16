@@ -1,4 +1,70 @@
 /* OpenEXA: Home's start-up (home group): paint first, then data-after-paint's scripts in order. */
+// the style sheets of the sections below the first screen (data-late-css): no part of the first picture, so they are
+// asked for when it has painted, and take their place in the cascade before home.css. At once when the page opens
+// anywhere but at its top (a link to a section, a return with the back button). Without script: <noscript> in the head.
+(function () {
+  'use strict';
+  const me = document.currentScript, list = ((me && me.getAttribute('data-late-css')) || '').split(/\s+/).filter(Boolean);
+  if (!list.length) return;
+  const home = document.querySelector('link[rel="stylesheet"][href$="home.css"]');
+  let done = false;
+  const add = () => {
+    if (done) return; done = true;
+    list.forEach(href => { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = href; if (home) home.before(l); else document.head.appendChild(l); });
+  };
+  const nav = (performance.getEntriesByType && performance.getEntriesByType('navigation')[0]) || {};
+  if (scrollY > 0 || location.hash.length > 1 || /^(reload|back)/.test(nav.type || '') || document.visibilityState === 'hidden') return add();
+  if (window.PerformanceObserver && (PerformanceObserver.supportedEntryTypes || []).includes('paint')) {
+    const po = new PerformanceObserver(l => { if (l.getEntriesByName('first-contentful-paint').length) { po.disconnect(); setTimeout(add, 0); } });
+    po.observe({ type: 'paint', buffered: true });
+  }
+  addEventListener('scroll', add, { once: true, passive: true });
+  setTimeout(add, 1200);
+})();
+// the sections far below are skipped until they are near (content-visibility, home.css), with a stand-in height. A jump
+// inside the page (a link to a section, the chapter list, a changed hash) needs their true heights first, or it lands short.
+(function () {
+  'use strict';
+  const exact = () => document.documentElement.classList.add('cv-off');
+  if (location.hash.length > 1) exact();
+  document.addEventListener('click', e => { const a = e.target && e.target.closest && e.target.closest('a[href*="#"], [data-jump], .nav-ch a, .nav-ch button'); if (a) exact(); }, true);
+  addEventListener('hashchange', exact);
+})();
+// the night room (assets/js/world.js, a module with three.js behind it): asked for only after the page's load, so the
+// first screen is its poster until the world draws. If it has not started in nine seconds the section lets go of its
+// pinned height and reads as an ordinary one (.is-off). .nw-over on the root: the room is behind the nav (no bar; the bar returns when the room has left).
+(function () {
+  'use strict';
+  const w = document.querySelector('[data-world]'), root = document.documentElement;
+  if (!w) return;
+  const left = () => root.classList.toggle('nw-over', !w.classList.contains('is-off') && w.getBoundingClientRect().bottom - innerHeight * 0.6 > 120);   // the next section overlaps the room's last 60svh
+  const quit = () => { w.classList.add('is-off'); left(); };
+  addEventListener('scroll', left, { passive: true }); addEventListener('resize', left, { passive: true }); left();
+  let asked = false;
+  const load = () => {
+    if (asked) return; asked = true;
+    if (!matchMedia('(min-height: 500px)').matches) { quit(); return; }     // too short to pin: the ordinary section
+    const add = () => {
+      const s = document.createElement('script'); s.type = 'module'; s.src = 'assets/js/world.js';
+      s.addEventListener('error', quit);
+      document.head.appendChild(s);
+    };
+    // the library is two files; evaluating the first on its own keeps each start-up task short
+    // by the page's address, as world.js is: the deployed copy serves this script from /assets/v/<hash>/js/
+    import(new URL('assets/vendor/three/three.core.min.js', document.baseURI).href).then(() => setTimeout(add, 0), add);
+    setTimeout(() => { if (!w.classList.contains('is-live')) quit(); }, 9000);
+  };
+  // after the page's own load and its first paint, then in an idle moment: the room never competes with the first
+  // screen for the main thread, and the poster is what paints first
+  const idle = () => (window.requestIdleCallback ? requestIdleCallback(() => load(), { timeout: 1500 }) : setTimeout(load, 200));
+  let n = 0; const ready = () => { if (++n === 2) setTimeout(idle, 350); };
+  if (document.readyState === 'complete') ready(); else addEventListener('load', ready, { once: true });
+  if (window.PerformanceObserver && (PerformanceObserver.supportedEntryTypes || []).includes('paint')) {
+    const po = new PerformanceObserver(l => { if (l.getEntriesByName('first-contentful-paint').length) { po.disconnect(); ready(); } });
+    po.observe({ type: 'paint', buffered: true });
+  } else ready();
+  setTimeout(load, 6000);
+})();
 (function () {
   'use strict';
   // the hero film: a still until it is asked for, then the player in its place, playing (the film is the site's own file;
@@ -14,8 +80,7 @@
     const fig = a.closest('figure'); if (fig) fig.classList.add('is-playing');
     a.replaceWith(v); v.focus();
     const p = v.play(); if (p && p.catch) p.catch(() => {});
-    const beat = v.closest('.beat');
-    if (beat) new MutationObserver(() => { if (beat.classList.contains('is-bo0')) v.pause(); }).observe(beat, { attributes: true, attributeFilter: ['class'] });
+    if (window.IntersectionObserver) new IntersectionObserver(es => { if (!es[es.length - 1].isIntersecting && !v.paused) v.pause(); }).observe(v);
   }));
 })();
 (function () {
@@ -149,15 +214,17 @@
     return !!src && (!k || !!document.querySelector(k));
   });
   if (!list.length) return;
-  if (list.some(src => /story\.js(?:\?.*)?$/.test(src))) root.classList.add('story-wait');
-  const FIRST = /(?:^|\/)(?:loader|story|site)\.js(?:\?.*)?$/;  // a ?v= version tag is allowed
+  const FIRST = /(?:^|\/)(?:boundary|site)\.js(?:\?.*)?$/;  // a ?v= version tag is allowed
   const queue = [];
   let pumping = false;
   const script = (src) => {
     const s = document.createElement('script');
     s.src = src;
     s.async = false;
-    if (/story\.js(?:\?.*)?$/.test(src)) s.addEventListener('error', () => root.classList.add('story-failed'));
+    if (/(?:^|\/)boundary\.js/.test(src)) {  // home.css holds the pinned drawing's height until it starts; if it does not start, let go
+      const off = () => { const p = document.querySelector('[data-boundary]:not(.is-live)'); if (p) p.classList.add('is-off'); };
+      s.addEventListener('load', off); s.addEventListener('error', off);
+    }
     return s;
   };
   const pump = () => {

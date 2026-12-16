@@ -755,7 +755,7 @@ def cap_html(fig, cls="figcap", title=False, attrs=""):
 
 # ---------------- templates from the live homepage ----------------
 index_html = read(os.path.join(ROOT, "index.html"))
-NAV = re.search(r'  <header class="nav">.*?</header>\n  <div class="nav-menu">.*?\n  </div>\n', index_html, re.S).group(0)
+NAV = re.search(r'  <header class="nav">.*?</header>\n  <div class="nav-menu">.*?\n  </div>\n', index_html, re.S).group(0)  # this Home starts dark (16 Dec 2026), as these pages do
 FOOTER = re.search(r'  <footer class="footer">.*?</footer>\n', index_html, re.S).group(0)
 # the Lifecycle 01 sessions: ONE record (#oxa-sessions, on the home and Proof pages) that the chart and every session count
 # are drawn from. The 'sessions' figure (note 09) draws ten columns for ten sessions: a record with another count needs

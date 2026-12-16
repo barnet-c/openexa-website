@@ -32,13 +32,13 @@ from playwright.async_api import async_playwright
 ROOT = Path(str(SITE))
 OUT = ROOT / "assets" / "img" / "og"
 CACHE = Path(str(DATA)) / "og_cards.json"
-TOP = {"index.html": "Agent swarms", "platform.html": "Architecture", "lifecycles.html": "Lifecycles", "evidence.html": "Proof",
+TOP = {"index.html": "Safety and security", "platform.html": "Security Architecture", "lifecycles.html": "Lifecycles", "evidence.html": "Proof",
        "trust.html": "Trust & governance", "research.html": "Research", "company.html": "Company", "access.html": "Request access"}
 TAGLINE = "Lifecycle 01 live on real capital"  # v2x: the CEO's descriptor; C-009's status wording
 # v2x r2 (copy): each top-level card has its own sub-line, written to fit two lines and taken from the page's own words
 # (no claim stronger than the page; the foot already says Lifecycle 01 is live). Notes and posts keep their og:description,
 # clamped at a word boundary with an ellipsis.
-SUB = {"index.html": "A lifecycle runs from the first signal to a record a regulator can audit.",
+SUB = {"index.html": "Every proposal is checked against your policy before code executes, and every step goes on the record.",
        "platform.html": "A typed schema between the agents that decide and the code that executes.",
        "lifecycles.html": "In between, it is multi-party, regulated, structured, exception-heavy, gated and audit-bound.",
        "evidence.html": "Lifecycle 01: a limited proof of concept on live capital. Not a forecast.",

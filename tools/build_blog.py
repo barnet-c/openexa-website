@@ -524,7 +524,7 @@ order = [p for k, _, _ in COLLECTIONS for p in by_col[k]]
 
 # ---------------- shared chrome (from the live homepage) ----------------
 index_html = read(ROOT / "index.html")
-NAV = re.search(r'  <header class="nav">.*?</header>\n  <div class="nav-menu">.*?\n  </div>\n', index_html, re.S).group(0)
+NAV = re.search(r'  <header class="nav">.*?</header>\n  <div class="nav-menu">.*?\n  </div>\n', index_html, re.S).group(0)  # this Home starts dark (16 Dec 2026), as these pages do
 FOOTER = re.search(r'  <footer class="footer">.*?</footer>\n', index_html, re.S).group(0)
 # decorative arrows: hidden from assistive technology (the link's words name it), as the chrome's (a11y r1 m1)
 ARROW = '<svg class="arr" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true" focusable="false"><path d="M2 8h11M9 4l4 4-4 4"/></svg>'

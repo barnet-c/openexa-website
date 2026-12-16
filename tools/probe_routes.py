@@ -15,7 +15,7 @@ KEEP = "leveraged-etfs-price-dynamics-and-options-valuation"
 HELD = "what-is-an-nft-non-fungible-tokens-and-how-you-can-buy-one"
 GONE = "municipal-bonds-and-esg-all-hat-no-cattle"
 CASES = [  # path, expected status, expected Location (or None), body must contain
-    ("/", 200, None, "Infrastructure for"),
+    ("/", 200, None, "Security by design"),
     ("/company", 200, None, "Dipit Nanawati"),
     ("/company.html", 200, None, "Dipit Nanawati"),
     ("/blog/", 200, None, "The Gen-AI series"),

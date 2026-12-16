@@ -20,7 +20,7 @@ def meta(s, name, prop=False):
     return m.group(1) if m else ""
 
 KIND = {"company.html": "AboutPage", "access.html": "ContactPage"}
-CRUMB = {"platform.html": "Architecture", "lifecycles.html": "Lifecycles", "evidence.html": "Proof", "trust.html": "Trust & governance",
+CRUMB = {"platform.html": "Security Architecture", "lifecycles.html": "Lifecycles", "evidence.html": "Proof", "trust.html": "Trust & governance",
          "company.html": "Company", "access.html": "Request access"}
 def card_alt(s, name=""):
     """award a1: the share card's alt text describes the card (build_og.py): the page's headline, then its picture, the
@@ -116,7 +116,7 @@ from nf_plate import plate as nf_plate
 PLATE = nf_plate()
 index = read(os.path.join(ROOT, "index.html"))
 head_common = re.search(r'  <link rel="icon".*?<link rel="stylesheet" href="assets/css/site.css">\n', index, re.S).group(0)
-NAV = re.search(r'  <header class="nav">.*?</header>\n  <div class="nav-menu">.*?</div>\n', index, re.S).group(0)
+NAV = re.search(r'  <header class="nav">.*?</header>\n  <div class="nav-menu">.*?</div>\n', index, re.S).group(0)  # this Home starts dark (16 Dec 2026), as these pages do
 FOOTER = re.search(r'  <footer class="footer">.*?</footer>\n', index, re.S).group(0)
 page404 = f'''<!DOCTYPE html>
 <html lang="en">
@@ -144,7 +144,7 @@ page404 = f'''<!DOCTYPE html>
             <p class="lede">The address may be wrong, or&nbsp;the&nbsp;page may have&nbsp;moved.</p>
             <div class="row mt-3">
               <a class="btn" href="index.html">Go to the home page <svg class="arr" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true" focusable="false"><path d="M2 8h11M9 4l4 4-4 4"/></svg></a>
-              <a class="btn btn--ghost" href="platform.html">The architecture</a>
+              <a class="btn btn--ghost" href="platform.html">The security architecture</a>
             </div>
             <nav class="nf-more" aria-label="More of the site">
               <ul>

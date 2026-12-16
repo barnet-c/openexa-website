@@ -8,6 +8,8 @@
   const ctx = cv && cv.getContext('2d');
   if (!ctx) return;
   root.classList.add('sw-on');
+  // the late-start fallback (swarm.css sw-late) is not needed once the lab runs: ended here, since a section not yet laid out (content-visibility) keeps its old animations listed
+  { const late = root.querySelector('.sw-gates'); if (late && late.getAnimations) late.getAnimations().forEach(a => { if (a.animationName === 'sw-late') a.cancel(); }); }
   const COPY = root.getAttribute('data-sw-preset') === 'copy';
   const gateList = COPY ? root.querySelector('[data-sw-gates]') : null;
   if (gateList) { gateList.style.transition = 'opacity .32s cubic-bezier(.2, .7, .2, 1)'; gateList.style.opacity = '0'; }
