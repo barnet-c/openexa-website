@@ -464,7 +464,9 @@ PAGE_JS_BUDGET = 8000      # gzip -9 bytes per page-only script (access.js, comp
 # (its size when it was let in + ~10%). boundary.js is Home's security drawing: one canvas, five steps, the simulation
 # and its words; 9,211 B on 15 Dec 2026 as the page was finished (8,578 B at its first measure that day). It is not a
 # shared instrument (no other page loads it), so it is not in SHARED_JS.
-PAGE_JS_OWN = {"boundary.js": 10100}
+# world.js is Home's night room (16 Dec 2026): the whole three.js scene, its camera path and the words it places, asked
+# for by home.js only after the page's load; 26,259 B as the page went out. No other page loads it.
+PAGE_JS_OWN = {"boundary.js": 10100, "world.js": 28900}
 SHARED_JS = {"site.js", "swarm.js", "ledger.js", "chain.js", "arch.js", "lane.js", "proof.js", "gap.js", "figure.js", "blog.js",
              "afterpaint.js"}  # v2x r3 (system): the after-paint starter, a shared module (Lifecycles now; any page may use it)
 PAGE_SCRIPTS_BUDGET = 80000   # gzip -9 bytes: the scripts any one page loads (index.html's budget, for every page; Platform loads 71,451)
@@ -547,63 +549,49 @@ def check_weight():
 
 
 def check_security_drawing():
-    """Home's security drawing (section#security, 15 Dec 2026) is whole without its script and says what it is.
-    boundary.js draws it on a canvas and opens one step at a time; without JavaScript, or when the script does not load,
-    the reader gets the markup as it stands, so the markup must be complete: five steps (ol.sec-steps > li), numbered
-    01 to 05 in order, each with a title (h3 > .sec-n + .sec-t) and a sentence (p), none carrying `hidden`; the still
-    drawing (img.sec-still) is a file that exists and has its size in the markup (no layout shift); the canvas is hidden
-    from assistive technology and the figure has a text alternative: an aria-label, and under the plate the layers in
-    words (p.sec-layers: shown where the drawing does not run, read by a screen reader where it does). The claims rule: the drawing is a schematic (its
-    counts and timings are its own, not measurements), so its caption keeps the word "Schematic" (figcaption.sec-cap,
-    once, in text every reader gets). No dead control: the pause button ships `hidden` (boundary.js shows it when it
-    runs). The words on the canvas are the page's words: every layer name in boundary.js's NAMES is in the figure's
-    text alternative (the list a screen reader gets), so the drawing never names a layer the page does not; and
-    index.html lists boundary.js among the scripts home.js starts."""
+    """Home's night room (section#world[data-world], 16 Dec 2026) is whole without its script and says what it is.
+    world.js draws the room on one canvas and moves the camera through five stations; without JavaScript or WebGL the
+    reader gets the markup as it stands, so the markup must be complete: five steps (ol.nw-beats > li), numbered 01 to
+    05 in order, each with a title (h3) and a sentence (p.nw-p), none carrying `hidden`; every still picture in the
+    section (img.nw-still) is a file that exists and has its size in the markup (no layout shift); under the steps the
+    layers in words (p.nw-layers: the scene's text alternative, all eight layers and the boundary). The claims rule:
+    the room is a schematic (its counts and timings are its own, not measurements), so the section's foot keeps the
+    word "Schematic" (span.nw-sch, in text every reader gets). No dead control: the pause button ships `hidden`
+    (world.js shows it when it runs). And home.js asks for assets/js/world.js, a file that exists."""
     rel = "index.html"
     s = (ROOT / rel).read_text(encoding="utf-8")
-    sec = chapter_by_id(s, "security")
-    if not sec: fail(rel, "security_drawing: no section#security"); return
-    if not re.match(r'<section\b[^>]*\sdata-n="01"', sec): fail(rel, "security_drawing: #security is not chapter 01 (data-n)")
-    if not re.search(r'<div class="sec-pin"[^>]*\sdata-boundary[\s>]', sec): fail(rel, "security_drawing: no .sec-pin[data-boundary] (what boundary.js looks for)")
-    ol = re.search(r'<ol class="sec-steps">(.*?)</ol>', sec, re.S)
-    lis = re.findall(r"<li\b([^>]*)>(.*?)</li>", ol[1], re.S) if ol else []
-    if len(lis) != 5: fail(rel, f"security_drawing: {len(lis)} steps in ol.sec-steps; the section tells five")
-    for k, (attrs, body) in enumerate(lis, 1):
-        m = re.fullmatch(r'\s*<h3\b[^>]*><span class="sec-n"[^>]*>(\d\d)</span><span class="sec-t">(.*?)</span></h3><p>(.*?)</p>\s*', body, re.S)
-        if not m: fail(rel, f"security_drawing: step {k} is not h3 > .sec-n + .sec-t, then one p:", body[:90]); continue
-        if m[1] != f"{k:02d}": fail(rel, f"security_drawing: step {k} is numbered {m[1]}")
-        if len(plain(m[2])) < 8 or len(plain(m[3])) < 30: fail(rel, f"security_drawing: step {k} has no title or no sentence:", plain(m[2]), "/", plain(m[3])[:60])
+    m = re.search(r'<section\b[^>]*\sid="world"[^>]*>', s)
+    if not m or "data-world" not in m[0]: fail(rel, "security_drawing: no section#world[data-world] (what home.js looks for)"); return
+    sec = s[m.start():]
+    ol = re.search(r'<ol class="nw-beats"[^>]*>(.*?)\n\s*</ol>', sec, re.S)
+    if not ol: fail(rel, "security_drawing: no ol.nw-beats (the five steps)"); return
+    steps = re.findall(r'<li([^>]*)><p class="nw-n"[^>]*><b>(\d\d)</b>.*?</p><h3>(.*?)</h3><p class="nw-p">(.*?)</p>', ol[1], re.S)
+    if len(steps) != 5: fail(rel, f"security_drawing: {len(steps)} steps in ol.nw-beats; the section tells five")
+    for k, (attrs, num, title, body) in enumerate(steps, 1):
+        if num != f"{k:02d}": fail(rel, f"security_drawing: step {k} is numbered {num}")
+        if len(plain(title)) < 8 or len(plain(body)) < 30: fail(rel, f"security_drawing: step {k} has no title or no sentence:", plain(title), "/", plain(body)[:60])
         if re.search(r"\shidden(?=[\s=>]|$)", attrs): fail(rel, f"security_drawing: step {k} is hidden in the markup (the page without the script must show all five)")
-    cap = re.search(r'<figcaption class="sec-cap">(.*?)</figcaption>', sec, re.S)
-    if not cap: fail(rel, "security_drawing: the drawing has no caption (figcaption.sec-cap)")
-    else:
-        n = len(re.findall(r"\bSchematic\b", plain(re.sub(r"<button\b.*?</button>", " ", cap[1], flags=re.S))))
-        if n != 1: fail(rel, f"security_drawing: the caption says 'Schematic' {n} times; exactly once (the drawing's counts and timings are its own, not measurements)")
-        btn = re.search(r"<button\b[^>]*\sdata-boundary-motion\b[^>]*>", cap[1])
-        if not btn: fail(rel, "security_drawing: no pause control (button[data-boundary-motion]) in the caption (a moving drawing needs one: WCAG 2.2.2)")
-        elif not re.search(r"\shidden(?=[\s>])", btn[0]): fail(rel, "security_drawing: the pause control does not ship `hidden` (a dead button without JavaScript)")
-    still = re.search(r'<img class="sec-still"[^>]*>', sec)
-    src = (re.search(r'\ssrc="([^"]+)"', still[0]) or [None, ""])[1] if still else ""
-    if not still or not src or not (ROOT / src).is_file(): fail(rel, f"security_drawing: the still drawing (img.sec-still) is missing or its file is ({src or 'no src'})")
-    elif not re.search(r'\swidth="\d+"', still[0]) or not re.search(r'\sheight="\d+"', still[0]): fail(rel, "security_drawing: img.sec-still has no width/height (the plate would shift when it loads)")
-    if not re.search(r'<canvas class="sec-cv"[^>]*\saria-hidden="true"', sec): fail(rel, "security_drawing: canvas.sec-cv is not aria-hidden (its text alternative is the figure's)")
-    fig = re.search(r'<figure class="sec-fig"[^>]*\saria-label="([^"]{40,})"', sec)
-    alt = re.search(r'<figure class="sec-fig".*?<p class="sec-layers">(.*?)</p>.*?</figure>', sec, re.S)
-    if not fig or not alt: fail(rel, "security_drawing: the figure needs an aria-label and, in it, the layers in words (p.sec-layers: the drawing's text alternative)")
-    if "assets/js/boundary.js" not in [u.split("?")[0].lstrip("/") for u in script_srcs(s)]: fail(rel, "security_drawing: index.html does not list assets/js/boundary.js (data-after-paint)")
-    js_file = ROOT / "assets/js/boundary.js"
-    if not js_file.is_file(): fail("assets/js/boundary.js", "security_drawing: missing"); return
-    names = re.search(r"\bconst NAMES = \[(.*?)\];", js_file.read_text(encoding="utf-8"), re.S)
-    drawn = re.findall(r"'([^']+)'", names[1]) if names else []
-    if len(drawn) != 8: fail("assets/js/boundary.js", f"security_drawing: expected the eight layer names in `const NAMES = [...]`, found {len(drawn)} (re-read this guard if the script changed how it names them)")
-    elif alt:
-        said = plain(alt[1]).lower()
-        gone = [n for n in drawn if n.lower() not in said]
-        if gone: fail(rel, f"security_drawing: boundary.js writes {gone} on the canvas, but the figure's text alternative does not name them (the drawing's words are the page's words)")
+    stills = re.findall(r'<img class="nw-still"[^>]*>', ol[1])
+    if len(stills) < 4: fail(rel, f"security_drawing: {len(stills)} still pictures in the steps (img.nw-still); the page without the script shows the room in stills")
+    for tag in stills:
+        src = re.search(r'\ssrc="([^"]+)"', tag)
+        if not src or not (ROOT / src[1]).is_file(): fail(rel, f"security_drawing: a still picture is missing ({src[1] if src else 'no src'})")
+        elif not re.search(r'\swidth="\d+"', tag) or not re.search(r'\sheight="\d+"', tag): fail(rel, f"security_drawing: {src[1]} has no width/height (the step would shift when it loads)")
+    lay = re.search(r'<p class="nw-layers"[^>]*>(.*?)</p>', sec, re.S)
+    words = plain(lay[1]).lower() if lay else ""
+    gone = [n for n in ("signal intelligence", "model layer", "domain-specific agents", "execution council", "boundary", "routing layer", "execution layer", "mcp server", "authentication layer") if n not in words]
+    if gone: fail(rel, f"security_drawing: the scene's text alternative (p.nw-layers) does not name {gone}")
+    foot = re.search(r'<div class="nw-foot">(.*?)</div>', sec, re.S)
+    if not foot or not re.search(r'<span class="nw-sch">[^<]*Schematic', foot[1]): fail(rel, "security_drawing: the section's foot does not say 'Schematic' (span.nw-sch: the room's counts and timings are its own, not measurements)")
+    btn = re.search(r'<button class="nw-motion"[^>]*>', foot[1] if foot else "")
+    if not btn: fail(rel, "security_drawing: no pause control (button.nw-motion) in the section's foot (a moving picture needs one: WCAG 2.2.2)")
+    elif not re.search(r"\shidden(?=[\s>])", btn[0]): fail(rel, "security_drawing: the pause control does not ship `hidden` (a dead button without JavaScript)")
+    if not re.search(r'<canvas class="nw-cv"', sec): fail(rel, "security_drawing: no canvas.nw-cv (what world.js draws on)")
+    if not (ROOT / "assets/js/world.js").is_file(): fail("assets/js/world.js", "security_drawing: missing")
+    if "'assets/js/world.js'" not in (ROOT / "assets/js/home.js").read_text(encoding="utf-8"): fail("assets/js/home.js", "security_drawing: home.js does not ask for assets/js/world.js")
 
 
 COST_DEFS = ["working capital", "credit exposure", "routing, reconciliation", "oversight, operations"]
-
 
 def check_cost_definitions():
     """Production's definitions of the four cost components are back on both pages that draw the cost figure (D1, PF-R2-1):

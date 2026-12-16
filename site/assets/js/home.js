@@ -50,7 +50,8 @@
       document.head.appendChild(s);
     };
     // the library is two files; evaluating the first on its own keeps each start-up task short
-    import('../vendor/three/three.core.min.js').then(() => setTimeout(add, 0), add);
+    // by the page's address, as world.js is: the deployed copy serves this script from /assets/v/<hash>/js/
+    import(new URL('assets/vendor/three/three.core.min.js', document.baseURI).href).then(() => setTimeout(add, 0), add);
     setTimeout(() => { if (!w.classList.contains('is-live')) quit(); }, 9000);
   };
   // after the page's own load and its first paint, then in an idle moment: the room never competes with the first
