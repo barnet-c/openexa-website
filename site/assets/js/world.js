@@ -34,7 +34,7 @@ const KEYS = [
   [2.35, [0.0, 1.75, 8.0], [0.0, 1.6, -8.0], 34],            // square to the gate
   [2.60, [0.0, 1.6, 1.8], [0.0, 1.45, -14.0], 36],           // in its mouth
   [2.78, [0.0, 1.6, -2.4], [0.3, 2.0, -14.0], 37],           // inside: the court between the hall and the boundary
-  [3.00, [-1.8, 1.35, -2.8], [0.6, 2.75, -14.0], 44],        // the boundary, whole: five openings in one wall
+  [3.00, [-1.8, 1.35, -2.4], [0.5, 1.35, -14.0], 56],        // the boundary, whole: five openings in one wall, seen level (the picture is shifted down under the words, so its uprights stay upright)
   [3.30, [0.0, 1.5, -10.5], [0.0, 1.4, -22.0], 37],          // to the middle opening
   [3.44, [0.0, 1.5, -13.0], [0.0, 1.3, -24.0], 37],
   [3.54, [0.0, 1.5, -14.8], [0.0, 1.2, -26.0], 37],          // through it, dead straight
@@ -200,7 +200,7 @@ async function boot() {
   await slice();
 
   // proposals: light leaving agents for the gate, each with a short tail
-  const NP = phone ? 520 : 1100, TAIL = 8;
+  const NP = phone ? 520 : 1100, TAIL = 8; let props = [];
   {
     const rnd = rng(4242), from = new Float32Array(NP * TAIL * 3), sd = new Float32Array(NP * TAIL * 4);
     for (let i = 0; i < NP; i++) {
@@ -210,7 +210,7 @@ async function boot() {
     }
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(from, 3)); geo.setAttribute('aSeed', new THREE.BufferAttribute(sd, 4));
-    pointsPair(geo, /* glsl */`
+    props = pointsPair(geo, /* glsl */`
       attribute vec4 aSeed; uniform vec3 uCol;
       void main(){
         float ph = fract(uTime * aSeed.y + aSeed.x) - aSeed.w * 0.0042;
@@ -260,7 +260,8 @@ async function boot() {
         vec3 col = lm * uGain * (0.62 + 0.62 * brush) + lm * sheen * 1.6;
         float jamb = step(abs(pw.x), 1.35) * step(pw.y, 3.9) * step(-1.5, pw.z) * step(pw.z, 0.5) * step(abs(N.z), 0.5);
         float eg = exp(-abs(pw.z - 0.42) * 2.4) + exp(-abs(pw.z + 1.3) * 2.4);
-        col = mix(col, vec3(0.06, 0.46, 0.25) * (0.035 + 0.3 * eg) * (0.5 + 0.7 * brush) * (0.55 + 0.45 * smoothstep(3.9, 0.0, pw.y)), jamb);
+        col = mix(col, vec3(0.06, 0.46, 0.25) * (0.035 + 0.3 * eg) * (0.5 + 0.7 * brush) * (0.55 + 0.45 * smoothstep(3.9, 0.0, pw.y)) * (0.1 + 0.9 * smoothstep(1.2, 7.5, dC)), jamb);
+        col *= 0.14 + 0.86 * smoothstep(0.5, 3.0, dC);
         float d = length(uCam - pw);
         gl_FragColor = vec4(mix(col * uDim, uFogC, fogF(d)), 1.0);
       }`,
@@ -296,10 +297,12 @@ async function boot() {
     return m;
   };
   // the gate: green on its inner edges, a scan line on the threshold
-  for (const z of [0.42, -HALL.t + 0.1]) for (const sd of [-1, 1]) strip([sd * (HALL.gw - 0.02), 0.05, z], [sd * (HALL.gw - 0.02), HALL.gh - 0.03, z], 0.03, 0.03, GREEN, 2.4);
-  strip([-HALL.gw, HALL.gh - 0.02, 0.42], [HALL.gw, HALL.gh - 0.02, 0.42], 0.03, 0.03, GREEN, 2.4);
+  const gateGlow = [];
+  for (const z of [0.42, -HALL.t + 0.1]) for (const sd of [-1, 1]) gateGlow.push(strip([sd * (HALL.gw - 0.02), 0.05, z], [sd * (HALL.gw - 0.02), HALL.gh - 0.03, z], 0.03, 0.03, GREEN, 2.4));
+  gateGlow.push(strip([-HALL.gw, HALL.gh - 0.02, 0.42], [HALL.gw, HALL.gh - 0.02, 0.42], 0.03, 0.03, GREEN, 2.4));
   const scan = strip([-HALL.gw + 0.05, 0.03, 0.2], [HALL.gw - 0.05, 0.03, 0.2], 0.04, 0.02, HOT, 2.5, false);
-  const veil = new THREE.Mesh(new THREE.PlaneGeometry(HALL.gw * 2, HALL.gh), glowMat(GREEN, 0.05)); veil.position.set(0, HALL.gh / 2, -0.2); veil.renderOrder = 3; scene.add(veil);
+  const veil = new THREE.Mesh(new THREE.PlaneGeometry(HALL.gw * 2, HALL.gh), glowMat(GREEN, 0.05)); veil.position.set(0, HALL.gh / 2, -0.2); veil.renderOrder = 3; scene.add(veil); gateGlow.push(veil);
+  const gateBase = gateGlow.map((m) => m.material.color.clone());
   await slice();
   // ---------------------------------------------------------------- the rooms behind the hall (Blender: tools/blender/works.py)
   // four baked pieces of one building, each drawn many times: the boundary's bays (stone, a brass-cased opening per
@@ -310,13 +313,13 @@ async function boot() {
     vertexShader: /* glsl */`attribute float aMat; attribute vec4 aCol; varying vec3 vW, vN, vL, vNl; varying vec2 vUv; varying float vMat; varying vec4 vCol;
       void main(){ vUv = uv; vL = position; vNl = normal; vMat = aMat; vCol = aCol; vec4 w = modelMatrix * instanceMatrix * vec4(position, 1.0); vW = w.xyz; vN = mat3(instanceMatrix) * normal; gl_Position = projectionMatrix * viewMatrix * w; }`,
     fragmentShader: /* glsl */`
-      uniform sampler2D tLM; uniform float uHas, uGain, uMir, uLampK; uniform vec3 uCam, uG; varying vec3 vW, vN, vL, vNl; varying vec2 vUv; varying float vMat; varying vec4 vCol; ${FOG} ${HASH}
+      uniform sampler2D tLM; uniform float uHas, uGain, uMir, uLampK; uniform vec3 uCam, uG; varying vec3 vW, vN, vL, vNl; varying vec2 vUv; varying float vMat; varying vec4 vCol; ${FOG} ${HASH} ${QUIET}
       void main(){
         if (vW.y * uMir < 0.0) discard;
         vec3 N = normalize(vN), Nl = abs(normalize(vNl)); vec3 pw = vec3(vW.x, abs(vW.y), vW.z);
         vec3 lm = uHas > 0.5 ? texture2D(tLM, vUv).rgb * uGain : vec3(0.0);
         float gl = clamp((lm.g - lm.r) / max(lm.g, 1e-4) * 3.0, 0.0, 1.0);                                   // lit by an opening's green
-        lm = mix(lm, uG * dot(lm, vec3(0.3, 0.6, 0.1)) * 0.55, gl);
+        lm = mix(lm, uG * min(dot(lm, vec3(0.3, 0.6, 0.1)) * 0.3, 1.5), gl);                                  // green, never white: an opening is a colour, not a glare
         float s = vL.x * Nl.z + vL.z * Nl.x + (vL.x + vL.z) * Nl.y;
         float brush = 0.5 * h11(floor(s * 90.0)) + 0.3 * h11(floor(s * 260.0)) + 0.2 * h11(floor(s * 31.0));
         brush = mix(brush, 0.5, smoothstep(0.25, 0.9, fwidth(s) * 90.0));
@@ -333,6 +336,7 @@ async function boot() {
         } else if (vMat < 3.5) col = lm * vec3(0.3, 0.33, 0.31) * (0.72 + 0.56 * h11(floor(vL.y * 320.0))) + lm * sheen * 0.8 + vec3(0.006, 0.008, 0.007) + sheen * vec3(0.03, 0.022, 0.012);   // dark machined metal
         else col = lm * 0.6;
         col += vCol.rgb * vCol.a * 0.22 * step(vMat, 0.5) * smoothstep(0.1, 0.5, vL.z) * step(0.5, vL.y);   // a machine that runs: its signal on the plate
+        col *= (0.04 + 0.96 * smoothstep(1.3, 7.0, length(uCam - pw))) * (0.2 + 0.8 * quiet());                                        // what the camera brushes past stands back: no glare in an opening
         gl_FragColor = vec4(mix(col * (uMir < 0.0 ? 0.6 : 1.0), uFogC, fogF(length(uCam - pw))), 1.0);
       }`,
   });
@@ -405,7 +409,7 @@ async function boot() {
     void main(){
       if (vW.y * uMir < 0.0) discard;
       vec3 col = vec3(0.0); float top = step(0.5, vN.y);
-      ${kind === 0 ? 'col = vCol.rgb * vCol.a * (0.22 + 0.78 * smoothstep(1.2, 6.5, length(uCam - vW))) * quiet();' : ''}
+      ${kind === 0 ? 'col = vCol.rgb * vCol.a * (0.05 + 0.95 * smoothstep(1.4, 7.0, length(uCam - vW))) * quiet();' : ''}
       ${kind === 1 ? /* glsl */`
         vec3 e = abs(vL) * 2.0;
         float edge = top > 0.5 ? max(e.x, e.z) : max(e.y, max(e.x * step(abs(vN.x), 0.5), e.z * step(abs(vN.z), 0.5)));
@@ -468,49 +472,66 @@ async function boot() {
   { const ups = boxes(40, 0, true); for (let k = 0; k < 20; k++) { const x = -28.5 + k * 3; ups.put(k, x, 0.012, ZB + 1.0, 0.2, 0.012, 0.1); ups.tint(k, LAMP, 2.2 * Math.exp(-Math.abs(x) / 46)); ups.put(20 + k, x, 0.012, ZB - 1.0, 0.2, 0.012, 0.1); ups.tint(20 + k, LAMP, 0.7); } ups.done(); }
   stubs.done();
   // slips: one file of proposals through the gate; a rejection stops there; the rest cross the boundary and run once
-  const NS = 112, SD = 0.17, SPER = NS * SD, VS0 = 3.0, slips = boxes(NS, 0, true);
+  // proposals at the gate, far enough apart to tell one from the next. They come in threes: one the Council stops at its
+  // door (its path ends there), the one the page follows (it passes, turns green, crosses the middle opening and runs
+  // once on one machine), and one more that goes its own way, dim
+  const NS = 15, SD = 1.5, SPER = NS * SD, VS0 = 3.0, slips = boxes(NS, 0, true), trails = boxes(NS, 0, true), mark = boxes(1, 0, true);
+  const HL = 2, HM = 1, PRE = 3.4, AG = [8.1, 33.6];                                       // its lane, its machine, its flight from its agent
   const PAPERHOT = lin('#FFF1D8', 1.25), APPROVED = lin(C.hot, 1.6), REJ = lin(C.reject, 2.8), DASH = lin(C.hot, 3.0), RECRED = lin(C.reject, 1.5);
   // records: a row that only grows; each links to the one before
   const recs = boxes(REC.n, 2, false), links = boxes(REC.n, 0, true);
 
-  const tagRej = new THREE.Vector3(), tagExe = new THREE.Vector3(), tagProp = new THREE.Vector3(), tagNew = new THREE.Vector3(), tagVic = new THREE.Vector3(); let rejOn = 0, exeOn = 0, propOn = 0, newOn = 0, vicOn = 0;
+  const tagRej = new THREE.Vector3(), tagFly = new THREE.Vector3(), tagAg = new THREE.Vector3(AG[0], 0.5, AG[1]), tagDoor = new THREE.Vector3(), tagCourt = new THREE.Vector3(), tagRun = new THREE.Vector3(), tagNew = new THREE.Vector3(), tagVic = new THREE.Vector3();
+  let rejOn = 0, flyOn = 0, doorOn = 0, doorOk = 0, courtOn = 0, runOn = 0, runExe = 0, newOn = 0, vicOn = 0, curS = 0;
   function updateWorld(t) {
     // ---- slips
-    let scanK = 0, pulse = null, rejBest = -1, exeBest = 99, propBest = 99;
+    let scanK = 0, pulse = null, courtA = -1, runA = -1;
+    rejOn = flyOn = doorOn = doorOk = courtOn = runOn = runExe = 0;
     ledK.fill(0); ledS.fill(99);
+    const tg = 7 / VS0, tb = (7 - ZB) / VS0;                                                              // at the wall's face; at the boundary
     for (let i = 0; i < NS; i++) {
       const cyc = Math.floor((t - i * SD) / SPER), k = cyc * NS + i, a = t - i * SD - cyc * SPER;       // a: this slip's age
-      const rej = hash(k * 1.37) < 0.14, lane = Math.floor(hash(k * 2.71) * 5) % 5, mod = Math.floor(hash(k * 5.13) * MODS) % MODS;
-      let x = (hash(k * 9.1) - 0.5) * 0.24, y = 1.25, z = 7 - a * VS0, sx = 0.3, sy = 0.02, sz = 0.42, c = PAPERHOT, kk = sstep(0, 0.5, a), sheet = 1;
+      const kind = i % 3, hero = kind === 2, rej = kind === 1, dimK = kind === 0 ? 0.3 : 1;
+      const lane = hero ? HL : [0, 1, 3, 4][Math.floor(hash(k * 2.71) * 4) % 4], mod = hero ? HM : Math.floor(hash(k * 5.13) * MODS) % MODS;
+      let x = hero ? 0.34 : rej ? -0.36 : 0, y = 1.25, z = 7 - a * VS0, sx = 0.34, sy = 0.02, sz = 0.48, c = PAPERHOT, kk = sstep(0, 0.5, a) * dimK, sheet = 1, tl = 0, tk = 0;
       if (rej) {
-        const stop = 1.95;                                                                               // stops just above the threshold
+        const stop = 1.95;                                                                               // stops at the door, just above the threshold
         if (a > stop) {
-          z = 7 - stop * VS0; c = REJ; const b = a - stop;
-          y = lerp(1.25, 0.03, sstep(0.9, 1.5, b)); x = lerp(x, -0.62 - hash(k * 3.3) * 0.5, sstep(0.9, 1.6, b));
-          kk = (0.6 + 0.4 * Math.sin(b * 16) * (1 - sstep(0, 0.9, b))) * (1 - 0.85 * sstep(1.4, 2.4, b)) * (1 - sstep(7, 10, b));
-          if (b < 1.7 && rejBest < 0) { rejBest = b; tagRej.set(x, y + 0.12, z); }
+          z = 7 - stop * VS0; c = REJ; const b = a - stop, dn = sstep(2.7, 3.4, b);
+          y = lerp(1.25, 0.03, dn); x = lerp(x, -0.72 - hash(k * 3.3) * 0.4, dn);
+          kk = (0.8 + 0.2 * Math.sin(b * 16) * (1 - sstep(0, 0.9, b))) * (1 - 0.82 * sstep(3.0, 4.2, b)) * (1 - sstep(8, 11, b));
+          if (b < 3.0) { rejOn = 1 - sstep(2.6, 3.0, b); tagRej.set(x, y + 0.02, z); }
           if (b < 1.2) pulse = [x, z, b * 1.6, (1 - b / 1.2) * 0.9];
-        } else if (a > 0.5 && a < propBest) { propBest = a; tagProp.set(x, y + 0.1, z); }
+          tl = 2.6 * (1 - sstep(0.3, 2.6, b)); tk = 0.55;
+        } else { tl = Math.min(2.6, a * VS0); tk = 0.3; }
+      } else if (hero && a > SPER - PRE) {                                                               // before its next round: the flight from its agent to the gate
+        const e0 = (a - SPER + PRE) / PRE, e = e0 * e0 * (3 - 2 * e0), q = (p0, p1, p2) => lerp(lerp(p0, p1, e), lerp(p1, p2, e), e);
+        x = q(AG[0], AG[0] * 0.42, 0.34); y = q(0.36, 4.6, 1.25); z = q(AG[1], Math.max(AG[1] * 0.6, 9), 7);
+        sx = 0.42; sz = 0.42; sy = 0.03; sheet = 0; kk = sstep(0, 0.08, e0) * 1.5;
+        flyOn = 1; tagFly.set(x, y + 0.1, z);
       } else {
-        if (a > 0.5 && a < 1.6 && a < propBest) { propBest = a; tagProp.set(x, y + 0.1, z); }
-        const tg = 7 / VS0;                                                                              // at the wall's face
-        if (a > tg - 0.25 && a < tg + 0.3) scanK = Math.max(scanK, 1 - Math.abs(a - tg) / 0.3);
+        if (a > tg - 0.25 && a < tg + 0.3) scanK = Math.max(scanK, (1 - Math.abs(a - tg) / 0.3) * dimK);
         if (a > tg) c = APPROVED;
-        const tb = (7 - ZB) / VS0;                                                                       // at the boundary
         if (a > tg && a <= tb) { const w = sstep(-1.6, -10.5, z); x = lerp(x, LANES[lane], w); y = lerp(1.25, 0.5, w); }
+        if (z > -3) { tl = Math.min(2.6, a * VS0); tk = 0.3; }
         if (a > tb) {
-          const mp = modAt(lane, mod), mx = mp[0], mz = mp[1], run = (a - tb) * 4.6, len = ZB - mz, turn = 0.9;
+          const mp = modAt(lane, mod), mx = mp[0], mz = mp[1], run = (a - tb) * 4.6, len = ZB - mz, turn = 0.9, since = (run - len - turn) / 4.6;
           c = DASH; sheet = 0; y = lerp(0.5, 0.06, sstep(0, 1.5, run)); x = LANES[lane]; sx = 0.07; sy = 0.03; sz = 0.8;
           if (run < len) z = ZB - run;
           else if (run < len + turn) { z = mz; x = LANES[lane] + (run - len) * (mx - 0.75 - LANES[lane]) / turn; sx = 0.5; sz = 0.07; }
-          else { z = mz; kk = 0; const since = (run - len - turn) / 4.6, li = lane * MODS + mod; ledK[li] = Math.max(ledK[li], since < 0.12 ? 1.8 : 1 - sstep(1.1, 2.1, since)); ledS[li] = Math.min(ledS[li], since); if (since < exeBest && since < 1.8) { exeBest = since; tagExe.set(mx, 0.62, mz); } }
+          else { z = mz; kk = 0; const li = lane * MODS + mod; ledK[li] = Math.max(ledK[li], (since < 0.12 ? 1.8 : 1 - sstep(hero ? 2.8 : 1.1, hero ? 3.6 : 2.1, since)) * dimK); ledS[li] = Math.min(ledS[li], since); }
+          if (hero && a > runA && since < 3.4) { runA = a; runExe = since > 0 ? 1 : 0; runOn = since > 0 ? 1 - sstep(3.0, 3.4, since) : sstep(0, 0.4, a - tb); if (since > 0) tagRun.set(mx, 0.62, mz); else tagRun.set(x, y + 0.12, z); }
+        } else if (hero) {
+          if (a > 0.25 && a < tg + 1.2) { doorOn = sstep(0.25, 0.6, a) * (1 - sstep(tg + 0.8, tg + 1.2, a)); doorOk = a > tg ? 1 : 0; tagDoor.set(x, y + 0.02, z); }
+          if (a > tg + 0.6 && a > courtA) { courtA = a; courtOn = sstep(tg + 0.6, tg + 1.0, a); tagCourt.set(x, y + 0.02, z); }
         }
       }
       if (sheet) { const cp = camera.position; kk *= 0.07 + 0.93 * sstep(2.0, 8.5, Math.hypot(x - cp.x, y - cp.y, z - cp.z)); }
       slips.put(i, x, y, z, sx, sy, sz); slips.tint(i, c, kk);
+      trails.put(i, x, y, z + sz / 2 + tl / 2, 0.022, 0.006, Math.max(tl, 0.001)); trails.tint(i, c, tl > 0.01 ? kk * tk : 0);
     }
-    slips.done();
-    rejOn = rejBest >= 0 ? 1 : 0; exeOn = exeBest < 99 ? 1 : 0; propOn = propBest < 99 ? 1 : 0;
+    slips.done(); trails.done();
+    mark.put(0, AG[0], 0.4, AG[1], 0.5, 0.03, 0.5); mark.tint(0, HOT, (1.3 + 0.5 * Math.sin(t * 2.1)) * sstep(0.3, 0.8, curS)); mark.done();
     scan.material.color.setRGB(HOT.x, HOT.y, HOT.z).multiplyScalar(1.2 + scanK * 5);
     if (pulse) floorU.uPulse.value.set(pulse[0], pulse[1], pulse[2], pulse[3]); else floorU.uPulse.value.w = 0;
     for (let i = 0; i < NM; i++) {
@@ -535,7 +556,7 @@ async function boot() {
       links.tint(i, lred > 0 ? REJ : GREEN, (lred > 0 ? 0.3 + 0.7 * (0.5 + 0.5 * Math.sin(t * 20 + i)) : 1.1) * rise);
     }
     recs.aux.needsUpdate = true; recs.done(); links.done();
-    { const since = (n - base) * stepT; newOn = broken ? 0 : sstep(0.5, 0.9, since) * (1 - sstep(2.2, 2.8, since)); tagNew.set(REC.x - 0.48, 1.74, REC.z0 - sl * 0.0);
+    { const since = (n - base) * stepT; const hs = base % 3; newOn = (1 - sstep(1.9, 2.2, dt) + sstep(9.5, 9.9, dt)) * (hs === 0 ? sstep(0.2, 0.6, since) : 1) * (hs === 2 ? 1 - sstep(2.9, 3.2, since) : 1); tagNew.set(REC.x - 0.48, 1.74, REC.z0 - (2 + hs + sl) * REC.step);   // the followed proposal's entry: it stays with its slab for three steps of the row
       const vi = base - victim; vicOn = broken && vi >= 0 && vi < REC.n ? (1 - heal) * sstep(2.2, 2.7, dt) : 0; tagVic.set(REC.x - 0.48, 1.74, REC.z0 - Math.max(vi + sl - 1, 0) * REC.step); }
   }
 
@@ -571,10 +592,10 @@ async function boot() {
   const devU = {
     tScene: { value: null }, tBloom: { value: null }, tStreak: { value: null }, uRes: { value: new THREE.Vector2(1, 1) },
     uExposure: { value: 1.0 }, uBloom: { value: 0.62 }, uStreak: { value: 0.16 }, uGrain: { value: 0.018 }, uVig: { value: 0.5 }, uFrame: { value: 0 },
-    uWin: { value: new THREE.Vector4(0, 0, 1, 1) }, uWinK: { value: 0 }, uOut: { value: 0.34 }, uFade: { value: 0 }, uWash: { value: 0 }, uInk: { value: lin(C.ink) }, uScrim: { value: new THREE.Vector4(0, 0, 0, 0) }, uSide: { value: 1 }, uTop: { value: 0.08 },
+    uWin: { value: new THREE.Vector4(0, 0, 1, 1) }, uWinK: { value: 0 }, uOut: { value: 0.34 }, uFade: { value: 0 }, uWash: { value: 0 }, uInk: { value: lin(C.ink) }, uScrim: { value: new THREE.Vector4(0, 0, 0, 0) }, uSide: { value: 1 }, uTop: { value: 0.08 }, uScrimT: { value: new THREE.Vector2(0, 0) }, uRail: { value: 0 },
   };
   const developMat = fsMat(devU, /* glsl */`
-      uniform sampler2D tScene, tBloom, tStreak; uniform vec2 uRes; uniform float uExposure, uBloom, uStreak, uGrain, uVig, uFrame, uWinK, uOut, uFade, uWash; uniform vec4 uWin, uScrim; uniform vec3 uInk; uniform float uSide, uTop; varying vec2 vUv;
+      uniform sampler2D tScene, tBloom, tStreak; uniform vec2 uRes; uniform float uExposure, uBloom, uStreak, uGrain, uVig, uFrame, uWinK, uOut, uFade, uWash; uniform vec4 uWin, uScrim; uniform vec3 uInk; uniform float uSide, uTop; uniform vec2 uScrimT; uniform float uRail; varying vec2 vUv;
       vec3 rrt(vec3 v){ vec3 a = v * (v + 0.0245786) - 0.000090537; vec3 b = v * (0.983729 * v + 0.4329510) + 0.238081; return a / b; }
       vec3 film(vec3 c){
         const mat3 inM = mat3(0.59719, 0.07600, 0.02840, 0.35458, 0.90834, 0.13383, 0.04823, 0.01566, 0.83777);
@@ -592,8 +613,10 @@ async function boot() {
         vec2 e = min(vUv - uWin.xy, uWin.zw - vUv); float inside = smoothstep(0.0, 0.0015, min(e.x, e.y));
         c *= mix(1.0, mix(uOut, 1.0, inside), uWinK);
         float sc = (1.0 - smoothstep(uScrim.x, uScrim.y, uSide > 0.0 ? vUv.x : 1.0 - vUv.x)) * uScrim.z + (1.0 - smoothstep(uScrim.w * 0.35, uScrim.w + 1e-4, vUv.y)) * step(1e-3, uScrim.w) * 0.88;
+        sc = max(sc, uScrimT.y * smoothstep(1.0 - uScrimT.x, 1.0 - uScrimT.x * 0.55, vUv.y));          // or from the top, under a line set across the picture
         c *= 1.0 - clamp(sc, 0.0, 0.9);                                                 // where the words stand, the room is quieter
         c *= 1.0 - 0.78 * smoothstep(1.0 - uTop * 2.4, 1.0 - uTop * 0.7, vUv.y);            // and under the page's own bar
+        c *= 1.0 - uRail * smoothstep(0.895, 0.965, vUv.x) * smoothstep(0.26, 0.4, vUv.y) * (1.0 - smoothstep(0.6, 0.74, vUv.y));   // and behind the chapter numbers
         c *= uExposure * 1.2;
         c *= mix(vec3(0.9, 1.0, 0.965), vec3(1.0), smoothstep(0.02, 0.5, dot(c, LW)));   // the darks lean to the brand's ink green
         c = film(c);
@@ -665,7 +688,7 @@ async function boot() {
     if (intro) { const d = sv - 0.45; show(intro, 1 - sstep(0.1, 0.19, Math.abs(d)), -d * lift); }
     let act = -1;
     beats.forEach((li, i) => {
-      const d = sv - (i + 1), dd = i === 4 ? Math.min(d, 0.3) : d, o = i === 4 && d > 0 ? 1 : 1 - sstep(0.26, 0.38, Math.abs(d));
+      const d = sv - (i + 1), dd = i === 4 ? Math.min(d, 0.3) : d, o = i === 4 && d > 0 ? 1 : i === 0 && d < 0 ? sstep(-0.36, -0.27, d) : 1 - sstep(0.41, 0.49, Math.abs(d));   // each line keeps its words until the next takes over
       // each line arrives its own way: the field's rises, the Council's comes from the side the camera comes from, the
       // boundary's stands on the wall and grows as the camera walks at it, the machines' comes in from the right
       let tf = `translate3d(0,${(-dd * lift).toFixed(1)}px,0)`;
@@ -677,30 +700,56 @@ async function boot() {
     if (act !== lastAct) { lastAct = act; rail.forEach((li, i) => li.classList.toggle('is-on', i === act)); }
     host.classList.toggle('in-story', sv > 0.5); host.classList.toggle('at-top', sv < 0.2); host.classList.toggle('is-out', sv > 5.38);
     const q0 = 1 - sstep(0.05, 0.3, sv);                                             // the first screen: the words' column and the foot stand quiet
+    const k3 = sstep(2.47, 2.6, sv) * (1 - sstep(3.4, 3.52, sv)), k5 = sstep(4.5, 4.7, sv);
     if (portrait) {
-      const sc = sstep(0.2, 0.45, sv) * (1 - 0.6 * sstep(2.12, 2.36, sv) * (1 - sstep(2.8, 3.0, sv)));
-      devU.uSide.value = G.uQS.value = 1; G.uQT.value.set(0, 0, 0, 0); devU.uScrim.value.set(0, 0, 0, 0.66 * sc); G.uQuiet.value.set(-0.3, 0.25, 0, Math.max(0.8 * sc, 0.8 * q0));
+      const sc = sstep(0.2, 0.45, sv);
+      devU.uSide.value = G.uQS.value = 1; G.uQT.value.set(0, 0, 0, 0); devU.uScrimT.value.set(0, 0); devU.uScrim.value.set(0, 0, 0, (0.66 + 0.1 * k3) * sc); G.uQuiet.value.set(-0.3, 0.25, 0, Math.max(0.86 * sc, 0.8 * q0));
     } else {
-      // the words stand left of the picture, on the wall at the boundary (the stone is its own quiet), right among the machines
-      const scL = sstep(0.2, 0.45, sv) * (1 - 0.6 * sstep(2.12, 2.36, sv)) * (1 - sstep(2.5, 2.75, sv)) + sstep(4.55, 4.8, sv);
-      const scR = sstep(3.5, 3.7, sv) * (1 - sstep(4.3, 4.5, sv)), right = sv > 3.5 && sv < 4.5;
+      // the words stand left of the picture, across the top at the boundary, right among the machines
+      const scL = sstep(0.2, 0.45, sv) * (1 - sstep(2.45, 2.6, sv)) + k5;
+      const scR = sstep(3.45, 3.6, sv) * (1 - sstep(4.4, 4.55, sv)), right = sv > 3.45 && sv < 4.55;
       devU.uSide.value = G.uQS.value = right ? -1 : 1;
-      devU.uScrim.value.set(0.1, 0.62, Math.max(0.84 * scL, 0.6 * scR, 0.5 * q0), 0);
-      // the wide lines (the opening line, the first and the last title) reach past that column: a band at their own height keeps the lights off them
-      const k5 = sstep(4.55, 4.8, sv), k1 = sstep(0.6, 0.76, sv) * (1 - sstep(1.24, 1.4, sv)), k0 = 1 - sstep(0.1, 0.19, Math.abs(sv - 0.45));
-      if (k5 > 0) G.uQT.value.set(-0.02, 0.97 * k5, 0.12, 0.6); else if (k1 > 0) G.uQT.value.set(0, 0.92 * k1, -0.62, -0.04); else G.uQT.value.set(0.13, 0.85 * k0, -0.22, 0.2);
+      devU.uScrim.value.set(0.1, 0.62, Math.max(0.84 * scL, 0.66 * scR, 0.5 * q0), 0);
+      devU.uScrimT.value.set(0.56, Math.max(0.86 * k3, 0.5 * scR, 0.4 * k5));
+      // the wide lines (the opening line, the first, third and last title) reach past that column: a band at their own height keeps the lights off them
+      const k1 = sstep(0.6, 0.76, sv) * (1 - sstep(1.36, 1.5, sv)), k0 = 1 - sstep(0.1, 0.19, Math.abs(sv - 0.45));
+      if (k5 > 0) G.uQT.value.set(-0.02, 0.97 * k5, 0.12, 0.6); else if (k3 > 0) G.uQT.value.set(1.6, 0.94 * k3, 0.16, 1.3); else if (k1 > 0) G.uQT.value.set(0, 0.92 * k1, -0.62, -0.04); else G.uQT.value.set(0.13, 0.85 * k0, -0.22, 0.2);
       G.uQuiet.value.set(right ? 0.06 : -0.34, right ? 0.5 : 0.16, Math.max(0.9 * scL, scR, 0.82 * q0), 0.7 * q0);   // the fourth line starts at the middle: its quiet reaches further in
     }
+    devU.uRail.value = portrait ? 0 : 0.8 * sstep(0.35, 0.6, sv);
     devU.uFade.value = 0.4 * sstep(5.4, 6.0, sv);
     root.classList.toggle('nw-over', onScreen && host.getBoundingClientRect().bottom - CH * 0.6 > 120);
   }
+  // words that ride on things: the proposal the page follows (its state changes with the reader's place), the one the
+  // Council stops, the changed entry. Each is set beside its thing, on the side where it fits
+  const tagW = [0, 0, 0]; let heroTxt = '';
   function placeTags(sv) {
-    const k2 = 1 - sstep(0.3, 0.45, Math.abs(sv - 2)), k4 = 1 - sstep(0.3, 0.45, Math.abs(sv - 4)), k5 = 1 - sstep(0.3, 0.45, Math.abs(sv - 5));
-    const on = [propOn * k2, rejOn * k2, exeOn * k4, newOn * k5, vicOn * k5], at = [tagProp, tagRej, tagExe, tagNew, tagVic];
+    const narrow = mqNarrow.matches;
+    let hp = null, ho = 0, txt = 'Proposal', ok = 0;
+    if (sv < 1.5) { hp = flyOn ? tagFly : tagAg; ho = sstep(0.66, 0.8, sv); }
+    else if (sv < 2.5) { if (doorOn > 0) { hp = tagDoor; ho = doorOn; if (doorOk) { txt = 'Approved'; ok = 1; } } else if (flyOn) { hp = tagFly; ho = 1; } }
+    else if (sv < 3.5) { if (courtOn > 0) { hp = tagCourt; ho = courtOn; txt = 'Approved'; ok = 1; } }
+    else if (sv < 4.5) { if (runOn > 0) { hp = tagRun; ho = runOn; ok = 1; txt = runExe ? 'Executed once' : 'Approved'; } }
+    else { hp = tagNew; ho = newOn * (1 - sstep(5.3, 5.45, sv)); txt = 'Appended'; ok = 1; }
+    if (ho > 0.02 && txt !== heroTxt) { heroTxt = txt; tags[0].lastElementChild.textContent = txt; tags[0].classList.toggle('is-ok', !!ok); tagW[0] = 0; }
+    const k2 = 1 - sstep(0.42, 0.5, Math.abs(sv - 2)), k5 = sstep(4.5, 4.62, sv) * (1 - sstep(5.3, 5.45, sv));
+    const on = [ho, rejOn * k2, vicOn * k5], at = [hp, tagRej, tagVic];
     tags.forEach((el, i) => {
-      tmp.copy(at[i]).project(camera); const ok = on[i] > 0.02 && tmp.z < 1 && Math.abs(tmp.x) < 0.96 && Math.abs(tmp.y) < 0.92 && (mqNarrow.matches ? tmp.y > -0.1 && tmp.x < 0.08 : i === 2 ? tmp.x < 0.12 : tmp.x > 0.0);   // never over the words
-      el.style.opacity = ok ? on[i].toFixed(2) : '0';
-      if (ok) el.style.transform = `translate3d(${((tmp.x * 0.5 + 0.5) * CW).toFixed(1)}px,${((-tmp.y * 0.5 + 0.5) * CH).toFixed(1)}px,0)`;
+      let o = at[i] ? on[i] : 0;
+      if (o > 0.02) {
+        tmp.copy(at[i]).project(camera);
+        if (tmp.z >= 1 || Math.abs(tmp.x) > 0.98 || Math.abs(tmp.y) > 0.9) o = 0;
+        else {
+          if (!tagW[i]) tagW[i] = el.offsetWidth;
+          const w = tagW[i], px = (tmp.x * 0.5 + 0.5) * CW, py = (-tmp.y * 0.5 + 0.5) * CH, pad = narrow ? 10 : 24, lim = CW - pad - (narrow ? 0 : 76);
+          const fitR = px + 20 + w <= lim, fitL = px - 20 - w >= pad, left = i === 1 ? fitL : !fitR && fitL;       // the stopped one reads to the left of the door, the followed one to its right
+          let x = left ? px - 20 - w : px + 20, y = py - 15, side = left ? 'is-l' : '';
+          if (!left && !fitR) { x = clamp(px - w / 2, pad, CW - pad - w); y = i === 1 ? py - 50 : py + 20; side = 'is-c'; }
+          if (el._side !== side) { el.classList.remove('is-l', 'is-c'); if (side) el.classList.add(side); el._side = side; }
+          el.style.transform = `translate3d(${x.toFixed(1)}px,${y.toFixed(1)}px,0)`;
+        }
+      }
+      el.style.opacity = o > 0.02 ? Math.min(1, o).toFixed(2) : '0';
     });
   }
 
@@ -722,7 +771,7 @@ async function boot() {
     const gate = sstep(2.12, 2.36, sv) * (1 - sstep(2.8, 3.0, sv));
     let bx = 0.655, by = 0.5;                                                         // right of the words
     if (portrait) { bx = 0.5; by = lerp(0.37, 0.45, gate); }
-    else { bx = lerp(bx, 0.5, sstep(2.12, 2.36, sv)); bx = lerp(bx, 0.36, sstep(3.62, 3.9, sv)); bx = lerp(bx, 0.655, sstep(4.35, 4.75, sv)); }   // square through the gate, the court and the opening; left of the words among the machines
+    else { bx = lerp(bx, 0.5, sstep(2.42, 2.62, sv)); bx = lerp(bx, 0.36, sstep(3.5, 3.78, sv)); bx = lerp(bx, 0.655, sstep(4.4, 4.75, sv)); by = lerp(0.5, 0.72, sstep(2.5, 2.9, sv) * (1 - sstep(3.3, 3.56, sv))); }   // square through the gate, the court and the opening; left of the words among the machines
     const fx = portrait ? 0.5 : 0.66, fy = portrait ? 0.6 : 0.47;                    // the first screen: the hall stands clear of the words
     const cx = lerp(lerp(fx, bx, e), 0.5, ex), cy = lerp(lerp(fy, by, e), 0.5, ex);
     camera.setViewOffset(W, H, (0.5 - cx) * W, (0.5 - cy) * H, W, H);
@@ -730,7 +779,10 @@ async function boot() {
     G.uTime.value = t; G.uCam.value.copy(camera.position); G.uView.value.set(W, H);
     G.uPx.value = H / (2 * Math.tan((camera.fov * Math.PI) / 360));
     G.uFocus.value = camera.position.distanceTo(ct); G.uBig.value = sstep(0.45, 0.95, sv) * (1 - sstep(1.2, 1.75, sv));
-    G.uAp.value = lerp(lerp(0.04, 0.016, sstep(0.15, 0.9, sv)), 0.01, sstep(2.2, 3.2, sv));
+    G.uAp.value = lerp(lerp(0.026, 0.016, sstep(0.15, 0.9, sv)), 0.01, sstep(2.2, 3.2, sv));
+    { const pk = lerp(0.55, 1, sstep(0.25, 0.8, sv)) * (1 - 0.93 * sstep(1.4, 1.8, sv)); for (const m of props) m.material.uniforms.uK.value = pk; }   // the first screen is calm; at the Council's door no arc of light crosses the sign or the words
+    { const gk = 0.1 + 0.9 * sstep(2.2, 8.0, Math.hypot(cp.x, cp.z + 0.4)); gateGlow.forEach((m, i) => m.material.color.copy(gateBase[i]).multiplyScalar(gk)); }
+    curS = sv;
     hazeU.uK.value = 0.085 * sstep(8, 40, camera.position.z) * (1 - 0.4 * sstep(0.4, 1.0, sv)); devU.uBloom.value = lerp(0.7, 0.62, sstep(0.3, 1.0, sv));
     { const far = 1 - sstep(1.25, 1.9, sv); G.uFogNF.value.set(lerp(26, 110, far), lerp(150, 560, far)); }
     // the pointer's light on the floor
