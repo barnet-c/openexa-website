@@ -224,10 +224,7 @@ body[data-page="home"] .ch-head > :is(.ch-title, .ch-line) + .ch-link { margin-t
   body[data-page="home"] #governance .chain:not(.chain-ready) .chain-fallback { display: none; }
 }
 
-/* ==== THE NIGHT ROOM (16 Dec 2026): the first screen and the security story on one stage (assets/js/world.js draws it).
-   Default (no script, or .is-off: no WebGL): an ordinary dark section; the first screen stands on its poster and the five
-   steps are a list with one still each. With script the section is seven screens tall and .nw-stage stays in the window
-   while the camera travels; world.js sets each block's opacity and offset from the scroll, nothing else. */
+/* ==== THE NIGHT ROOM (16 Dec 2026): first screen and security story on one stage (assets/js/world.js). Without script or WebGL the stacked story and its stills show. ==== */
 body[data-page="home"] .nw { position: relative; padding: 0; background: #050807; color: var(--paper); }
 body[data-page="home"] .nw-stage { position: relative; isolation: isolate; }
 body[data-page="home"] .nw-view { position: absolute; inset: 0 0 auto 0; height: 100svh; z-index: -1; overflow: hidden; background: #050807; }
@@ -320,7 +317,7 @@ body[data-page="home"] .nw-layers { max-width: 62ch; margin-top: clamp(2rem, 5vh
   /* the hand-over: the page below rises over the room while it is still running, then carries it up */
   body[data-page="home"] .nw:not(.is-off) { margin-bottom: -60svh; }
   body[data-page="home"] .nw:not(.is-off) + section { position: relative; z-index: 2; box-shadow: 0 -1px 0 rgba(123, 227, 180, .55), 0 -5rem 7rem rgba(4, 7, 6, .6); }
-  /* the hand-over: the record's green line runs on as the lab's top edge, and the proposal the room followed is named on it */
+  /* hand-over: the record's green line is the lab's top edge; the followed proposal is named on it */
   body[data-page="home"] .nw:not(.is-off) + section .nw-carry { display: flex; align-items: center; gap: .625rem; position: absolute; top: .625rem; left: max(var(--gutter), (100% - var(--max)) / 2 + var(--gutter)); height: 1.75rem; padding: 0 .75rem; border-radius: var(--r); background: #0B1210; box-shadow: 0 0 0 var(--hair) rgba(123, 227, 180, .6); font: 500 .875rem/1 var(--mono); letter-spacing: .06em; text-transform: uppercase; white-space: nowrap; color: var(--paper); }
   body[data-page="home"] .nw-carry i { font-style: normal; padding-left: .625rem; border-left: var(--hair) solid rgba(245, 242, 236, .3); color: var(--signal-bright); } body[data-page="home"] .nw-carry b { font-weight: 500; }
   body[data-page="home"] .nw:not(.is-off) .nw-stage { position: sticky; top: 0; height: 100svh; overflow: clip; }
@@ -352,9 +349,9 @@ body[data-page="home"] .nw-layers { max-width: 62ch; margin-top: clamp(2rem, 5vh
   body[data-page="home"] .nw-tag.is-l::before { right: auto; left: 100%; } body[data-page="home"] .nw-tag.is-c::before { content: none; }
   body[data-page="home"] .nw-tag--r { box-shadow: 0 0 0 var(--hair) rgba(240, 132, 120, .7); } body[data-page="home"] .nw-tag--r i { color: #F08478; }
   body[data-page="home"] .nw-tag.is-ok { box-shadow: 0 0 0 var(--hair) rgba(123, 227, 180, .6); } body[data-page="home"] .nw-tag.is-ok i { color: var(--signal-bright); }
-  /* light never runs behind the foot's small labels: each stands on its own dark (the chapter numbers: world.js holds the picture back there) */
+  /* the foot's small labels stand on their own dark */
   body[data-page="home"] .nw:not(.is-off) .nw-foot :is(.nw-sch, .nw-motion) { padding: .375rem .625rem; margin: 0 -.625rem; border-radius: var(--r); background: rgba(4, 7, 6, .78); color: rgba(245, 242, 236, .82); }
-  /* the eight layers, where the boundary stands: four before the wall, four behind */
+  /* the eight layers at the boundary */
   body[data-page="home"] .nw:not(.is-off) .nw-lay { display: grid; grid-template-columns: auto auto; justify-content: start; column-gap: clamp(1.5rem, 3vw, 3rem); margin-top: 1.25rem; font: 400 .8125rem/1.5 var(--mono); letter-spacing: .04em; color: var(--paper); }
   body[data-page="home"] .nw-lay ol { display: grid; grid-template-columns: auto auto; column-gap: clamp(1.25rem, 2.4vw, 2.25rem); align-content: start; }
   body[data-page="home"] .nw-lay ol + ol { padding-left: clamp(1.5rem, 3vw, 3rem); border-left: calc(2 * var(--hair)) solid #C99A45; }
@@ -396,7 +393,7 @@ body[data-page="home"] .nw-layers { max-width: 62ch; margin-top: clamp(2rem, 5vh
 }
 @media (prefers-reduced-motion: reduce) { body[data-page="home"] .nw .hv-play, body[data-page="home"] .nw-rail button, body[data-page="home"] .nw-rail button::after { transition: none; } }
 @media (forced-colors: active) { body[data-page="home"] .nw .hv-media { box-shadow: none; border: var(--hair) solid CanvasText; } }
-/* round 3: a short phone (360 x 640): the opening line, the lede, both buttons in one row and the door all stand on the first screen */
+/* round 3, short phone (360 x 640): line, lede, buttons and door on the first screen */
 @media screen and (scripting: enabled) and (max-width: 760px) and (min-height: 500px) and (max-height: 720px) {
   body[data-page="home"] .nw:not(.is-off) .hero-grid { row-gap: .625rem; padding-top: calc(var(--nav-h) + .75rem); padding-bottom: 2.75rem; }
   body[data-page="home"] .nw:not(.is-off) .display-1 { font-size: clamp(1.875rem, 9.2vw, 2.25rem); }
@@ -409,14 +406,10 @@ body[data-page="home"] .nw-layers { max-width: 62ch; margin-top: clamp(2rem, 5vh
 }
 @keyframes nw-cue { 0% { transform: scaleX(0); } 55% { transform: scaleX(1); } 100% { transform: scaleX(1); opacity: 0; } }
 
-/* ==== THE NIGHT ROOM, round 2 (16 Dec): the room is the whole first picture and the film has its own plate at its foot
-   (pressed, the player opens over the hall and the room waits in the dark around it); the story's lines are set at the
-   scale of the room, and each stands in its own place: low over the field, beside the Council's wall, on the boundary's
-   stone, right among the machines, over the record. */
+/* ==== THE NIGHT ROOM, round 2 (16 Dec): the room is the whole first picture; the film has its own plate ==== */
 body[data-page="home"] .nw .hero-copy { grid-column: 1 / span 7; }
 body[data-page="home"] .nw .hero-stats { grid-column: 1 / span 8; grid-row: 2; }
-/* round 3: the film has a frame of its own at the foot of the first screen, right of the door and clear of its reflection:
-   the still, the play mark, and a slate with its name, its running time and the link to its words */
+/* round 3: the film's frame at the foot of the first screen, clear of the door and its reflection */
 body[data-page="home"] .nw .hero-video { grid-column: 9 / -1; grid-row: 1 / span 2; align-self: end; justify-self: end; display: block; width: clamp(17.5rem, 20.6vw, 20.5rem); }
 body[data-page="home"] .nw .hv-media { width: 100%; background: #050807; box-shadow: 0 0 0 var(--hair) rgba(245, 242, 236, .42), 0 1rem 2.5rem rgba(0, 0, 0, .6); }
 body[data-page="home"] .nw .hv-play { width: 3rem; height: 3rem; background: rgba(5, 8, 7, .55); backdrop-filter: none; }
@@ -476,8 +469,7 @@ body[data-page="home"] .nw .hero-video.is-playing .hv-cap { margin-top: .75rem; 
   body[data-page="home"] .cost-bar > i { font-style: normal; }
 }
 
-/* ── round 2, below the story: the heads at the story's scale, their line on the list's column,
-   the record figures as the page's large numerals between rules, a status as a chip, a note's plate answers the pointer ── */
+/* ── round 2, below the story: heads at the story's scale ── */
 body[data-page="home"] .lc-reg li > span:last-child { padding: .1875rem .5625rem .125rem; border: var(--hair) solid var(--line-strong); border-radius: 10rem; font: 500 var(--fs-label)/1.3 var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--fg-2); }
 body[data-page="home"] .lc-reg .is-road > span:last-child { border-style: dashed; color: var(--khaki-ink); }
 body[data-page="home"] #research .research-card::after { content: ""; grid-area: 1 / 1; align-self: end; height: calc(2 * var(--hair)); background: var(--accent); transform: scaleX(0); transform-origin: 0 50%; transition: transform var(--dur-draw) var(--ease-draw); }
