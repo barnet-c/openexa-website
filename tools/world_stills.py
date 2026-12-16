@@ -4,7 +4,7 @@ shown until the world draws, and without WebGL) and one still for each of the fi
     python -X utf8 tools/serve.py 8191   (in another shell)
     python -X utf8 tools/world_stills.py [port]
 
-Writes site/assets/img/world/poster-1440.jpg, poster-780.jpg, beat-1.jpg ... beat-5.jpg. The canvas alone is saved
+Writes site/assets/img/world/poster-1440.webp, poster-780.webp, beat-1.webp ... beat-5.webp. The canvas alone is saved
 (no page text), at a fixed moment of the world's clock, so a rebuild gives the same pictures.
 """
 import base64, sys, time
@@ -23,13 +23,13 @@ def shots(p, vp, dsf, mobile, jobs):
     pg.wait_for_function('() => !!window.__nw && document.querySelector("[data-world]").classList.contains("is-on")', timeout=20000)
     time.sleep(2.0)                                   # the hall's textures and the prints
     for name, s, q in jobs:
-        url = pg.evaluate('([s, t, q]) => { window.__nw.frozen = true; window.__nw.snap(s, t); return document.querySelector(".nw-cv").toDataURL("image/jpeg", q); }', [s, T, q])
-        # toDataURL after a later frame would be empty: snap() draws and reads in one task
-        url = pg.evaluate('([s, t, q]) => window.__nw.snap(s, t, q)', [s, T, q])
+        pg.evaluate('(v) => { window.__nw.nowin = v; }', name.startswith('poster'))   # the poster has no lit window: the frame lights when the room is live
+        # snap() draws and reads in one task (toDataURL after a later frame would be empty)
+        url = pg.evaluate('([s, t, q]) => { window.__nw.frozen = true; window.__nw.snap(s, t); return document.querySelector(".nw-cv").toDataURL("image/webp", q); }', [s, T, q])
         (OUT / name).write_bytes(base64.b64decode(url.split(',', 1)[1]))
         print(name, (OUT / name).stat().st_size)
     b.close()
 
 with sync_playwright() as p:
-    shots(p, {'width': 1440, 'height': 900}, 1, False, [('poster-1440.jpg', 0, 0.8)] + [(f'beat-{i}.jpg', i, 0.78) for i in range(1, 6)])
-    shots(p, {'width': 390, 'height': 844}, 2, True, [('poster-780.jpg', 0, 0.78)])
+    shots(p, {'width': 1440, 'height': 900}, 1, False, [('poster-1440.webp', 0, 0.74)] + [(f'beat-{i}.webp', i, 0.72) for i in range(1, 6)])
+    shots(p, {'width': 390, 'height': 844}, 2, True, [('poster-780.webp', 0, 0.66)])

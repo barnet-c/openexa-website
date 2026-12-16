@@ -37,7 +37,7 @@ const KEYS = [
   [3.55, [1.6, 2.7, -15.6], [0.0, 0.4, -30.0], 34],          // through it
   [4.00, [5.6, 4.3, -19.0], [0.0, 0.2, -33.0], 32],          // the rails and the modules
   [5.00, [-2.3, 1.5, -61.5], [2.6, 1.0, -74.0], 28],         // the record
-  [6.00, [-2.3, 2.4, -66.0], [2.6, 2.6, -90.0], 28],
+  [6.00, [-3.0, 1.95, -63.6], [2.6, 1.25, -76.5], 28],        // the row keeps growing while the page below rises over it
 ].map((k) => ({ s: k[0], p: new THREE.Vector3(...k[1]), t: new THREE.Vector3(...k[2]), f: k[3] }));
 
 const FOG = /* glsl */`uniform vec3 uFogC; uniform vec2 uFogNF; float fogF(float d){ float u = clamp((d - uFogNF.x) / (uFogNF.y - uFogNF.x), 0.0, 1.0); return 1.0 - (1.0 - u) * (1.0 - u); }`;
@@ -45,14 +45,19 @@ const HASH = /* glsl */`float h11(float n){ return fract(sin(n * 127.1 + 311.7) 
 // the quiet space the words stand in: light under the text column stands down (in the scene, before the lens)
 const QUIET = /* glsl */`uniform vec4 uQuiet; uniform vec2 uView; float quiet(){ vec2 n = gl_FragCoord.xy / uView * 2.0 - 1.0; return 1.0 - uQuiet.z * (1.0 - smoothstep(uQuiet.x, uQuiet.y, n.x)) - uQuiet.w * (1.0 - smoothstep(-0.55, 0.1, n.y)); }`;
 
-if (host) boot();
+// the library's evaluation is one task; the room is then built in short slices, so the page stays responsive throughout
+if (host) setTimeout(() => { boot().catch(() => { host.classList.add('is-off'); host.classList.remove('is-live', 'is-on'); }); }, 0);
 
-function boot() {
+async function boot() {
+  let sliceT = performance.now();
+  const slice = async () => { if (performance.now() - sliceT > 5) { await new Promise((r) => setTimeout(r, 0)); sliceT = performance.now(); } };
   const stage = host.querySelector('.nw-stage'), canvas = host.querySelector('.nw-cv');
   const off = () => { host.classList.add('is-off'); host.classList.remove('is-live', 'is-on'); root.classList.remove('nw-over'); };
   if (!stage || !canvas) return off();
   let renderer;
   try { renderer = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: false, powerPreference: 'high-performance', stencil: false }); } catch (e) { return off(); }
+  renderer.debug.checkShaderErrors = !!window.__nwDebug;        // no synchronous link-status queries in production
+  await slice();
   const mqReduce = matchMedia('(prefers-reduced-motion: reduce)');
   const phone = matchMedia('(max-width: 760px), (pointer: coarse) and (max-width: 1024px)').matches;
   let reduced = mqReduce.matches;
@@ -115,6 +120,7 @@ function boot() {
   }));
   floor.rotation.x = -Math.PI / 2; floor.renderOrder = 1; scene.add(floor);
 
+  await slice();
   // ---------------------------------------------------------------- agents: tens of thousands of lights in ranks, one draw (and one for the floor's image)
   const pointsVS = (body) => /* glsl */`
     uniform float uTime, uPx, uFocus, uAp, uMirror, uK, uBig, uWake; uniform vec3 uCam; uniform vec4 uPtr, uQuiet; ${FOG} ${HASH}
@@ -216,6 +222,7 @@ function boot() {
     const pts = new THREE.Points(geo, mat); pts.frustumCulled = false; pts.renderOrder = 6; scene.add(pts);
   }
 
+  await slice();
   // ---------------------------------------------------------------- the hall of the Execution Council (Blender: geometry + baked light)
   const hallU = u({ tLM: { value: null }, uHas: { value: 0 }, uGain: { value: 1.45 } });
   const hallMat = (mirror) => new THREE.ShaderMaterial({
@@ -247,11 +254,11 @@ function boot() {
   }).catch(() => {});
   const texLoader = new THREE.TextureLoader();
   const loadTex = (name, done) => texLoader.load(new URL('../world/' + name, import.meta.url).href, (t) => { t.colorSpace = THREE.SRGBColorSpace; done(t); dirty = true; });
-  loadTex('hall-lm.webp', (t) => { t.anisotropy = 4; hallU.tLM.value = t; hallU.uHas.value = 1; });
+  loadTex(phone ? 'hall-lm-1k.webp' : 'hall-lm.webp', (t) => { t.anisotropy = 4; hallU.tLM.value = t; hallU.uHas.value = 1; });
   loadTex('hall-floor.webp', (t) => { t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; floorU.tHall.value = t; floorU.uHall.value = 1.25; });
 
   // light that is a thing: strips, veils, prints. All additive; `mirror` adds its image in the floor.
-  const glowMat = (color, k, extra = {}) => new THREE.MeshBasicMaterial(Object.assign({ color: new THREE.Color(color.x * k, color.y * k, color.z * k), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, side: THREE.DoubleSide }, extra));
+  const glowMat = (color, k, extra = {}) => new THREE.MeshBasicMaterial(Object.assign({ color: new THREE.Color(color.x * k, color.y * k, color.z * k), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, side: THREE.DoubleSide, forceSinglePass: true }, extra));
   const strip = (a, b, w, h, color, k, mirror = true) => {
     const g = new THREE.BoxGeometry(Math.abs(b[0] - a[0]) || w, Math.abs(b[1] - a[1]) || h, Math.abs(b[2] - a[2]) || w);
     const mat = glowMat(color, k), m = new THREE.Mesh(g, mat); m.position.set((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2); m.renderOrder = 3; scene.add(m);
@@ -266,7 +273,7 @@ function boot() {
   // the boundary: one line of light across the floor and a curtain of typed lines above it
   strip([-60, 0.012, ZB], [60, 0.012, ZB], 0.05, 0.012, HOT, 2.2, false);
   const curtainMat = (k) => new THREE.ShaderMaterial({
-    uniforms: u({ uG: { value: GREEN }, uK: { value: k } }), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, side: THREE.DoubleSide,
+    uniforms: u({ uG: { value: GREEN }, uK: { value: k } }), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, side: THREE.DoubleSide, forceSinglePass: true,
     vertexShader: /* glsl */`varying vec3 vW; void main(){ vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
     fragmentShader: /* glsl */`
       uniform vec3 uG, uCam; uniform float uK, uTime; varying vec3 vW; ${FOG} ${HASH} ${QUIET}
@@ -289,6 +296,7 @@ function boot() {
   for (const m of [0, 1]) { const c = new THREE.Mesh(new THREE.PlaneGeometry(240, 10), curtainMat(m ? 0.14 : 1.15)); c.position.set(0, m ? -5 : 5, ZB); c.renderOrder = 3; scene.add(c); }
   // rails below the boundary
   
+  await slice();
   // ---------------------------------------------------------------- words in the world (the film's own prints)
   const fontsReady = (document.fonts && document.fonts.load) ? Promise.all([document.fonts.load('500 64px "IBM Plex Mono"'), document.fonts.load('400 64px "IBM Plex Mono"')]).catch(() => {}) : Promise.resolve();
   const textTex = (text, { px = 96, weight = 500, ls = 0.16 } = {}) => {
@@ -322,6 +330,7 @@ function boot() {
     dirty = true;
   });
 
+  await slice();
   // ---------------------------------------------------------------- boxes by the hundred: slips, modules, records (one draw each, and its image)
   const boxVS = /* glsl */`attribute vec4 aCol; attribute vec4 aAux; varying vec3 vW, vN, vL; varying vec4 vCol, vAux;
     void main(){ vL = position; vN = normal; vCol = aCol; vAux = aAux; vec4 w = modelMatrix * instanceMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`;
@@ -357,7 +366,7 @@ function boot() {
     const geo = new THREE.BoxGeometry(1, 1, 1);
     const col = new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4), aux = new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4);
     geo.setAttribute('aCol', col); geo.setAttribute('aAux', aux);
-    const mk = (mir) => new THREE.ShaderMaterial(Object.assign({ uniforms: Object.assign({}, boxU, { uMir: { value: mir } }), vertexShader: boxVS, fragmentShader: boxFS(kind), side: THREE.DoubleSide }, glow ? { blending: THREE.AdditiveBlending, depthWrite: false, transparent: true } : {}));
+    const mk = (mir) => new THREE.ShaderMaterial(Object.assign({ uniforms: Object.assign({}, boxU, { uMir: { value: mir } }), vertexShader: boxVS, fragmentShader: boxFS(kind), side: THREE.DoubleSide }, glow ? { blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, forceSinglePass: true } : {}));
     const a = new THREE.InstancedMesh(geo, mk(1), n), b = new THREE.InstancedMesh(geo, mk(-1), n);
     b.instanceMatrix = a.instanceMatrix; b.scale.y = -1; a.frustumCulled = b.frustumCulled = false; if (glow) a.renderOrder = b.renderOrder = 3;
     scene.add(a, b);
@@ -386,7 +395,7 @@ function boot() {
   // records: a row that only grows; each links to the one before
   const recs = boxes(REC.n, 2, false), links = boxes(REC.n, 0, true);
 
-  const tagRej = new THREE.Vector3(), tagExe = new THREE.Vector3(), tagProp = new THREE.Vector3(); let rejOn = 0, exeOn = 0, propOn = 0;
+  const tagRej = new THREE.Vector3(), tagExe = new THREE.Vector3(), tagProp = new THREE.Vector3(), tagNew = new THREE.Vector3(), tagVic = new THREE.Vector3(); let rejOn = 0, exeOn = 0, propOn = 0, newOn = 0, vicOn = 0;
   function updateWorld(t) {
     // ---- slips
     let scanK = 0, pulse = null, rejBest = -1, exeBest = 99, propBest = 99;
@@ -445,8 +454,11 @@ function boot() {
       links.tint(i, lred > 0 ? REJ : GREEN, (lred > 0 ? 0.3 + 0.7 * (0.5 + 0.5 * Math.sin(t * 20 + i)) : 1.1) * rise);
     }
     recs.aux.needsUpdate = true; recs.done(); links.done();
+    { const since = (n - base) * stepT; newOn = broken ? 0 : sstep(0.5, 0.9, since) * (1 - sstep(2.2, 2.8, since)); tagNew.set(REC.x - 0.48, 1.74, REC.z0 - sl * 0.0);
+      const vi = base - victim; vicOn = broken && vi >= 0 && vi < REC.n ? (1 - heal) * sstep(2.2, 2.7, dt) : 0; tagVic.set(REC.x - 0.48, 1.74, REC.z0 - Math.max(vi + sl - 1, 0) * REC.step); }
   }
 
+  await slice();
   // ---------------------------------------------------------------- develop: bloom, a streak on the hottest lights, the film's curve, grain
   const tri = new THREE.BufferGeometry(); tri.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3));
   const fsQuad = new THREE.Mesh(tri, null); fsQuad.frustumCulled = false; const fsScene = new THREE.Scene(); fsScene.add(fsQuad); const fsCam = new THREE.Camera();
@@ -507,7 +519,7 @@ function boot() {
         float l = dot(c, LW); c = mix(vec3(l), c, 1.08);
         vec2 q = (vUv - 0.5) * vec2(1.0, uRes.y / uRes.x) * 2.0; c *= 1.0 - uVig * smoothstep(0.35, 1.3, length(q));
         c += vec3(0.0009, 0.0016, 0.0013) * (1.0 - smoothstep(0.0, 0.08, l));
-        c = mix(c, uInk, clamp(uFade * (0.42 + 1.5 * smoothstep(0.8, 0.0, vUv.y)), 0.0, 1.0));   // the room leaves from the bottom up, into the page below
+        c = mix(c, uInk, uFade);                                                        // the room stands back as the page below rises over it
         c = mix(c * 12.92, 1.055 * pow(max(c, 0.0), vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c));
         float n = hash(gl_FragCoord.xy + uFrame * vec2(17.13, 31.71)) + hash(gl_FragCoord.yx + uFrame * vec2(7.77, 3.19)) - 1.0;
         c += n * uGrain * (0.45 + 0.55 * (1.0 - smoothstep(0.0, 0.7, l))) * (1.0 - uFade * 0.6);
@@ -530,6 +542,7 @@ function boot() {
     devU.uRes.value.set(W, H); camera.aspect = W / H; dirty = true;
   }
 
+  await slice();
   // ---------------------------------------------------------------- the camera's line
   const cr = (out, a, b, c, d, t) => { const t2 = t * t, t3 = t2 * t; for (const k of ['x', 'y', 'z']) out[k] = 0.5 * (2 * b[k] + (c[k] - a[k]) * t + (2 * a[k] - 5 * b[k] + 4 * c[k] - d[k]) * t2 + (3 * b[k] - a[k] - 3 * c[k] + d[k]) * t3); return out; };
   const dwell = (sv) => { const i = Math.floor(sv), f = sv - i, x = clamp((f - 0.13) / 0.74); return i + x * x * x * (x * (x * 6 - 15) + 10); };
@@ -540,6 +553,7 @@ function boot() {
     cr(cp, p0.p, a.p, b.p, p3.p, t); cr(ct, p0.t, a.t, b.t, p3.t, t); cfov = lerp(a.f, b.f, t * t * (3 - 2 * t));
   }
 
+  await slice();
   // ---------------------------------------------------------------- the page around the picture
   const first = host.querySelector('.nw-first'), frameEl = host.querySelector('.nw-frame'), filmFig = host.querySelector('.hero-video');
   const intro = host.querySelector('.nw-intro'), beats = Array.from(host.querySelectorAll('.nw-beats > li')), more = host.querySelector('.nw-more');
@@ -559,36 +573,37 @@ function boot() {
 
   function updateDom(sv) {
     const portrait = CW < CH * 0.8, lift = portrait ? 60 : 110;
-    const ho = 1 - sstep(0.03, 0.3, sv);
+    const ho = 1 - sstep(0.03, 0.22, sv);
     if (first) { show(first, ho, -sv * 90); first.inert = ho < 0.05; }
     // the frame opens until it is the whole screen
     const e = sstep(0.02, 0.46, sv), wr = [lerp(winRect[0], 0, e), lerp(winRect[1], 0, e), lerp(winRect[2], 1, e), lerp(winRect[3], 1, e)];
-    devU.uWin.value.set(wr[0], 1 - wr[3], wr[2], 1 - wr[1]); devU.uWinK.value = 1 - sstep(0.4, 0.46, sv); devU.uOut.value = playing() ? 0.15 : 0.34;   // while the film runs the room waits, darker
+    devU.uWin.value.set(wr[0], 1 - wr[3], wr[2], 1 - wr[1]); if (api.nowin) devU.uWin.value.set(2, 2, 2, 2);                       // the poster: the whole room stands back, no window yet
+    devU.uWinK.value = 1 - sstep(0.4, 0.46, sv); devU.uOut.value = playing() ? 0.15 : 0.34;   // while the film runs the room waits, darker
     if (frameEl) {
       frameEl.style.opacity = (1 - sstep(0.28, 0.46, sv)).toFixed(3);
       frameEl.style.transform = `translate3d(${(wr[0] * CW).toFixed(1)}px,${(wr[1] * CH).toFixed(1)}px,0)`; frameEl.style.width = ((wr[2] - wr[0]) * CW).toFixed(1) + 'px'; frameEl.style.height = ((wr[3] - wr[1]) * CH).toFixed(1) + 'px';
     }
-    if (intro) { const d = sv - 0.42; show(intro, 1 - sstep(0.1, 0.2, Math.abs(d)), -d * lift); }
+    if (intro) { const d = sv - 0.45; show(intro, 1 - sstep(0.1, 0.19, Math.abs(d)), -d * lift); }
     let act = -1;
     beats.forEach((li, i) => {
       const d = sv - (i + 1); let o;
-      if (i === 4) { o = d < 0 ? 1 - sstep(0.26, 0.38, -d) : 1 - sstep(0.42, 0.62, d); show(li, o, -Math.min(d, 0.3) * lift); }
+      if (i === 4) { o = d < 0 ? 1 - sstep(0.26, 0.38, -d) : 1; show(li, o, -Math.min(d, 0.3) * lift); }
       else { o = 1 - sstep(0.26, 0.38, Math.abs(d)); show(li, o, -d * lift); }
       if (o > 0.5) act = i;
     });
-    if (more) { const o = 1 - sstep(0.3, 0.46, Math.abs(sv - 5.05)); more.style.opacity = o.toFixed(3); more.inert = o < 0.5; }
+    if (more) { const o = sstep(4.6, 4.75, sv); more.style.opacity = o.toFixed(3); more.inert = o < 0.5; }
     if (act !== lastAct) { lastAct = act; rail.forEach((li, i) => li.classList.toggle('is-on', i === act)); }
-    host.classList.toggle('in-story', sv > 0.5 && sv < 5.5); host.classList.toggle('at-top', sv < 0.2); host.classList.toggle('is-out', sv > 5.45);
-    const sc = sstep(0.2, 0.45, sv) * (1 - sstep(5.5, 5.9, sv)) * (1 - 0.6 * sstep(2.12, 2.36, sv) * (1 - sstep(2.8, 3.0, sv)));
+    host.classList.toggle('in-story', sv > 0.5); host.classList.toggle('at-top', sv < 0.2); host.classList.toggle('is-out', sv > 5.38);
+    const sc = sstep(0.2, 0.45, sv) * (1 - 0.6 * sstep(2.12, 2.36, sv) * (1 - sstep(2.8, 3.0, sv)));
     if (portrait) { devU.uScrim.value.set(0, 0, 0, 0.66 * sc); G.uQuiet.value.set(-0.3, 0.25, 0, 0.8 * sc); } else { devU.uScrim.value.set(0.1, 0.62, 0.84 * sc, 0); G.uQuiet.value.set(-0.34, 0.16, 0.9 * sc, 0); }
-    devU.uFade.value = sstep(5.5, 5.96, sv);
-    root.classList.toggle('nw-over', onScreen && host.getBoundingClientRect().bottom > 120);
+    devU.uFade.value = 0.4 * sstep(5.4, 6.0, sv);
+    root.classList.toggle('nw-over', onScreen && host.getBoundingClientRect().bottom - CH * 0.6 > 120);
   }
   function placeTags(sv) {
-    const k2 = 1 - sstep(0.3, 0.45, Math.abs(sv - 2)), k4 = 1 - sstep(0.3, 0.45, Math.abs(sv - 4));
-    const on = [propOn * k2, rejOn * k2, exeOn * k4], at = [tagProp, tagRej, tagExe];
+    const k2 = 1 - sstep(0.3, 0.45, Math.abs(sv - 2)), k4 = 1 - sstep(0.3, 0.45, Math.abs(sv - 4)), k5 = 1 - sstep(0.3, 0.45, Math.abs(sv - 5));
+    const on = [propOn * k2, rejOn * k2, exeOn * k4, newOn * k5, vicOn * k5], at = [tagProp, tagRej, tagExe, tagNew, tagVic];
     tags.forEach((el, i) => {
-      tmp.copy(at[i]).project(camera); const ok = on[i] > 0.02 && tmp.z < 1 && Math.abs(tmp.x) < 0.96 && Math.abs(tmp.y) < 0.92 && (CW < CH * 0.8 ? tmp.y > -0.1 && tmp.x < 0.4 : tmp.x > 0.0);   // never over the words
+      tmp.copy(at[i]).project(camera); const ok = on[i] > 0.02 && tmp.z < 1 && Math.abs(tmp.x) < 0.96 && Math.abs(tmp.y) < 0.92 && (CW < CH * 0.8 ? tmp.y > -0.1 && tmp.x < 0.08 : tmp.x > 0.0);   // never over the words
       el.style.opacity = ok ? on[i].toFixed(2) : '0';
       if (ok) el.style.transform = `translate3d(${((tmp.x * 0.5 + 0.5) * CW).toFixed(1)}px,${((-tmp.y * 0.5 + 0.5) * CH).toFixed(1)}px,0)`;
     });
@@ -600,7 +615,7 @@ function boot() {
     // a breath of drift, and the pointer leans the camera
     const idle = reduced ? 0 : 1;
     cp.x += Math.sin(t * 0.21) * 0.22 * idle + ptrSX * 0.9; cp.y += Math.sin(t * 0.17 + 1.3) * 0.06 * idle + ptrSY * 0.3; ct.x += Math.sin(t * 0.13 + 2.0) * 0.12 * idle;
-    if (idle && born && sv < 0.5) { const a = clamp((performance.now() - born) / 3200), e = 1 - Math.pow(1 - a, 3); cp.z += (1 - e) * 9 * (1 - sv * 2); cp.y += (1 - e) * 1.1 * (1 - sv * 2); G.uWake.value = api.frozen ? 99 : (performance.now() - born) / 1000 - 0.35; } else G.uWake.value = 99;
+    G.uWake.value = idle && born && sv < 0.5 && !api.frozen ? (performance.now() - born) / 1000 - 0.35 : 99;   // the first live frame is the poster's; then one wave of light leaves the gate
     cp.y = Math.max(cp.y, 0.45);
     camera.fov = cfov * (portrait ? 1.72 : CW < CH * 1.25 ? 1.25 : 1);
     camera.position.copy(cp); camera.up.set(0, 1, 0); camera.lookAt(ct);
@@ -648,7 +663,7 @@ function boot() {
       // one still per station, crossfaded; no travel, no clock
       const want = Math.min(Math.round(sTarget), 5); s = sTarget; updateDom(sTarget);
       if (want !== shown && !swapping) { swapping = true; canvas.style.opacity = '0'; setTimeout(() => { shown = want; dirty = true; swapping = false; canvas.style.opacity = ''; }, 260); }
-      if (dirty && !swapping) { render(time, shown + (sTarget > 5.5 ? sTarget - 5 : 0)); dirty = false; begin(); }
+      if (dirty && !swapping) { render(time, shown); dirty = false; begin(); }
       return;
     }
     const before = s; s += (sTarget - s) * (1 - Math.exp(-dt * 6.5)); if (Math.abs(sTarget - s) < 0.0004) s = sTarget;
@@ -662,9 +677,10 @@ function boot() {
     if (slow > 45 && quality > 0.6 && api.hold == null) { quality *= 0.85; slow = 0; resize(); }
   }
 
+  await slice();
   // ---------------------------------------------------------------- wiring
   const api = window.__nw = {
-    hold: null, frozen: false, agents: NA, get s() { return s; }, get quality() { return quality; }, get size() { return [W, H]; },
+    hold: null, frozen: false, nowin: false, agents: NA, get s() { return s; }, get quality() { return quality; }, get size() { return [W, H]; },
     at(v, t) { api.hold = v; s = v; if (t != null) time = t; dirty = true; },
     snap(v, t, q) { if (v != null) { s = v; api.hold = v; } if (t != null) time = t; updateDom(s); render(time, s); return canvas.toDataURL('image/jpeg', q || 0.9); },
     tick(t) { api.frozen = true; s = scrollS(); time = t; updateDom(s); render(time, s); begin(); },     // one exact frame (for recording)
@@ -688,5 +704,13 @@ function boot() {
   canvas.addEventListener('webglcontextlost', (ev) => { ev.preventDefault(); off(); });
   rail.forEach((li, i) => { const b = li.querySelector('button'); if (b) b.addEventListener('click', () => { const r = host.getBoundingClientRect(), span = r.height - CH; scrollTo({ top: scrollY + r.top + span * (i + 1) / SMAX, behavior: reduced ? 'auto' : 'smooth' }); }); });
   if (filmFig) new MutationObserver(() => { measure(); dirty = true; }).observe(filmFig, { childList: true, subtree: true });
-  requestAnimationFrame(loop);
+  // every program is compiled before the first frame is asked for, without holding the main thread
+  const pre = new THREE.Scene(); for (const m of [brightMat, downMat, upMat, blurMat, developMat]) { const q = new THREE.Mesh(tri, m); q.frustumCulled = false; pre.add(q); }
+  const go = () => requestAnimationFrame(loop);
+  try {
+    for (const k of scene.children.slice()) { renderer.compile(k, camera, scene); await slice(); }
+    for (const k of pre.children) { renderer.compile(k, fsCam, pre); await slice(); }
+    await Promise.all([renderer.compileAsync(scene, camera), renderer.compileAsync(pre, fsCam)]);
+  } catch (e) { /* the first frame compiles what is missing */ }
+  go();
 }

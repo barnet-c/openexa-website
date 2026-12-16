@@ -1,25 +1,35 @@
 /* OpenEXA: Home's start-up (home group): paint first, then data-after-paint's scripts in order. */
-// the night room (assets/js/world.js, a module with three.js behind it): asked for only after the first paint, so the
-// first screen is its poster until the world draws. If it has not started in eight seconds the section lets go of its
+// the night room (assets/js/world.js, a module with three.js behind it): asked for only after the page's load, so the
+// first screen is its poster until the world draws. If it has not started in nine seconds the section lets go of its
 // pinned height and reads as an ordinary one (.is-off). .nw-left on the root: the room is above the window (the nav's bar returns).
 (function () {
   'use strict';
   const w = document.querySelector('[data-world]'), root = document.documentElement;
   if (!w) return;
-  const left = () => root.classList.toggle('nw-left', w.getBoundingClientRect().bottom < 120);
+  const left = () => root.classList.toggle('nw-left', w.getBoundingClientRect().bottom - (w.classList.contains('is-off') ? 0 : innerHeight * 0.6) < 120);   // live, the next section overlaps the room's last 60svh
   addEventListener('scroll', left, { passive: true }); addEventListener('resize', left, { passive: true }); left();
   let asked = false;
   const load = () => {
     if (asked) return; asked = true;
-    const s = document.createElement('script'); s.type = 'module'; s.src = 'assets/js/world.js';
-    s.addEventListener('error', () => w.classList.add('is-off'));
-    document.head.appendChild(s);
-    setTimeout(() => { if (!w.classList.contains('is-live')) w.classList.add('is-off'); }, 8000);
+    const add = () => {
+      const s = document.createElement('script'); s.type = 'module'; s.src = 'assets/js/world.js';
+      s.addEventListener('error', () => w.classList.add('is-off'));
+      document.head.appendChild(s);
+    };
+    // the library is two files; evaluating the first on its own keeps each start-up task short
+    import('../vendor/three/three.core.min.js').then(() => setTimeout(add, 0), add);
+    setTimeout(() => { if (!w.classList.contains('is-live')) w.classList.add('is-off'); }, 9000);
   };
+  // after the page's own load and its first paint, then in an idle moment: the room never competes with the first
+  // screen for the main thread, and the poster is what paints first
+  const idle = () => (window.requestIdleCallback ? requestIdleCallback(() => load(), { timeout: 1500 }) : setTimeout(load, 200));
+  let n = 0; const ready = () => { if (++n === 2) setTimeout(idle, 350); };
+  if (document.readyState === 'complete') ready(); else addEventListener('load', ready, { once: true });
   if (window.PerformanceObserver && (PerformanceObserver.supportedEntryTypes || []).includes('paint')) {
-    const po = new PerformanceObserver(l => { if (l.getEntriesByName('first-contentful-paint').length) { po.disconnect(); setTimeout(load, 80); } });
-    po.observe({ type: 'paint', buffered: true }); setTimeout(load, 3000);
-  } else addEventListener('load', load, { once: true });
+    const po = new PerformanceObserver(l => { if (l.getEntriesByName('first-contentful-paint').length) { po.disconnect(); ready(); } });
+    po.observe({ type: 'paint', buffered: true });
+  } else ready();
+  setTimeout(load, 6000);
 })();
 (function () {
   'use strict';
