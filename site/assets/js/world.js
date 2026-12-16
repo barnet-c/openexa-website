@@ -714,6 +714,8 @@ async function boot() {
   if (motionBtn) motionBtn.addEventListener('click', () => { paused = !paused; motionBtn.textContent = paused ? 'Play motion' : 'Pause motion'; motionBtn.setAttribute('aria-pressed', String(paused)); host.classList.toggle('is-paused', paused); });
   canvas.addEventListener('webglcontextlost', (ev) => { ev.preventDefault(); off(); });
   rail.forEach((li, i) => { const b = li.querySelector('button'); if (b) b.addEventListener('click', () => { const r = host.getBoundingClientRect(), span = r.height - CH; scrollTo({ top: scrollY + r.top + span * (i + 1) / SMAX, behavior: reduced ? 'auto' : 'smooth' }); }); });
+  // keyboard focus that comes back into the room from below: the next section covers the room's lower part at the end, so the room returns to station five
+  host.addEventListener('focusin', (e) => { if (!host.classList.contains('is-out') || host.classList.contains('is-off') || !e.target.matches(':focus-visible')) return; const r = host.getBoundingClientRect(), span = r.height - CH; scrollTo({ top: scrollY + r.top + span * 5 / SMAX, behavior: 'auto' }); });
   if (filmFig) new MutationObserver(() => { measure(); dirty = true; }).observe(filmFig, { childList: true, subtree: true });
   // every program is compiled before the first frame is asked for, without holding the main thread
   const pre = new THREE.Scene(); for (const m of [brightMat, downMat, upMat, blurMat, developMat]) { const q = new THREE.Mesh(tri, m); q.frustumCulled = false; pre.add(q); }
