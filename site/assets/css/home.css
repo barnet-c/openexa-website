@@ -433,3 +433,35 @@ body[data-page="home"] .nw .hero-video.is-playing .hv-cap { margin-top: .75rem; 
   /* proofchart.css comes after first paint: its own reset, said early, keeps the italic face out of the first layout */
   body[data-page="home"] .cost-bar > i { font-style: normal; }
 }
+
+/* ── round 2, below the story: the heads at the story's scale, their line on the list's column,
+   the record figures as the page's large numerals between rules, a status as a chip, a note's plate answers the pointer ── */
+body[data-page="home"] .lc-reg li > span:last-child { padding: .1875rem .5625rem .125rem; border: var(--hair) solid var(--line-strong); border-radius: 10rem; font: 500 var(--fs-label)/1.3 var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--fg-2); }
+body[data-page="home"] .lc-reg .is-road > span:last-child { border-style: dashed; color: var(--khaki-ink); }
+body[data-page="home"] #research .research-card::after { content: ""; grid-area: 1 / 1; align-self: end; height: calc(2 * var(--hair)); background: var(--accent); transform: scaleX(0); transform-origin: 0 50%; transition: transform var(--dur-draw) var(--ease-draw); }
+body[data-page="home"] #research .research-card::before { transition: background-color var(--dur-move) var(--ease-out); }
+body[data-page="home"] #research .rc-mark { transition: transform var(--dur-move) var(--ease-out); }
+body[data-page="home"] #research .research-card:is(:hover, :focus-visible)::after { transform: none; }
+@media (hover: hover) {
+  body[data-page="home"] #research .research-card:hover::before { background: color-mix(in srgb, var(--paper-3) 86%, var(--ink)); }
+  body[data-page="home"] #research .research-card:hover .rc-mark { transform: translateY(-.25rem); }
+}
+@media (prefers-reduced-motion: reduce) {
+  body[data-page="home"] #research .research-card::after, body[data-page="home"] #research .research-card::before, body[data-page="home"] #research .rc-mark { transition: none; }
+  body[data-page="home"] #research .research-card:hover .rc-mark { transform: none; }
+}
+@media (min-width: 960px) {
+  body[data-page="home"] :is(#lifecycles, #economics, #research) .ch-head { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); column-gap: clamp(2.5rem, 5vw, 4.5rem); align-items: end; }
+  body[data-page="home"] :is(#lifecycles, #economics, #research) .ch-title { grid-column: 1; max-width: none; font-size: clamp(3.25rem, 5.5vw, var(--fs-hero)); line-height: .98; }
+  body[data-page="home"] :is(#lifecycles, #economics, #research) .ch-head > :is(.ch-line, .ch-link) { grid-column: 2; margin: 0 0 .625rem; }
+  body[data-page="home"] #research .ch-head > .ch-link { justify-self: end; }
+  body[data-page="home"] #governance .ch-title { font-size: clamp(2.5rem, 3.9vw, 3.75rem); line-height: 1; }
+  body[data-page="home"] .lc-figs { gap: 0; }
+  body[data-page="home"] .lc-figs > div { padding: .125rem 0 0 clamp(1.5rem, 3vw, 3rem); border-left: var(--hair) solid var(--line-strong); }
+  body[data-page="home"] .lc-figs > div:first-child { padding-left: 0; border-left: 0; }
+  body[data-page="home"] .lc-figs dd { font-size: clamp(4.5rem, 8.6vw, 8rem); }
+  body[data-page="home"] .cta-band h2 { max-width: 16ch; font-size: clamp(3.5rem, 6.6vw, 6.5rem); line-height: .95; }
+}
+@media (max-width: 599.98px) {
+  body[data-page="home"] :is(#lifecycles, #governance, #economics, #research) .ch-title { font-size: clamp(2.125rem, 9.4vw, 2.75rem); line-height: 1.02; }
+}
