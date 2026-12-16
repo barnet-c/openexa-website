@@ -179,6 +179,7 @@ async function boot() {
       }
     }
   }
+  await slice();
   const NA = A.length / 6;
   {
     const pos = new Float32Array(NA * 3), seed = new Float32Array(NA * 4);
@@ -196,6 +197,7 @@ async function boot() {
         finish(p, 0.19 * (1.0 + uBig), aSeed.x * tw * 0.62 * (1.0 + uBig * 1.3) * (1.0 + near * 4.0 + wave * 0.8), c);
       }`, { uCol: { value: AGENT } }, 4);
   }
+  await slice();
 
   // proposals: light leaving agents for the gate, each with a short tail
   const NP = phone ? 520 : 1100, TAIL = 8;
@@ -220,6 +222,7 @@ async function boot() {
         a *= smoothstep(2.5, 10.0, length(uCam - p)); finish(p, (0.085 - aSeed.w * 0.006) * (1.0 + uBig * 2.0), 1.25 * a * (1.0 + uBig * 2.2), uCol);
       }`, { uCol: { value: lin('#FFF1D8') } }, 5);
   }
+  await slice();
   // dust in the lamps' air, always around the camera
   {
     const n = phone ? 500 : 1100, rnd = rng(99), pos = new Float32Array(n * 3);
@@ -297,6 +300,7 @@ async function boot() {
   strip([-HALL.gw, HALL.gh - 0.02, 0.42], [HALL.gw, HALL.gh - 0.02, 0.42], 0.03, 0.03, GREEN, 2.4);
   const scan = strip([-HALL.gw + 0.05, 0.03, 0.2], [HALL.gw - 0.05, 0.03, 0.2], 0.04, 0.02, HOT, 2.5, false);
   const veil = new THREE.Mesh(new THREE.PlaneGeometry(HALL.gw * 2, HALL.gh), glowMat(GREEN, 0.05)); veil.position.set(0, HALL.gh / 2, -0.2); veil.renderOrder = 3; scene.add(veil);
+  await slice();
   // ---------------------------------------------------------------- the rooms behind the hall (Blender: tools/blender/works.py)
   // four baked pieces of one building, each drawn many times: the boundary's bays (stone, a brass-cased opening per
   // lane), the wings' bays (the hall's own wall, turned along the rooms), the machines of the execution hall
@@ -341,6 +345,7 @@ async function boot() {
     const a = new THREE.InstancedMesh(geo, worksMat(1, gain, lampK), mats.length), b = new THREE.InstancedMesh(geo, worksMat(-1, gain, lampK), mats.length);
     mats.forEach((m, i) => a.setMatrixAt(i, m)); b.instanceMatrix = a.instanceMatrix; b.scale.y = -1; a.frustumCulled = b.frustumCulled = false; scene.add(a, b); dirty = true;
   }).catch(() => {});
+  await slice();
   const units = [];                                              // the pieces are small files: the first frame waits for them (a moment at most), so their program is compiled with the rest, off the main thread
   const T4 = (x, z, ry = 0) => new THREE.Matrix4().makeRotationY(ry).setPosition(x, 0, z);
   const modAt = (l, m) => [LANES[l] + 1.2, MOD_Z0 - m * MOD_STEP];
