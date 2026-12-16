@@ -39,7 +39,7 @@ const KEYS = [
   [3.44, [0.0, 1.5, -13.0], [0.0, 1.3, -24.0], 37],
   [3.54, [0.0, 1.5, -14.8], [0.0, 1.2, -26.0], 37],          // through it, dead straight
   [3.64, [0.0, 1.6, -16.2], [-0.5, 0.9, -30.0], 35],
-  [4.00, [7.4, 2.5, -17.6], [-2.2, 0.5, -36.0], 32],         // the machine hall, from its right
+  [4.00, [7.4, 2.5, -17.6], [-2.2, 1.4, -36.0], 32],         // the machine hall, from its right
   [5.00, [-2.3, 1.5, -61.5], [2.6, 1.0, -74.0], 28],         // the record
   [6.00, [-3.0, 1.95, -63.6], [2.6, 1.25, -76.5], 28],        // the row keeps growing while the page below rises over it
 ].map((k) => ({ s: k[0], p: new THREE.Vector3(...k[1]), t: new THREE.Vector3(...k[2]), f: k[3] }));
@@ -47,7 +47,7 @@ const KEYS = [
 const FOG = /* glsl */`uniform vec3 uFogC; uniform vec2 uFogNF; float fogF(float d){ float u = clamp((d - uFogNF.x) / (uFogNF.y - uFogNF.x), 0.0, 1.0); return 1.0 - (1.0 - u) * (1.0 - u); }`;
 const HASH = /* glsl */`float h11(float n){ return fract(sin(n * 127.1 + 311.7) * 43758.5453); }`;
 // the quiet space the words stand in: light under the text column stands down (in the scene, before the lens)
-const QUIET = /* glsl */`uniform vec4 uQuiet; uniform vec2 uView; uniform float uQS; float quiet(){ vec2 n = gl_FragCoord.xy / uView * 2.0 - 1.0; return 1.0 - uQuiet.z * (1.0 - smoothstep(uQuiet.x, uQuiet.y, n.x * uQS)) - uQuiet.w * (1.0 - smoothstep(-0.62, -0.05, n.y)); }`;
+const QUIET = /* glsl */`uniform vec4 uQuiet; uniform vec2 uView; uniform float uQS; float quiet(){ vec2 n = gl_FragCoord.xy / uView * 2.0 - 1.0; return 1.0 - uQuiet.z * (1.0 - smoothstep(uQuiet.x, uQuiet.y, n.x * uQS)) * mix(1.0, smoothstep(-0.3, 0.05, n.y), step(uQS, 0.0)) - uQuiet.w * (1.0 - smoothstep(-0.62, -0.05, n.y)); }`;
 
 // the library's evaluation is one task; the room is then built in short slices, so the page stays responsive throughout
 if (host) setTimeout(() => { boot().catch(() => { host.classList.add('is-off'); host.classList.remove('is-live', 'is-on'); document.documentElement.classList.remove('nw-over'); }); }, 0);
@@ -122,11 +122,11 @@ async function boot() {
         L += vec3(1.0, 0.82, 0.6) * uRec.z * exp(-(pow(p.x - uRec.x, 2.0) * 0.12 + pow(p.y - uRec.y, 2.0) * 0.012)); // the record's lamp
         L += vec3(0.9, 1.0, 0.95) * uPtr.w * exp(-dot(p - uPtr.xz, p - uPtr.xz) / 14.0);                   // the pointer's
         float pr = length(p - uPulse.xy); L += vec3(1.0, 0.25, 0.2) * uPulse.w * exp(-pow((pr - uPulse.z) / 0.22, 2.0));
-        vec3 col = uInk * 0.55 + L * (mix(0.05, 0.2, inside) + grid * mix(0.85, 0.34, inside)) * mix(vec3(1.0), uGrid, 0.35 * (1.0 - inside));
+        vec3 col = uInk * 0.55 + L * (mix(0.05, 0.13, inside) + grid * mix(0.85, 0.3, inside)) * mix(vec3(1.0), uGrid, 0.35 * (1.0 - inside));
         float qz = quiet(); float wr = 0.03 + fwidth(p.x) * 0.9;
         col += qz * vec3(0.95, 0.66, 0.26) * rails * exp(-pow(lane / wr, 2.0)) * (0.035 + L.r * 1.5) * min(1.0, 0.03 / wr + 0.2);   // brass rails let into the floor
         float ndv = clamp(normalize(uCam - vW).y, 0.0, 1.0);
-        float a = mix(0.95, 0.64, pow(1.0 - ndv, 3.0));                                                      // what is under the floor is its mirror image
+        float a = mix(mix(0.95, 0.8, inside), mix(0.64, 0.46, inside), pow(1.0 - ndv, mix(3.0, 1.8, inside)));                                                      // what is under the floor is its mirror image
         float f = fogF(d);
         gl_FragColor = vec4(mix(col, uFogC, f), mix(a, 1.0, f));
       }`,
@@ -149,7 +149,7 @@ async function boot() {
       if (uMirror > 0.5) { float g = clamp(1.0 - abs(normalize(uCam - p).y), 0.0, 1.0); vA *= 0.04 + 0.3 * g * g; }
       vC = colr; gl_PointSize = px; gl_Position = projectionMatrix * mv;
       vec2 nq = gl_Position.xy / gl_Position.w;
-      vA *= 1.0 - uQuiet.z * (1.0 - smoothstep(uQuiet.x, uQuiet.y, nq.x * uQS)) - uQuiet.w * (1.0 - smoothstep(-0.62, -0.05, nq.y));
+      vA *= 1.0 - uQuiet.z * (1.0 - smoothstep(uQuiet.x, uQuiet.y, nq.x * uQS)) * mix(1.0, smoothstep(-0.3, 0.05, nq.y), step(uQS, 0.0)) - uQuiet.w * (1.0 - smoothstep(-0.62, -0.05, nq.y));
     }
     ${body}`;
   const pointsFS = /* glsl */`
@@ -673,8 +673,8 @@ async function boot() {
       const scL = sstep(0.2, 0.45, sv) * (1 - 0.6 * sstep(2.12, 2.36, sv)) * (1 - sstep(2.5, 2.75, sv)) + sstep(4.55, 4.8, sv);
       const scR = sstep(3.62, 3.85, sv) * (1 - sstep(4.2, 4.45, sv)), right = sv > 3.5 && sv < 4.5;
       devU.uSide.value = G.uQS.value = right ? -1 : 1;
-      devU.uScrim.value.set(0.1, 0.62, Math.max(0.84 * scL, 0.8 * scR, 0.5 * q0), 0);
-      G.uQuiet.value.set(-0.34, 0.16, Math.max(0.9 * scL, 0.88 * scR, 0.82 * q0), 0.7 * q0);
+      devU.uScrim.value.set(0.1, 0.62, Math.max(0.84 * scL, 0.6 * scR, 0.5 * q0), 0);
+      G.uQuiet.value.set(right ? 0.06 : -0.34, right ? 0.5 : 0.16, Math.max(0.9 * scL, scR, 0.82 * q0), 0.7 * q0);   // the fourth line starts at the middle: its quiet reaches further in
     }
     devU.uFade.value = 0.4 * sstep(5.4, 6.0, sv);
     root.classList.toggle('nw-over', onScreen && host.getBoundingClientRect().bottom - CH * 0.6 > 120);
