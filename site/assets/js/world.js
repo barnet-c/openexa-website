@@ -117,7 +117,7 @@ async function boot() {
         float inm = step(abs(p.x - 1.2), 7.5) * step(${(MOD_Z0 - (MODS - 1) * MOD_STEP - MOD_STEP / 2).toFixed(2)}, p.y) * step(p.y, ${(MOD_Z0 + MOD_STEP / 2).toFixed(2)});
         L += warm * inm * exp(-(mx * mx + (mz - 0.2) * (mz - 0.2)) / 2.4) * 1.5;                           // a pool under each machine's lamp
         float inside = step(p.y, -1.4) * step(abs(p.x), ${WING.toFixed(1)});
-        L += warm * step(-61.3, p.y) * inside * 0.5 * exp(-pow(abs(p.x) - ${(WING - 0.7).toFixed(1)}, 2.0) * 0.9) * (0.7 + 0.3 * cos((p.y + 1.4) * 2.41661));   // the wings' washers
+        L += warm * step(-126.2, p.y) * inside * 0.5 * exp(-pow(abs(p.x) - ${(WING - 0.7).toFixed(1)}, 2.0) * 0.9) * (0.7 + 0.3 * cos((p.y + 1.4) * 2.41661));   // the wings' washers
         L += vec3(0.86, 1.0, 0.92) * 0.05 * smoothstep(7.0, 12.0, p.y) * exp(-max(d - 6.0, 0.0) / 26.0);   // the agents'
         L += vec3(1.0, 0.82, 0.6) * uRec.z * exp(-(pow(p.x - uRec.x, 2.0) * 0.12 + pow(p.y - uRec.y, 2.0) * 0.012)); // the record's lamp
         L += vec3(0.9, 1.0, 0.95) * uPtr.w * exp(-dot(p - uPtr.xz, p - uPtr.xz) / 14.0);                   // the pointer's
@@ -352,7 +352,7 @@ async function boot() {
   const NM = LANES.length * MODS, modCol = new THREE.InstancedBufferAttribute(new Float32Array(NM * 4), 4);
   {
     const bays = []; for (let k = -19; k <= 19; k++) if (Math.abs(k) > 2) bays.push(T4(k * 3, ZB));
-    const wings = []; for (const sd of [-1, 1]) for (let k = 0; k < 23; k++) wings.push(T4(sd * WING, -2.7 - k * 2.6, -sd * Math.PI / 2));
+    const wings = []; for (const sd of [-1, 1]) for (let k = 0; k < 48; k++) wings.push(T4(sd * WING, -2.7 - k * 2.6, -sd * Math.PI / 2));
     const ms = []; for (let l = 0; l < LANES.length; l++) for (let m = 0; m < MODS; m++) { const p = modAt(l, m); ms.push(T4(p[0], p[1])); }
     const E = 3.6;                                                // one exposure for the four bakes (each is normalised to itself: works.py prints its reference)
     units.push(unit('portal', [0, 0], LANES.map((x) => T4(x, ZB)), 2.991 * E), unit('solid', [1, 0], bays, 0.3094 * E),
