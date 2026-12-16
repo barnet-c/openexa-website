@@ -803,5 +803,14 @@ async function boot() {
     for (const k of pre.children) { renderer.compile(k, fsCam, pre); await slice(); }
     await Promise.all([renderer.compileAsync(scene, camera), renderer.compileAsync(pre, fsCam)]);
   } catch (e) { /* the first frame compiles what is missing */ }
+  // what the first frame would send to the graphics card in one long task goes up in short ones: each picture, then each thing drawn alone into a small target
+  try {
+    const texs = new Set(); scene.traverse((o) => { const u = o.material && o.material.uniforms; if (u) for (const k in u) { const v = u[k] && u[k].value; if (v && v.isTexture && v.image && !v.isRenderTargetTexture) texs.add(v); } });
+    for (const t of texs) { renderer.initTexture(t); await slice(); }
+    const warm = new THREE.WebGLRenderTarget(4, 4), kids = scene.children.filter((k) => k.visible);
+    camAt(0); for (const k of kids) k.visible = false;
+    try { for (const k of kids) { k.visible = true; renderer.setRenderTarget(warm); renderer.render(scene, camera); k.visible = false; await slice(); } }
+    finally { for (const k of kids) k.visible = true; renderer.setRenderTarget(null); warm.dispose(); }
+  } catch (e) { /* the first frame sends what is missing */ }
   go();
 }
