@@ -7,7 +7,7 @@ from paths import REPO, SITE, DATA, SHOTS, DIST, ARCHIVE
 import asyncio, sys
 from pathlib import Path
 from playwright.async_api import async_playwright, expect
-from rules import PEOPLE, GONE  # the site's content rules (tools/rules.py), as check_static and verify_v9 apply them
+from rules import PEOPLE, GONE, featured_bylines, names_outside  # the site's content rules (tools/rules.py), as check_static and verify_v9 apply them
 
 ARG = sys.argv[1] if len(sys.argv) > 1 else "https://thankful-mushroom-0dd42611e.3.azurestaticapps.net"
 BASE = ARG.rstrip("/")
@@ -32,7 +32,26 @@ async def main():
         # one control, Replay. A deploy from before hc30r still has the figure.js stage and its three modes; this may run
         # against either (as the chapter count below), so it walks the hero the page has: the figure is drawn, and its
         # control changes the picture
-        if await pg.evaluate("!document.querySelector('.company-modes')"):
+        # 17 Dec 2026 (rooms run, company): the hero is a live room (room-company.js). A deploy with the room is walked as a
+        # room: it drew frames (or gave way to its still), its poster loaded, and Pause motion holds and gives back
+        if await pg.evaluate("!!document.querySelector('[data-room=\"company\"]')"):
+            RS = ("(() => { const h = document.querySelector('[data-room=\"company\"]'), im = h.querySelector('img.rc-poster'), b = h.querySelector('.rc-motion');"
+                  " return { off: h.classList.contains('is-off'), on: h.classList.contains('is-on') && !!window.__rc, frames: window.__rc ? __rc.frames : 0,"
+                  " still: !!im && im.complete && im.naturalWidth > 0, pressed: b ? b.getAttribute('aria-pressed') : null }; })()")
+            rs = None
+            for _ in range(100):  # polled (the CSP has no 'unsafe-eval')
+                rs = await pg.evaluate(RS)
+                if rs["off"] or (rs["on"] and rs["frames"] > 2): break
+                await pg.wait_for_timeout(250)
+            assert rs and rs["still"] and (rs["off"] or rs["frames"] > 2), f"company room neither drew a frame nor gave way to its still: {rs}"
+            await pg.screenshot(path=str(OUT / "company-hero.png"))
+            if not rs["off"]:
+                await pg.locator('[data-room="company"] .rc-motion').click(); await pg.wait_for_timeout(700)
+                f1 = (await pg.evaluate(RS))["frames"]; await pg.wait_for_timeout(900); f2 = (await pg.evaluate(RS))["frames"]
+                assert f1 == f2, "Pause motion did not hold the company room"
+                await pg.locator('[data-room="company"] .rc-motion').click(); await pg.wait_for_timeout(900)
+                assert (await pg.evaluate(RS))["frames"] > f2, "after Play motion the company room draws no new frames"
+        elif await pg.evaluate("!document.querySelector('.company-modes')"):
             SUM = ("(() => { const s = document.getElementById('company-figure'), c = s && s.querySelector('canvas'); if (!c || !c.width || !s.classList.contains('is-live')) return null;"
                    " const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let h = 0, n = 0;"
                    " for (let i = 0; i < d.length; i += 4) { if (d[i + 3]) n++; h = (h * 31 + d[i] * 65536 + d[i + 1] * 256 + d[i + 2] + d[i + 3]) | 0; } return [h, n]; })()")
@@ -113,8 +132,9 @@ async def main():
         for path in ("/", "/research", "/platform", "/trust"):
             await pg.goto(f"{BASE}{path}", wait_until="load")
             txt = await pg.evaluate("document.body.innerText")
-            assert not any(n in txt for n in ("Dubey", "Leung", "Lockhart", "Gamolsky", "Choudhri", "Schuster", "Ekeroma", "Nanawati")), path
-            assert not PEOPLE.search(txt), (path, "names outside Company and the blog (v2x: every name in rules.PEOPLE)", sorted(set(PEOPLE.findall(txt))))
+            # 18 Dec 2026: Research repeats the byline of the paper's post it features, once (rules.FEATURED); nothing else
+            people = names_outside(txt, featured_bylines(path.strip("/") + ".html", SITE))
+            assert not people, (path, "names outside Company and the blog (v2x: every name in rules.PEOPLE)", people)
         assert not errs, errs
         print(f"live smoke OK: team on /company only (13 portraits), no Barnet anywhere, company figure + its control, research hover morph, article 02 (toc {toc} = h2 {h2}), insights -> research, 7 chapters, 0 errors")
         await b.close()

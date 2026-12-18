@@ -214,17 +214,13 @@
     return !!src && (!k || !!document.querySelector(k));
   });
   if (!list.length) return;
-  const FIRST = /(?:^|\/)(?:boundary|site)\.js(?:\?.*)?$/;  // a ?v= version tag is allowed
+  const FIRST = /(?:^|\/)site\.js(?:\?.*)?$/;  // a ?v= version tag is allowed
   const queue = [];
   let pumping = false;
   const script = (src) => {
     const s = document.createElement('script');
     s.src = src;
     s.async = false;
-    if (/(?:^|\/)boundary\.js/.test(src)) {  // home.css holds the pinned drawing's height until it starts; if it does not start, let go
-      const off = () => { const p = document.querySelector('[data-boundary]:not(.is-live)'); if (p) p.classList.add('is-off'); };
-      s.addEventListener('load', off); s.addEventListener('error', off);
-    }
     return s;
   };
   const pump = () => {

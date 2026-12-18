@@ -36,8 +36,13 @@ def card_alt(s, name=""):
     pic = "Beside it, the page’s plate: " + pic[0].lower() + pic[1:] if pic else STILL_PIC.get(name, "Beside it, the dotted globe of the OpenEXA mark")
     return (h1 + " " if h1 else "") + (pic if pic.endswith(".") else pic + ".")
 # award a2: the cards of Research and Company carry their page's own still (build_og.py); Home and Access keep the globe
-STILL_PIC = {"research.html": "Beside it, the page’s open book: ten engraved leaves, one for each note",  # hc29 (research, HC29 12): the engraved book
-             "company.html": "Beside it, the page’s figure: a sheet of ninety-six small agents, twelve of them green",  # hc30r (COMP-1; integrate, on company's request)
+# rooms run (17 Dec 2026): the pages that are rooms of the hall carry a cut of their room's poster on the card
+# (build_og.py PLATE_PAGES), so the words below say what that picture shows; Proof keeps its record strip
+STILL_PIC = {"platform.html": "Beside it, a picture of the page’s room: a building in section at night, eight lit floors numbered 01 to 08, green gates on the line between the fourth and the fifth, a tall engraved brass column at its side. Schematic, illustrative.",
+             "lifecycles.html": "Beside it, a picture of the page’s room: a brass gate marked 01 Signal over a lit track, an action on a sled under its lamp, a swarm of pale points inside it and the further gates beyond. Schematic, illustrative.",
+             "trust.html": "Beside it, a picture of the page’s room: the Council’s brass ring around a green door, a row of engraved record slabs before it on one line, mirrored in the dark floor. Schematic, illustrative.",
+             "research.html": "Beside it, a picture of the page’s room: a hall at night with the notes’ dark plates on brass stands in a row, the first showing note 01, and a lit green door at the far end. Schematic, illustrative.",
+             "company.html": "Beside it, a picture of the page’s room: the hall seen from outside at night, lines of small lit points on the ground running to it, one green door under its lamps. Schematic, illustrative.",
              # hc4: Proof's hero is Fig. 1.1 (a chart, no plate); its card keeps the record strip (build_og OWN_PLATES)
              "evidence.html": "Beside it, ten sessions on one record line: one block per session, one tick per broker confirmation"}
 
@@ -128,13 +133,22 @@ page404 = f'''<!DOCTYPE html>
   <meta name="robots" content="noindex">
   <meta name="theme-color" content="#0E1512">
 {head_common}  <link rel="stylesheet" href="assets/css/notfound.css">
+  <link rel="stylesheet" href="assets/css/room-company.css">
+  <script src="assets/js/turn.js" defer blocking="render"></script>
 </head>
 <body data-page="404" data-nav="dark-start">
   <a class="skip" href="#main">Skip to content</a>
 
 {NAV}
   <main id="main">
-    <section class="notfound is-dark grain">
+    <section class="notfound is-dark grain rc" data-room="corridor" data-room-root="/">
+      <div class="rc-stage">
+        <div class="rc-view" aria-hidden="true">
+          <picture><source media="(max-width: 760px)" srcset="/assets/room-company/corridor-0-p.webp"><img class="rc-poster" src="assets/room-company/corridor-0.webp" alt="" width="1600" height="1000" fetchpriority="high" decoding="async"></picture>
+          <canvas class="rc-cv"></canvas>
+        </div>
+        <p class="rc-tag rc-tag--r" aria-hidden="true"><b>Rejected</b><i data-nf-path>this address</i></p>
+      </div>
       <div class="container">
         <div class="nf-copy">
           <div class="nf-title">
@@ -156,8 +170,11 @@ page404 = f'''<!DOCTYPE html>
             </nav>
           </div>
         </div>
-        {PLATE}
         <p class="notfound-log"><span>REJECTED</span>&nbsp;· gate&nbsp;04&nbsp;· reason:&nbsp;unknown&nbsp;route</p>
+      </div>
+      <div class="rc-foot">
+        <p class="rc-cap"><span class="fc-h">Schematic&nbsp;· Illustrative</span></p>
+        <button class="rc-motion" type="button" aria-pressed="false">Pause motion</button>
       </div>
     </section>
   </main>
@@ -165,6 +182,7 @@ page404 = f'''<!DOCTYPE html>
 {FOOTER}
   <script src="assets/js/site.js" defer></script>
   <script src="assets/js/notfound.js" defer></script>
+  <script src="assets/js/room-company.js" defer></script>
 </body>
 </html>
 '''

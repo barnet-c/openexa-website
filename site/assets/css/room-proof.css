@@ -1,0 +1,212 @@
+/* OpenEXA Proof: the evidence room (assets/js/room-proof.js). Three states.
+   1. The ordinary page (no JavaScript, no WebGL, a window too short to pin: .rp.is-off, or scripting none): the
+      sections as they always were, the hero standing on a still of the room, a still under each chapter.
+   2. The pinned stage (.rp:not(.is-off), scripting on, 600 px high or more, no forced colours): one sticky screen. The picture fills it;
+      the page's sections lie over it and room-proof.js shows one part at a time (the first screen's words, the chart,
+      the verification, the cost) as the scroll moves the camera. Wide: the words stand left of the picture. Narrow or
+      upright: under it.
+   3. Reduced motion: the pinned stage, one still per station (the script), no travel.
+   Every rule is scoped to body[data-page="proof"]; proof.css and proofchart.css are shared with other pages. */
+
+body[data-page="proof"] .rp { position: relative; }
+/* site.css pins every [data-scene="pin"] on a wide screen: this one is pinned only by the rules below */
+body[data-page="proof"] .rp[data-scene="pin"] { height: auto; }
+body[data-page="proof"] .rp > .rp-stage { position: relative; top: auto; height: auto; overflow: visible; isolation: isolate; }
+body[data-page="proof"] .rp-view { position: absolute; inset: 0 0 auto 0; height: min(100svh, 60rem); z-index: -1; overflow: hidden; background: var(--ink); }
+body[data-page="proof"] .rp-poster { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+body[data-page="proof"] .rp-view::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(0deg, var(--ink), rgba(14, 21, 18, 0) 42%), linear-gradient(90deg, rgba(14, 21, 18, .94), rgba(14, 21, 18, .84)); }
+/* the hero stands on the still for the still's height; where it is taller (a short phone, the no-JavaScript table) its own ink goes on below */
+body[data-page="proof"] .rp #performance { background: linear-gradient(180deg, rgba(14, 21, 18, 0) calc(min(100svh, 60rem) - 1px), var(--ink) min(100svh, 60rem)); }
+body[data-page="proof"] .rp-cv, body[data-page="proof"] .rp-tag, body[data-page="proof"] .rp-foot, body[data-page="proof"] .rp-cap, body[data-page="proof"] .rp-dl { display: none; }
+body[data-page="proof"] .rp-still { display: block; width: 100%; height: auto; margin-top: clamp(2.5rem, 6vw, 4.5rem); border-radius: var(--r); background: #050807; }
+
+/* ---- the pinned stage */
+/* round 2: a narrow screen pins from 740 px high (its first screen holds the headline and the chart), a wide one from 600 */
+@media screen and (scripting: enabled) and (forced-colors: none) and (min-height: 740px), screen and (scripting: enabled) and (forced-colors: none) and (min-height: 600px) and (min-aspect-ratio: 1/1) {
+  /* the bar has its own dark ground over the room: no lamp crosses its words */
+  body[data-page="proof"]:has(.rp:not(.is-off)) .nav:not(.nav--solid) { background-color: rgba(4, 7, 6, .92); border-bottom-color: rgba(245, 242, 236, .08); }
+  /* a screen and a bit of travel for each station (room-proof.js: SMAX); at its end the stage lets go and the closing band follows it up */
+  body[data-page="proof"] .rp:not(.is-off)[data-scene="pin"] { height: 460svh; background: #050807; color: var(--paper); }
+  body[data-page="proof"] .rp:not(.is-off) + section { box-shadow: 0 -1px 0 rgba(123, 227, 180, .4); }
+  body[data-page="proof"] .rp:not(.is-off) > .rp-stage { position: sticky; top: 0; height: 100svh; overflow: clip; }
+  body[data-page="proof"] .rp:not(.is-off) .rp-view { inset: 0; height: auto; background: #050807; }
+  body[data-page="proof"] .rp:not(.is-off) .rp-view::after { content: none; }
+  body[data-page="proof"] .rp:not(.is-off) .rp-cv { display: block; position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; transition: opacity .9s var(--ease-out); }
+  body[data-page="proof"] .rp.is-on .rp-cv { opacity: 1; }
+  body[data-page="proof"] .rp.is-calm .rp-cv { transition-duration: .26s; }
+  body[data-page="proof"] .rp:not(.is-off) .rp-still { display: none; }
+  body[data-page="proof"] .rp-stage.is-point { cursor: pointer; }
+
+  /* the sections lie over the picture; each part is shown by the script (a cut and a small travel, never a fade), words first */
+  body[data-page="proof"] .rp:not(.is-off) .rp-stage > section { position: absolute; inset: 0; margin: 0; padding: 0; border: 0; min-height: 0; background: none; pointer-events: none; }
+  /* (the hero's own ink below the still's height is for the ordinary page: pinned, the picture is the ground on every screen height) */
+  body[data-page="proof"] .rp:not(.is-off) #performance { background: none; }
+  body[data-page="proof"] .rp:not(.is-off) .rp-stage > section::before, body[data-page="proof"] .rp:not(.is-off) .rp-stage > section::after { content: none; }
+  body[data-page="proof"] .rp:not(.is-off) .rp-stage > section > .container { position: relative; height: 100%; }
+  body[data-page="proof"] .rp:not(.is-off) .is-here { pointer-events: auto; }
+  body[data-page="proof"] .rp:not(.is-off) :is(.hero-copy, .pf-record, #verification > .container, #economics > .container) { will-change: transform, clip-path; }
+  body[data-page="proof"] .rp:not(.is-off) :is(#verification > .container, #economics > .container) { clip-path: inset(0 0 100% 0); }   /* hidden by a clip only: a screen reader still reads every part in order, and Tab still reaches its links (room-proof.js brings the station) */
+  body[data-page="proof"] .rp:not(.is-off) [data-reveal] { opacity: 1; transform: none; transition: none; }
+
+  /* 0 · the first screen (round 2): the headline at the left and, beside it, the chart on its own dark ground: the ten
+     sessions, the floor, the confirmations, the value not published and the way to the disclosures, as the page has them
+     beside its claim. 1 · the sessions: the headline goes, the chart stays where it was, and the row of stacks comes out
+     from behind it to the left, square on (room-proof.js) */
+  body[data-page="proof"] .rp:not(.is-off) .page-hero--plate { display: grid; grid-template-columns: minmax(0, 1fr) min(40rem, 51%); column-gap: clamp(2rem, 4vw, 4.5rem); align-items: center; align-content: center; grid-template-rows: auto; box-sizing: border-box; position: relative; height: 100%; padding: var(--nav-h) 0 3.25rem; }
+  body[data-page="proof"] .rp:not(.is-off) .page-hero--plate > .hero-copy { display: block; position: relative; grid-column: 1; grid-row: 1; width: auto; }
+  body[data-page="proof"] .rp:not(.is-off) .hero-copy > h1 { margin: 0; max-width: 15ch; font-size: clamp(2.75rem, min(4.6vw, 8.2vh), 4.5rem); text-shadow: 0 0 2.5rem rgba(5, 8, 7, .7); }
+  body[data-page="proof"] .rp:not(.is-off) .hero-copy > .lede { max-width: 30ch; margin-top: clamp(1.25rem, 3.2vh, 2rem); color: rgba(245, 242, 236, .86); text-shadow: 0 0 1.5rem rgba(5, 8, 7, .8); }
+  body[data-page="proof"] .rp:not(.is-off) .hero-copy > .pf-lc-hedge { max-width: 30ch; color: rgba(245, 242, 236, .8); }
+  body[data-page="proof"] .rp:not(.is-off) .hero-copy > .pf-go { margin: clamp(1.25rem, 3vh, 1.75rem) 0 0; }
+
+  /* 1 · the sessions: the page's own chart, beside the stacks it draws. Its words (the labels, the days) come with the part's cut:
+     in its own entrance only the drawing fades in, never the text */
+  body[data-page="proof"] .rp:not(.is-off) .proof.is-armed:not(.is-in) :is(.pf-gut, .pf-d) { opacity: 1; }
+  body[data-page="proof"] .rp:not(.is-off) .proof.is-armed :is(.pf-gut, .pf-d) { transition: none; }
+  /* the chart stands on its own dark ground, right of the headline and later right of the stacks, clear of them (the room's ten columns and the chart's never overlap) */
+  body[data-page="proof"] .rp:not(.is-off) .pf-record { position: relative; grid-column: 2; grid-row: 1; width: auto; margin: 0; padding: clamp(1rem, 2.6vh, 1.625rem) 1.5rem clamp(.875rem, 2.2vh, 1.25rem); border-radius: var(--r); background: rgba(5, 8, 7, .94); box-shadow: 0 0 0 var(--hair) rgba(245, 242, 236, .16), 0 1.5rem 4rem rgba(0, 0, 0, .55); }
+  /* the counts beside Premium and Discount, as the page sets them beside its claim */
+  body[data-page="proof"] .rp:not(.is-off) .pf-y .pf-n { display: inline; }
+  /* at the sessions the chart's own title is the line of the station, over the stacks at the left (it is not there on the first screen: the headline is) */
+  body[data-page="proof"] .rp:not(.is-off) .rp-cap { display: block; position: absolute; top: 0; right: calc(100% + clamp(2rem, 4vw, 4.5rem)); width: min(36rem, 92%); margin: 0; font: 400 clamp(2.25rem, min(3.7vw, 6.4vh), 3.5rem)/1.04 var(--serif); letter-spacing: var(--track-display); color: var(--paper); text-wrap: balance; text-shadow: 0 0 2rem rgba(5, 8, 7, .85); }
+  body[data-page="proof"] .rp:not(.is-off):not([data-at="1"]) .rp-cap { clip-path: inset(0 0 100% 0); }
+  body[data-page="proof"] .rp:not(.is-off) .rp-cap > span:last-child { display: block; margin-top: .75rem; font: 400 var(--fs-body)/1.5 var(--sans); letter-spacing: 0; color: rgba(245, 242, 236, .84); }
+
+  /* 2, 3 · the chapters: their head and their words in the left column, centred on the screen's height */
+  body[data-page="proof"] .rp:not(.is-off) :is(#verification, #economics) > .container { display: flex; flex-direction: column; justify-content: center; padding-top: var(--nav-h); }
+  body[data-page="proof"] .rp:not(.is-off) :is(#verification, #economics) > .container > * { width: min(38rem, 44%); }
+  /* the chapter's number and name (site.css keeps them for the bar and for screen readers): here they stand over the title, as the Home's steps are numbered */
+  body[data-page="proof"] .rp:not(.is-off) :is(#verification, #economics) .sec-head { position: static !important; display: flex; align-items: center; gap: .75rem; width: fit-content; max-width: min(38rem, 44%); height: auto; margin: 0 0 clamp(1rem, 2.6vh, 1.5rem) -.625rem; padding: .375rem .625rem; border-radius: var(--r); background: rgba(4, 7, 6, .78); overflow: visible; clip-path: none; font: 400 var(--fs-label)/1 var(--mono); letter-spacing: .14em; text-transform: uppercase; color: rgba(245, 242, 236, .7); }
+  body[data-page="proof"] .rp:not(.is-off) :is(#verification, #economics) .sec-head .idx { color: var(--signal-bright); }
+  body[data-page="proof"] .rp:not(.is-off) :is(#verification, #economics) .sec-head .idx::after { content: ""; display: inline-block; vertical-align: middle; width: 2.5rem; height: var(--hair); margin-left: .75rem; background: rgba(245, 242, 236, .45); }
+  body[data-page="proof"] .rp:not(.is-off) :is(#verification, #economics) .ch-head { display: block; margin: 0; }
+  body[data-page="proof"] .rp:not(.is-off) :is(#verification, #economics) .ch-title { font-size: clamp(2.25rem, min(4vw, 7.4vh), 4rem); line-height: 1.02; text-shadow: 0 0 2.5rem rgba(5, 8, 7, .8); }
+  body[data-page="proof"] .rp:not(.is-off) :is(#verification, #economics) .ch-title :is(.ph, .ln) { display: inline; }
+  body[data-page="proof"] .rp:not(.is-off) :is(#verification, #economics) .ch-line { margin: 1rem 0 0; padding: 0; color: rgba(245, 242, 236, .82); }
+  /* the verification: the three records are the leaves on the table; here, their names (the drawing is the room's) */
+  body[data-page="proof"] .rp:not(.is-off) .pf-ver { display: block; }
+  body[data-page="proof"] .rp:not(.is-off) .pf-ver > * { grid-column: auto; }
+  body[data-page="proof"] .rp:not(.is-off) .pf-trail { display: block; margin-top: clamp(1.25rem, 3.4vh, 2.25rem); padding: 0; border: 0; border-bottom: var(--hair) solid rgba(245, 242, 236, .22); border-radius: 0; background: none; counter-reset: rp-doc; }
+  body[data-page="proof"] .rp:not(.is-off) .pf-trail::before, body[data-page="proof"] .rp:not(.is-off) .pf-trail::after { content: none; }
+  body[data-page="proof"] .rp:not(.is-off) .pf-trail .pf-sheet { display: none; }
+  body[data-page="proof"] .rp:not(.is-off) .pf-trail .pf-doc { display: grid; grid-template-columns: 2.25rem minmax(0, 1fr); align-items: baseline; padding: .8125rem 0; border-top: var(--hair) solid rgba(245, 242, 236, .22); counter-increment: rp-doc; }
+  body[data-page="proof"] .rp:not(.is-off) .pf-trail .pf-doc::before { content: counter(rp-doc, decimal-leading-zero); font: 400 var(--fs-label)/1 var(--mono); letter-spacing: .1em; color: rgba(245, 242, 236, .56); }
+  body[data-page="proof"] .rp:not(.is-off) .pf-trail .pf-doc h3 { order: 0; align-self: baseline; block-size: auto; margin: 0; padding: 0; border: 0; white-space: normal; font-size: clamp(1.25rem, 1.7vw, 1.625rem); line-height: 1.15; }
+  body[data-page="proof"] .rp:not(.is-off) .pf-trail .pf-doc:last-child .pf-rec { grid-column: 2; margin-top: .625rem; }
+
+  /* the cost (round 2): the page's own four rows, each cost named, with its own countable blocks (two rows of places, in
+     tens, as the page draws them), on the room's dark ground; the two totals large under them and the index's own note
+     directly under the totals (the live-capital line stays with the sessions: the foot does not carry it here). The
+     shared sheet sizes the blocks for the page's full width; the room's column is narrower, so its size is set here */
+  body[data-page="proof"] .rp:not(.is-off) #economics > .container > * { width: min(42rem, 52%); }
+  body[data-page="proof"] .rp:not(.is-off) #economics > .container { padding-bottom: 3.25rem; }
+  body[data-page="proof"] .rp:not(.is-off) #economics .ch-title { font-size: clamp(2rem, min(3.3vw, 5.4vh), 3.25rem); }
+  body[data-page="proof"] .rp:not(.is-off) .cost { display: flex; flex-direction: column; margin-top: clamp(.875rem, 2.2vh, 1.375rem); }
+  /* the totals first, the index's note directly under them, then the four rows they add up from */
+  body[data-page="proof"] .rp:not(.is-off) .cost > .cost-rows { order: 1; }
+  body[data-page="proof"] .rp:not(.is-off) .cost > figcaption { order: 2; }
+  body[data-page="proof"] .rp:not(.is-off) .cost > .pf-ck { order: 3; margin-top: clamp(.75rem, 2vh, 1.25rem); }
+  body[data-page="proof"] .rp:not(.is-off) .cost.is-dec .pf-ck { --lw: min(14.75rem, 38cqi); --cg: 1.125rem; }
+  body[data-page="proof"] .rp:not(.is-off) .cost.is-dec .pf-ck > div { --g: 2px; --gd: 7px; --rp: clamp(.375rem, .9vh, .625rem); --bw: round(down, (100cqi - var(--lw) - var(--cg) - (var(--cn, 23) - 1 - var(--cgp, 4)) * var(--g) - var(--cgp, 4) * var(--gd)) / var(--cn, 23), 1px); display: grid; grid-template-columns: var(--lw) minmax(0, 1fr); min-height: calc(var(--rh) + 1rem + 2 * var(--rp)); padding: var(--rp) 0; border-bottom-color: rgba(245, 242, 236, .2); }
+  body[data-page="proof"] .rp:not(.is-off) .cost.is-dec .pf-ck > div:first-child { min-height: calc(var(--rh) + 1rem + 2 * var(--rp)); padding-top: var(--rp); border-top: var(--hair) solid rgba(245, 242, 236, .2); }
+  body[data-page="proof"] .rp:not(.is-off) .cost.is-dec .pf-ck > div:last-child { border-bottom-color: rgba(245, 242, 236, .36); }
+  body[data-page="proof"] .rp:not(.is-off) .cost .pf-ck dt { font: 400 clamp(1.125rem, 1.4vw, 1.3125rem)/1.2 var(--serif); color: var(--paper); }
+  body[data-page="proof"] .rp:not(.is-off) .cost .pf-ck dd { margin: .125rem 0 0; font-size: .8125rem; line-height: 1.35; color: rgba(245, 242, 236, .76); }
+  /* the blocks beside the name; "Eliminated" under them (the room's column has no width to spare at their side) */
+  body[data-page="proof"] .rp:not(.is-off) .cost.is-dec .cost-db, body[data-page="proof"] .rp:not(.is-off) .cost.is-dec .pf-ck > div:first-child .cost-db { position: absolute; left: calc(var(--lw) + var(--cg)); right: 0; top: 0; bottom: 0; translate: none; transform: none; display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: .3125rem; margin: 0; }
+  body[data-page="proof"] .rp:not(.is-off) .cost.is-dec .cost-db em, body[data-page="proof"] .rp:not(.is-off) .cost.is-dec .pf-ck > div:first-child .cost-db em { position: static; margin: 0; font: 500 var(--fs-label)/1 var(--mono); letter-spacing: .1em; text-transform: uppercase; color: var(--signal-bright); clip-path: none; }
+  body[data-page="proof"] .rp:not(.is-off) .cost.is-dec .cost-blk i { --c: #D6A64E !important; }
+  body[data-page="proof"] .rp:not(.is-off) .cost.is-dec .cost-blk :is(.is-gone, .is-rest, .is-part) { border: var(--hair) dashed rgba(245, 242, 236, .62); }
+  body[data-page="proof"] .rp:not(.is-off) .cost.is-dec .cost-blk .is-rest { border-style: solid; border-color: rgba(214, 166, 78, .8); }
+  /* the page empties its rows as its own scroll passes them; in the room the rows stand as they end, shown by the station's cut */
+  body[data-page="proof"] .rp:not(.is-off) .cost.is-dec .cost-blk :is(.is-gone, .is-rest, .is-part)::before { content: none; }
+  body[data-page="proof"] .rp:not(.is-off) .cost.is-dec .pf-ck .cost-blk i { opacity: 1; transform: none; transition: none; }
+  /* the two totals, large, and the index's note directly under them */
+  body[data-page="proof"] .rp:not(.is-off) .cost.is-dec .cost-rows, body[data-page="proof"] .rp:not(.is-off) .cost.is-dec > .figure-cap { margin-left: 0; }
+  body[data-page="proof"] .rp:not(.is-off) .cost .cost-rows { display: flex; gap: .25rem clamp(2.5rem, 5vw, 4.5rem); margin-top: 0; padding-bottom: 0; border-bottom: 0; }
+  body[data-page="proof"] .rp:not(.is-off) .cost .cost-row { display: flex; flex-direction: column; align-items: flex-start; gap: .25rem; }
+  body[data-page="proof"] .rp:not(.is-off) .cost .cost-lab b { font: 400 clamp(1rem, 1.25vw, 1.25rem)/1.1 var(--serif); color: rgba(245, 242, 236, .86); }
+  body[data-page="proof"] .rp:not(.is-off) .cost .cost-val { font: 400 clamp(2.75rem, min(4.8vw, 7.8vh), 4.5rem)/.95 var(--serif); letter-spacing: var(--track-display); color: var(--paper); }
+  body[data-page="proof"] .rp:not(.is-off) .cost .cost-val.is-acc { color: var(--signal-bright); }
+  body[data-page="proof"] .rp:not(.is-off) .cost > figcaption { margin-top: .5rem; padding-top: 0; border-top: 0; color: rgba(245, 242, 236, .84); }
+  body[data-page="proof"] .rp:not(.is-off)[data-at="3"] .rp-foot .rp-hedge { visibility: hidden; }
+
+
+  /* a session's name rides on its stack */
+  /* a session's name rides on its stack at the sessions (round 2: at the station's scale) */
+  body[data-page="proof"] .rp.is-on .rp-tag { display: flex; flex-direction: column; align-items: flex-start; gap: .375rem; position: absolute; left: 0; top: 0; padding: .625rem .875rem .6875rem; border-radius: var(--r); background: rgba(4, 7, 6, .88); box-shadow: 0 0 0 var(--hair) rgba(123, 227, 180, .6); white-space: nowrap; color: var(--paper); visibility: hidden; pointer-events: none; will-change: transform; }
+  body[data-page="proof"] .rp-tag b { font: 400 clamp(1.5rem, 2.2vw, 2rem)/1 var(--serif); letter-spacing: var(--track-display); }
+  body[data-page="proof"] .rp-tag i { font: 500 .8125rem/1.2 var(--mono); font-style: normal; letter-spacing: .04em; color: var(--signal-bright); }
+  /* the three records' names, under each leaf (room-proof.js places them) */
+  body[data-page="proof"] .rp.is-on .rp-dl { display: block; position: absolute; left: 0; top: 0; padding: .5rem .25rem 0; font: 400 clamp(1rem, 1.25vw, 1.25rem)/1.15 var(--serif); text-align: center; text-wrap: balance; color: var(--paper); text-shadow: 0 0 .75rem #050807, 0 0 .25rem #050807; visibility: hidden; pointer-events: none; will-change: transform; }
+
+  /* the foot: what the picture is, the page's own qualifier, the motion control */
+  body[data-page="proof"] .rp:not(.is-off) .rp-foot { display: flex; align-items: center; gap: clamp(.75rem, 2vw, 1.75rem); position: absolute; left: max(var(--gutter), (100% - var(--max)) / 2 + var(--gutter)); right: max(var(--gutter), (100% - var(--max)) / 2 + var(--gutter)); bottom: clamp(.75rem, 2.2vh, 1.25rem); font: 400 var(--fs-label)/1.3 var(--mono); letter-spacing: .08em; color: rgba(245, 242, 236, .82); transition: opacity .4s var(--ease-out); }
+  body[data-page="proof"] .rp:not(.is-off) .rp-foot > * { padding: .375rem .625rem; margin: 0 -.625rem; border-radius: var(--r); background: rgba(4, 7, 6, .78); }
+  body[data-page="proof"] .rp-foot .rp-hedge { margin-left: 0; visibility: hidden; }
+  body[data-page="proof"] .rp.in-story .rp-foot .rp-hedge { visibility: visible; }
+  body[data-page="proof"] .rp:not(.is-off) .rp-foot > .rp-motion { margin-left: auto; min-height: 2rem; font: inherit; letter-spacing: inherit; color: rgba(245, 242, 236, .82); text-decoration: underline dotted; text-decoration-thickness: var(--hair); text-underline-offset: .3em; cursor: pointer; }
+  @media (hover: hover) { body[data-page="proof"] .rp-foot .rp-motion:hover { color: var(--paper); } }
+  body[data-page="proof"] .rp-foot .rp-motion:focus-visible { outline: calc(2 * var(--hair)) solid var(--signal-bright); outline-offset: .125rem; }
+}
+
+/* ---- narrow or upright: the words stand under the picture (room-proof.js reads how tall they are and gives the picture what is left) */
+@media screen and (scripting: enabled) and (min-height: 740px) and (forced-colors: none) and (max-width: 760px), screen and (scripting: enabled) and (min-height: 740px) and (forced-colors: none) and (orientation: portrait) and (max-width: 1100px) {
+  /* the first screen: the headline, then the chart directly under it, both over the foot; the picture stands above them */
+  body[data-page="proof"] .rp:not(.is-off) .page-hero--plate { display: flex; flex-direction: column; justify-content: flex-end; gap: .875rem; padding: var(--nav-h) 0 3.375rem; }
+  body[data-page="proof"] .rp:not(.is-off) .page-hero--plate > .hero-copy { width: 100%; }
+  /* past the first screen the foot carries the live-capital line (two lines on a phone): the chart stands above it */
+  body[data-page="proof"] .rp.in-story:not(.is-off) .page-hero--plate { padding-bottom: 5.125rem; }
+  body[data-page="proof"] .rp:not(.is-off) .pf-record { width: calc(100% + 1.5rem); margin-left: -.75rem; padding: .75rem .75rem .625rem; }
+  /* the counts beside Premium and Discount stay on a phone too (the chart's gutter holds them) */
+  body[data-page="proof"] .rp:not(.is-off) .hero-copy > h1 { max-width: none; font-size: clamp(1.875rem, 8.4vw, 2.75rem); line-height: 1.04; }
+  body[data-page="proof"] .rp:not(.is-off) .hero-copy > .lede { margin-top: .625rem; font-size: .9375rem; line-height: 1.45; }
+  body[data-page="proof"] .rp:not(.is-off) .hero-copy > .pf-lc-hedge { margin-top: .375rem; font-size: .8125rem; max-width: none; }
+  body[data-page="proof"] .rp:not(.is-off) .hero-copy > .pf-go { margin-top: .5rem; }
+  body[data-page="proof"] .rp:not(.is-off) .rp-cap { display: none; }
+  body[data-page="proof"] .rp:not(.is-off) :is(#verification, #economics) > .container { justify-content: flex-end; padding-bottom: 5.125rem; }
+  body[data-page="proof"] .rp:not(.is-off) .pf-trail .pf-doc:last-child .pf-rec { margin-top: .375rem; font-size: .8125rem; line-height: 1.35; }
+  body[data-page="proof"] .rp:not(.is-off) :is(#verification, #economics) > .container > * { width: 100%; }
+  body[data-page="proof"] .rp:not(.is-off) :is(#verification, #economics) .sec-head { max-width: 100%; margin-bottom: .625rem; }
+  body[data-page="proof"] .rp:not(.is-off) :is(#verification, #economics) .ch-title { font-size: clamp(1.625rem, 7vw, 2.5rem); }
+  body[data-page="proof"] .rp:not(.is-off) :is(#verification, #economics) .ch-line { margin-top: .5rem; font-size: .9375rem; }
+  body[data-page="proof"] .rp:not(.is-off) .pf-trail { margin-top: .75rem; }
+  body[data-page="proof"] .rp:not(.is-off) .pf-trail .pf-doc { padding: .5rem 0; }
+  body[data-page="proof"] .rp:not(.is-off) .pf-trail .pf-doc h3 { font-size: 1.125rem; }
+  body[data-page="proof"] .rp.is-on .rp-dl { font-size: .8125rem; padding-top: .375rem; }
+  body[data-page="proof"] .rp-tag b { font-size: 1.375rem; }
+  /* the cost: each cost's name and its line over its blocks (two rows of places, in tens, as the page draws them); the totals and the note under them */
+  body[data-page="proof"] .rp:not(.is-off) #economics > .container > * { width: 100%; }
+  body[data-page="proof"] .rp:not(.is-off) #economics .ch-title { font-size: clamp(1.5rem, 6.4vw, 2.25rem); }
+  body[data-page="proof"] .rp:not(.is-off) #economics .ch-line { font-size: .875rem; line-height: 1.4; }
+  body[data-page="proof"] .rp:not(.is-off) .cost { margin-top: .5rem; }
+  body[data-page="proof"] .rp:not(.is-off) .cost > .pf-ck { margin-top: .5rem; }
+  body[data-page="proof"] .rp:not(.is-off) .cost.is-dec .pf-ck { --lw: 0px; --cg: 0px; }
+  body[data-page="proof"] .rp:not(.is-off) .cost.is-dec .pf-ck > div, body[data-page="proof"] .rp:not(.is-off) .cost.is-dec .pf-ck > div:first-child { --g: 2px; --gd: 6px; --rp: .3125rem; display: block; min-height: 0; }
+  body[data-page="proof"] .rp:not(.is-off) .cost .pf-ck :is(dt, dd) { display: inline; margin: 0; }
+  body[data-page="proof"] .rp:not(.is-off) .cost .pf-ck dt { font-size: .9375rem; }
+  body[data-page="proof"] .rp:not(.is-off) .cost .pf-ck dt::after { content: " "; }
+  body[data-page="proof"] .rp:not(.is-off) .cost .pf-ck dd { font-size: .75rem; }
+  body[data-page="proof"] .rp:not(.is-off) .cost.is-dec .cost-db, body[data-page="proof"] .rp:not(.is-off) .cost.is-dec .pf-ck > div:first-child .cost-db { position: static; flex-direction: row; align-items: center; justify-content: flex-start; gap: .5rem; margin-top: .3125rem; }
+  body[data-page="proof"] .rp:not(.is-off) .cost.is-dec .cost-db em, body[data-page="proof"] .rp:not(.is-off) .cost.is-dec .pf-ck > div:first-child .cost-db em { font-size: .5625rem; letter-spacing: .06em; }
+  body[data-page="proof"] .rp:not(.is-off) .cost.is-dec .pf-ck > div { --bw: round(down, (100cqi - 4.5rem - (var(--cn, 23) - 1 - var(--cgp, 4)) * var(--g) - var(--cgp, 4) * var(--gd)) / var(--cn, 23), .5px); }
+  body[data-page="proof"] .rp:not(.is-off) .cost .cost-rows { margin-top: .5rem; gap: .25rem 2.5rem; }
+  body[data-page="proof"] .rp:not(.is-off) .cost .cost-row { flex-direction: row; align-items: baseline; gap: .625rem; }
+  body[data-page="proof"] .rp:not(.is-off) .cost .cost-lab b { font-size: .9375rem; }
+  body[data-page="proof"] .rp:not(.is-off) .cost .cost-val { font-size: 2.5rem; }
+  body[data-page="proof"] .rp:not(.is-off) .cost > figcaption { margin-top: .25rem; font-size: .75rem; line-height: 1.35; }
+  body[data-page="proof"] .rp:not(.is-off) .rp-foot { flex-wrap: wrap; row-gap: .125rem; bottom: .5rem; font-size: .6875rem; }
+  body[data-page="proof"] .rp:not(.is-off) .rp-foot .rp-hedge { order: 3; flex-basis: 100%; display: none; }
+  body[data-page="proof"] .rp.in-story:not(.is-off) .rp-foot .rp-hedge { display: block; }
+}
+
+/* the narrowest phones: the chart's gutter takes the short names only (proofchart.css), and no count */
+@media (max-width: 340px) { body[data-page="proof"] .rp:not(.is-off) .pf-y .pf-n { display: none; } }
+
+/* forced colours: the ordinary page on the system's own ground, as the chart and the drawings are made for it (the room is a
+   dark picture, and their forced inks would be lost on it); the stills stay as pictures under the chapters */
+@media (forced-colors: active) {
+  body[data-page="proof"] .rp-view { display: none; }
+  body[data-page="proof"] .rp #performance { background: Canvas; }
+}
+@media print { body[data-page="proof"] .rp-view, body[data-page="proof"] .rp-still { display: none; } }

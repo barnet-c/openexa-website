@@ -96,7 +96,8 @@ Azure serves `/company` as `company.html` and `/blog/` as `blog/index.html` by i
 ## Content rules
 
 - No exchange, broker or clearing-house names (NASDAQ, NYSE, TradeStation, Interactive Brokers, DTCC) anywhere.
-- People's names and photos appear only on the Company page (team and advisors) and in blog bylines. No phone
+- People's names and photos appear only on the Company page (team and advisors) and in blog bylines (the Research
+  page repeats, word for word, the byline of the paper's post it features: `FEATURED` in `tools/rules.py`). No phone
   numbers, office address or personal email. Barnet Sherman is a customer, not part of the team.
 - The 2023–24 crypto/token-product posts of the old blog are held back (`EXCLUDE` in `tools/build_blog.py`).
 - Native cursor; every object readable without JavaScript and without WebGL.

@@ -13,7 +13,7 @@
   <meta property="og:title" content="Company — OpenEXA · Team and principles">
   <meta property="og:description" content="OpenEXA builds the infrastructure on which swarms of domain-specific AI agents run a lifecycle, from first signal to auditable record.">
   <meta property="og:image" content="https://www.openexa.com/assets/img/og/company.jpg">
-  <meta property="og:image:alt" content="Making agentic lifecycles secure from start to settlement. Beside it, the page’s figure: a sheet of ninety-six small agents, twelve of them green.">
+  <meta property="og:image:alt" content="Making agentic lifecycles secure from start to settlement. Beside it, a picture of the page’s room: the hall seen from outside at night, lines of small lit points on the ground running to it, one green door under its lamps. Schematic, illustrative.">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta property="og:locale" content="en_US">
@@ -21,7 +21,7 @@
   <meta name="twitter:title" content="Company — OpenEXA · Team and principles">
   <meta name="twitter:description" content="OpenEXA builds the infrastructure on which swarms of domain-specific AI agents run a lifecycle, from first signal to auditable record.">
   <meta name="twitter:image" content="https://www.openexa.com/assets/img/og/company.jpg">
-  <meta name="twitter:image:alt" content="Making agentic lifecycles secure from start to settlement. Beside it, the page’s figure: a sheet of ninety-six small agents, twelve of them green.">
+  <meta name="twitter:image:alt" content="Making agentic lifecycles secure from start to settlement. Beside it, a picture of the page’s room: the hall seen from outside at night, lines of small lit points on the ground running to it, one green door under its lamps. Schematic, illustrative.">
   <meta name="robots" content="max-image-preview:large">
   <link rel="alternate" type="application/atom+xml" title="OpenEXA Blog" href="/blog/feed.xml">
   <link rel="alternate" type="application/atom+xml" title="OpenEXA Research" href="/research/feed.xml">
@@ -33,6 +33,8 @@
   <link rel="preload" href="assets/fonts/instrument-serif-400-latin.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="assets/css/site.css">
   <link rel="stylesheet" href="assets/css/company.css">
+  <link rel="stylesheet" href="assets/css/room-company.css">
+  <script src="assets/js/turn.js" defer blocking="render"></script>
   <script type="application/ld+json" id="ld-page">{"@context":"https://schema.org","@graph":[{"@type":"AboutPage","@id":"https://www.openexa.com/company.html#webpage","url":"https://www.openexa.com/company.html","name":"Company — OpenEXA · Team and principles","description":"OpenEXA builds the infrastructure on which swarms of domain-specific AI agents run a lifecycle, from first signal to auditable record.","isPartOf":{"@type":"WebSite","@id":"https://www.openexa.com/#website","name":"OpenEXA","url":"https://www.openexa.com/"},"primaryImageOfPage":"https://www.openexa.com/assets/img/og/company.jpg","inLanguage":"en"},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"OpenEXA","item":"https://www.openexa.com/"},{"@type":"ListItem","position":2,"name":"Company","item":"https://www.openexa.com/company.html"}]}]}</script>
 </head>
 <body data-page="company" data-nav="dark-start" class="company-page">
@@ -69,28 +71,30 @@
   </div>
 
   <main id="main">
-    <section class="page-hero page-hero--dark is-dark grain company-hero">
-      <div class="container">
-        <div class="company-intro">
-          <p class="hero-kicker company-kicker" data-reveal><span>Seattle,&nbsp;WA</span></p>
-          <h1 class="display-1 mt-2" data-reveal data-split style="--d:60ms">Making agentic lifecycles secure <em>from start to settlement.</em></h1>
-          <p class="co-go" data-reveal style="--d:180ms"><a class="link-arrow" href="#team">Meet the team <svg class="arr arr--down" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true" focusable="false"><path d="M2 8h11M9 4l4 4-4 4"/></svg></a></p>
+    <!-- THE ROOM: the building from outside; the scroll walks the forecourt to the door (room-company.js) -->
+    <div class="rc is-dark" data-room="company">
+      <div class="rc-stage">
+        <div class="rc-view" aria-hidden="true">
+          <picture><source media="(max-width: 760px)" srcset="assets/room-company/company-0-p.webp"><img class="rc-poster" src="assets/room-company/company-0.webp" alt="" width="1600" height="1000" fetchpriority="high" decoding="async"></picture>
+          <canvas class="rc-cv"></canvas>
         </div>
-        <figure class="company-plate" data-reveal style="--d:120ms">
-          <div class="co-stage" id="company-figure" aria-hidden="true">
-            <canvas></canvas>
-            <!-- THE STILL -->
-            <svg class="plate-still" viewBox="0 0 82 54" aria-hidden="true" focusable="false"><path class="k0" d="M0.36 0.36h0m1 0h0m2 0h0m1 0h0m-4 1h0m2 0h0m2 0h0m-2 1h0m-1 1h0m2 0h0m-3 1h0m2 0h0m2 0h0m4 -4h0m1 0h0m1 0h0m-1 1h0m-2 1h0m1 0h0m2 0h0m1 0h0m-4 1h0m4 0h0m-4 1h0m4 0h0m10 -4h0m2 0h0m2 0h0m-3 1h0m2 0h0m-3 1h0m1 0h0m2 0h0m1 0h0m-2 1h0m-1 1h0m2 0h0m6 -4h0m-1 1h0m2 0h0m-3 1h0m2 0h0m2 0h0m-2 1h0m-1 1h0m1 0h0m1 0h0m4 -4h0m1 0h0m2 0h0m1 0h0m-2 1h0m-1 1h0m2 0h0m-2 1h0m1 0h0m1 0h0m-2 1h0m2 0h0m13 -4h0m-1 1h0m2 0h0m-3 1h0m1 0h0m2 0h0m1 0h0m-4 1h0m1 0h0m2 0h0m1 0h0m-4 1h0m1 0h0m2 0h0m1 0h0m3 -4h0m4 0h0m-4 1h0m4 0h0m-4 1h0m1 0h0m2 0h0m1 0h0m-4 1h0m1 0h0m1 0h0m1 0h0m1 0h0m-4 1h0m4 0h0m5 -4h0m0 1h0m-2 1h0m1 0h0m2 0h0m1 0h0m-4 1h0m4 0h0m-4 1h0m4 0h0m5 -4h0m0 1h0m-1 1h0m2 0h0m-1 1h0m-2 1h0m1 0h0m1 0h0m1 0h0m1 0h0m4 -4h0m1 0h0m1 0h0m-3 1h0m1 0h0m1 0h0m1 0h0m1 0h0m-2 1h0m-1 1h0m2 0h0m-1 1h0m-71 3h0m1 0h0m1 0h0m-3 1h0m2 0h0m2 0h0m-3 1h0m2 0h0m-2 1h0m2 0h0m-1 1h0m6 -4h0m1 0h0m1 0h0m-3 1h0m4 0h0m-3 1h0m2 0h0m-3 1h0m4 0h0m-3 1h0m2 0h0m4 -4h0m4 0h0m-4 1h0m4 0h0m-3 1h0m1 0h0m1 0h0m-3 1h0m4 0h0m-3 1h0m2 0h0m11 -4h0m2 0h0m2 0h0m-4 1h0m1 0h0m2 0h0m1 0h0m-3 1h0m2 0h0m-3 1h0m4 0h0m-3 1h0m1 0h0m1 0h0m4 -4h0m2 0h0m2 0h0m-3 1h0m2 0h0m-3 1h0m2 0h0m2 0h0m-3 1h0m2 0h0m-2 1h0m2 0h0m5 -4h0m1 0h0m1 0h0m-3 1h0m2 0h0m2 0h0m-2 1h0m0 1h0m-1 1h0m2 0h0m6 -4h0m-2 1h0m1 0h0m2 0h0m1 0h0m-3 1h0m2 0h0m-2 1h0m2 0h0m-2 1h0m1 0h0m1 0h0m6 -4h0m-1 1h0m2 0h0m-2 1h0m2 0h0m-3 1h0m1 0h0m2 0h0m1 0h0m-4 1h0m1 0h0m2 0h0m1 0h0m5 -4h0m-1 1h0m2 0h0m-3 1h0m4 0h0m-3 1h0m2 0h0m-2 1h0m1 0h0m1 0h0m6 -4h0m-2 1h0m1 0h0m1 0h0m1 0h0m1 0h0m-3 1h0m2 0h0m-3 1h0m1 0h0m2 0h0m1 0h0m-2 1h0m-78 3h0m2 0h0m-3 1h0m2 0h0m2 0h0m-2 1h0m-1 1h0m2 0h0m-1 1h0m5 -4h0m4 0h0m-4 1h0m2 0h0m2 0h0m-4 1h0m1 0h0m2 0h0m1 0h0m-3 1h0m2 0h0m-2 1h0m1 0h0m1 0h0m4 -4h0m2 0h0m2 0h0m-3 1h0m2 0h0m-3 1h0m4 0h0m-4 1h0m4 0h0m-3 1h0m2 0h0m4 -4h0m1 0h0m1 0h0m1 0h0m1 0h0m-4 1h0m4 0h0m-4 1h0m4 0h0m-3 1h0m2 0h0m-3 1h0m4 0h0m5 -4h0m-1 1h0m2 0h0m-3 1h0m1 0h0m2 0h0m1 0h0m-3 1h0m2 0h0m-3 1h0m4 0h0m5 -4h0m-1 1h0m1 0h0m1 0h0m-2 1h0m2 0h0m-3 1h0m4 0h0m-4 1h0m4 0h0m4 -4h0m2 0h0m-3 1h0m2 0h0m2 0h0m-4 1h0m4 0h0m-3 1h0m2 0h0m-2 1h0m2 0h0m5 -4h0m2 0h0m-3 1h0m1 0h0m2 0h0m1 0h0m-2 1h0m-2 1h0m1 0h0m2 0h0m1 0h0m-4 1h0m1 0h0m2 0h0m1 0h0m11 -4h0m1 0h0m1 0h0m-2 1h0m2 0h0m-2 1h0m2 0h0m-2 1h0m2 0h0m-3 1h0m2 0h0m2 0h0m4 -4h0m2 0h0m-3 1h0m2 0h0m2 0h0m-4 1h0m2 0h0m2 0h0m-4 1h0m1 0h0m1 0h0m1 0h0m1 0h0m-4 1h0m4 0h0m3 -4h0m4 0h0m-4 1h0m4 0h0m-3 1h0m1 0h0m1 0h0m-2 1h0m2 0h0m-2 1h0m1 0h0m1 0h0m-79 3h0m1 0h0m1 0h0m-2 1h0m1 0h0m1 0h0m-2 1h0m2 0h0m-3 1h0m1 0h0m1 0h0m1 0h0m1 0h0m-2 1h0m5 -4h0m4 0h0m-4 1h0m4 0h0m-3 1h0m2 0h0m-2 1h0m1 0h0m1 0h0m-3 1h0m4 0h0m5 -4h0m0 1h0m-2 1h0m1 0h0m2 0h0m1 0h0m-4 1h0m1 0h0m2 0h0m1 0h0m-4 1h0m4 0h0m3 -4h0m1 0h0m1 0h0m1 0h0m1 0h0m-4 1h0m4 0h0m-3 1h0m2 0h0m-2 1h0m2 0h0m-3 1h0m2 0h0m2 0h0m5 -4h0m-2 1h0m1 0h0m2 0h0m1 0h0m-2 1h0m-1 1h0m2 0h0m-2 1h0m2 0h0m5 -4h0m2 0h0m-3 1h0m4 0h0m-3 1h0m1 0h0m1 0h0m-3 1h0m2 0h0m2 0h0m-4 1h0m4 0h0m3 -4h0m2 0h0m2 0h0m-4 1h0m1 0h0m2 0h0m1 0h0m-3 1h0m2 0h0m-1 1h0m0 1h0m5 -4h0m1 0h0m2 0h0m1 0h0m-3 1h0m2 0h0m-3 1h0m4 0h0m-3 1h0m1 0h0m1 0h0m-2 1h0m2 0h0m5 -4h0m1 0h0m1 0h0m-3 1h0m2 0h0m2 0h0m-2 1h0m-2 1h0m1 0h0m2 0h0m1 0h0m-4 1h0m4 0h0m3 -4h0m4 0h0m-4 1h0m1 0h0m2 0h0m1 0h0m-4 1h0m4 0h0m-4 1h0m4 0h0m-3 1h0m1 0h0m1 0h0m12 -4h0m2 0h0m-3 1h0m4 0h0m-4 1h0m2 0h0m2 0h0m-4 1h0m2 0h0m2 0h0m-3 1h0m2 0h0m-80 3h0m1 0h0m2 0h0m1 0h0m-4 1h0m2 0h0m2 0h0m-3 1h0m2 0h0m-2 1h0m1 0h0m1 0h0m-3 1h0m4 0h0m11 -4h0m2 0h0m-3 1h0m4 0h0m-3 1h0m2 0h0m-3 1h0m1 0h0m1 0h0m1 0h0m1 0h0m-2 1h0m6 -4h0m1 0h0m1 0h0m-3 1h0m2 0h0m2 0h0m-4 1h0m2 0h0m2 0h0m-4 1h0m2 0h0m2 0h0m-2 1h0m5 -4h0m1 0h0m1 0h0m1 0h0m1 0h0m-3 1h0m2 0h0m-1 1h0m-1 1h0m1 0h0m1 0h0m-1 1h0m5 -4h0m1 0h0m2 0h0m1 0h0m-4 1h0m1 0h0m1 0h0m1 0h0m1 0h0m-4 1h0m4 0h0m-3 1h0m2 0h0m-3 1h0m4 0h0m4 -4h0m1 0h0m1 0h0m-3 1h0m1 0h0m2 0h0m1 0h0m-4 1h0m4 0h0m-4 1h0m4 0h0m-4 1h0m1 0h0m2 0h0m1 0h0m3 -4h0m1 0h0m1 0h0m1 0h0m1 0h0m-4 1h0m4 0h0m-3 1h0m2 0h0m-3 1h0m4 0h0m-3 1h0m2 0h0m5 -4h0m2 0h0m-2 1h0m2 0h0m-1 1h0m-1 1h0m2 0h0m-3 1h0m4 0h0m3 -4h0m1 0h0m2 0h0m1 0h0m-2 1h0m0 1h0m-1 1h0m2 0h0m-3 1h0m4 0h0m3 -4h0m2 0h0m2 0h0m-4 1h0m1 0h0m2 0h0m1 0h0m-2 1h0m-2 1h0m1 0h0m2 0h0m1 0h0m-2 1h0m5 -4h0m4 0h0m-3 1h0m1 0h0m1 0h0m-1 1h0m-2 1h0m1 0h0m1 0h0m1 0h0m1 0h0m-3 1h0m2 0h0m-80 3h0m1 0h0m1 0h0m1 0h0m1 0h0m-3 1h0m1 0h0m1 0h0m-1 1h0m-1 1h0m2 0h0m-2 1h0m1 0h0m1 0h0m5 -4h0m1 0h0m1 0h0m-2 1h0m1 0h0m1 0h0m-1 1h0m-2 1h0m1 0h0m2 0h0m1 0h0m-2 1h0m7 -4h0m-1 1h0m2 0h0m-3 1h0m4 0h0m-3 1h0m2 0h0m-3 1h0m1 0h0m1 0h0m1 0h0m1 0h0m4 -4h0m1 0h0m1 0h0m-3 1h0m4 0h0m-4 1h0m4 0h0m-3 1h0m2 0h0m-3 1h0m4 0h0m3 -4h0m1 0h0m1 0h0m1 0h0m1 0h0m-2 1h0m-2 1h0m1 0h0m2 0h0m1 0h0m-3 1h0m2 0h0m-3 1h0m2 0h0m2 0h0m3 -4h0m2 0h0m2 0h0m-3 1h0m2 0h0m-3 1h0m4 0h0m-4 1h0m1 0h0m2 0h0m1 0h0m-3 1h0m2 0h0m4 -4h0m4 0h0m-3 1h0m2 0h0m-2 1h0m2 0h0m-1 1h0m-1 1h0m2 0h0m13 -4h0m-1 1h0m2 0h0m-2 1h0m1 0h0m1 0h0m-2 1h0m2 0h0m-3 1h0m1 0h0m2 0h0m1 0h0m4 -4h0m2 0h0m-3 1h0m2 0h0m2 0h0m-4 1h0m4 0h0m-4 1h0m4 0h0m-4 1h0m4 0h0m4 -4h0m2 0h0m-2 1h0m1 0h0m1 0h0m-1 1h0m-2 1h0m2 0h0m2 0h0m-4 1h0m1 0h0m2 0h0m1 0h0m4 -4h0m2 0h0m-3 1h0m2 0h0m2 0h0m-3 1h0m2 0h0m-2 1h0m2 0h0m-2 1h0m2 0h0m-79 3h0m2 0h0m-2 1h0m2 0h0m-3 1h0m4 0h0m-3 1h0m2 0h0m-1 1h0m5 -4h0m2 0h0m2 0h0m-3 1h0m2 0h0m-2 1h0m1 0h0m1 0h0m-3 1h0m2 0h0m2 0h0m-4 1h0m4 0h0m3 -4h0m4 0h0m-3 1h0m1 0h0m1 0h0m-3 1h0m1 0h0m2 0h0m1 0h0m-2 1h0m-1 1h0m2 0h0m6 -4h0m-1 1h0m1 0h0m1 0h0m-3 1h0m2 0h0m2 0h0m-3 1h0m2 0h0m-1 1h0m5 -4h0m4 0h0m-3 1h0m1 0h0m1 0h0m-2 1h0m2 0h0m-2 1h0m2 0h0m-2 1h0m2 0h0m13 -4h0m-1 1h0m2 0h0m-1 1h0m-2 1h0m2 0h0m2 0h0m-3 1h0m2 0h0m4 -4h0m4 0h0m-3 1h0m2 0h0m-3 1h0m4 0h0m-4 1h0m1 0h0m1 0h0m1 0h0m1 0h0m-4 1h0m4 0h0m4 -4h0m2 0h0m-3 1h0m4 0h0m-4 1h0m2 0h0m2 0h0m-3 1h0m1 0h0m1 0h0m-1 1h0m7 -4h0m-2 1h0m1 0h0m1 0h0m1 0h0m1 0h0m-4 1h0m4 0h0m-3 1h0m2 0h0m-3 1h0m4 0h0m4 -4h0m2 0h0m-1 1h0m-1 1h0m2 0h0m-3 1h0m4 0h0m-3 1h0m1 0h0m1 0h0m-72 3h0m1 0h0m1 0h0m-1 1h0m-1 1h0m2 0h0m-2 1h0m1 0h0m1 0h0m-3 1h0m2 0h0m2 0h0m3 -4h0m4 0h0m-3 1h0m1 0h0m1 0h0m-1 1h0m0 1h0m-1 1h0m1 0h0m1 0h0m5 -4h0m2 0h0m-3 1h0m2 0h0m2 0h0m-4 1h0m1 0h0m2 0h0m1 0h0m-3 1h0m2 0h0m-3 1h0m4 0h0m10 -4h0m4 0h0m-4 1h0m1 0h0m1 0h0m1 0h0m1 0h0m-2 1h0m-1 1h0m2 0h0m-3 1h0m4 0h0m3 -4h0m4 0h0m-4 1h0m4 0h0m-3 1h0m2 0h0m-3 1h0m4 0h0m-4 1h0m1 0h0m1 0h0m1 0h0m1 0h0m4 -4h0m2 0h0m-1 1h0m-2 1h0m1 0h0m2 0h0m1 0h0m-3 1h0m2 0h0m-1 1h0m5 -4h0m4 0h0m-3 1h0m2 0h0m-1 1h0m-1 1h0m1 0h0m1 0h0m-2 1h0m2 0h0m4 -4h0m4 0h0m-3 1h0m1 0h0m1 0h0m-2 1h0m1 0h0m1 0h0m-3 1h0m1 0h0m2 0h0m1 0h0m-4 1h0m2 0h0m2 0h0m11 -4h0m2 0h0m-3 1h0m4 0h0m-4 1h0m1 0h0m2 0h0m1 0h0m-2 1h0m-1 1h0m2 0h0m5 -4h0m2 0h0m-3 1h0m4 0h0m-4 1h0m2 0h0m2 0h0m-3 1h0m2 0h0m-2 1h0m2 0h0"/><path class="k2" d="M15.36 0.36h0m1 0h0m1 0h0m-1 1h0m-1 1h0m2 0h0m-3 1h0m4 0h0m-4 1h0m4 0h0m24 -4h0m2 0h0m2 0h0m-3 1h0m2 0h0m-3 1h0m4 0h0m-3 1h0m1 0h0m1 0h0m-1 1h0m-44 3h0m1 0h0m2 0h0m1 0h0m-3 1h0m2 0h0m-2 1h0m2 0h0m-2 1h0m2 0h0m-3 1h0m1 0h0m1 0h0m1 0h0m1 0h0m24 -4h0m4 0h0m-3 1h0m2 0h0m-2 1h0m2 0h0m-3 1h0m2 0h0m2 0h0m-2 1h0m27 3h0m2 0h0m-2 1h0m2 0h0m-3 1h0m1 0h0m1 0h0m1 0h0m1 0h0m-3 1h0m2 0h0m-1 1h0m14 3h0m0 1h0m-2 1h0m1 0h0m1 0h0m1 0h0m1 0h0m-3 1h0m2 0h0m-1 1h0m-64 3h0m2 0h0m-3 1h0m4 0h0m-3 1h0m1 0h0m1 0h0m-1 1h0m-2 1h0m1 0h0m2 0h0m1 0h0m40 3h0m-1 1h0m2 0h0m-2 1h0m2 0h0m-3 1h0m1 0h0m2 0h0m1 0h0m-2 1h0m-14 3h0m-1 1h0m2 0h0m-1 1h0m-2 1h0m1 0h0m2 0h0m1 0h0m-2 1h0m41 -4h0m2 0h0m-3 1h0m1 0h0m2 0h0m1 0h0m-4 1h0m1 0h0m2 0h0m1 0h0m-3 1h0m2 0h0m-1 1h0m-57 3h0m1 0h0m1 0h0m-1 1h0m-2 1h0m1 0h0m2 0h0m1 0h0m-3 1h0m1 0h0m1 0h0m-1 1h0m42 -4h0m-1 1h0m1 0h0m1 0h0m-2 1h0m2 0h0m-3 1h0m2 0h0m2 0h0m-3 1h0m1 0h0m1 0h0"/></svg>
-            <!-- /THE STILL -->
+        <div class="rc-first">
+          <div class="container">
+            <p class="hero-kicker company-kicker"><span>Seattle,&nbsp;WA</span></p>
+            <h1 class="display-1">Making agentic lifecycles secure <em>from start to settlement.</em></h1>
+            <p class="co-go"><a class="link-arrow" href="#team">Meet the team <svg class="arr arr--down" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true" focusable="false"><path d="M2 8h11M9 4l4 4-4 4"/></svg></a></p>
           </div>
-          <figcaption class="figure-cap company-readout"><span class="fc-t">Narrow agents, one job each</span><span class="fc-h">Illustrative</span><button class="co-replay" type="button" data-co-replay hidden>Replay</button></figcaption>
-        </figure>
+        </div>
+        <div class="rc-foot">
+          <p class="rc-cap"><span class="fc-h">Schematic&nbsp;· Illustrative</span><span class="fc-t">Narrow agents, one job each</span></p>
+          <button class="rc-motion" type="button" aria-pressed="false">Pause motion</button>
+        </div>
       </div>
-    </section>
 
-    <!-- 01 THE STORY -->
-    <section class="section is-paper-2" id="story" data-chapter="The story so far" data-n="01" data-chapter-short="Story so far">
-      <div class="container">
+      <!-- 01 THE STORY -->
+      <section class="section is-dark" id="story" data-chapter="The story so far" data-n="01" data-chapter-short="Story so far">
+        <div class="rc-story">
+          <div class="container">
         <h2 class="display-2 story-h" data-reveal data-split>We chose the <span class="keep"><span class="nowrap">lowest<span class="hy">-</span>risk</span> lifecycle</span> we&nbsp;could&nbsp;find.</h2>
         <p class="ch-line story-line" data-reveal style="--d:60ms"><span class="keep">Finance is the first industry.</span> <span class="keep">Others are on the roadmap.</span></p>
         <ol class="timeline story-reg" role="list" data-reveal style="--d:100ms">
@@ -99,8 +103,10 @@
           <li class="step now"><div class="k">Now</div><h3>Lifecycle&nbsp;01, live on real capital.</h3></li>
           <li class="step is-next"><div class="k">Next</div><h3><a class="story-link" href="research/10-master-and-copy.html">Copy the proven agent, then open the <span class="nowrap">platform.<svg class="arr" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true" focusable="false"><path d="M2 8h11M9 4l4 4-4 4"/></svg></span></a></h3></li>
         </ol>
-      </div>
-    </section>
+          </div>
+        </div>
+      </section>
+    </div>
 
     <!-- 02 FOUR CONSTANTS -->
     <section class="section is-dark grain k-stage" id="constants" data-chapter="How we build" data-n="02">
@@ -197,7 +203,7 @@
   </footer>
 
   <script src="assets/js/site.js" defer></script>
-  <script src="assets/js/company-hero.js" defer></script>
+  <script src="assets/js/room-company.js" defer></script>
   <script src="assets/js/company.js" defer></script>
 </body>
 </html>

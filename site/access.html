@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Request access — OpenEXA</title>
   <meta name="description" content="Request access as an institution bringing a lifecycle, a manager deploying agents on OpenEXA, a partner, or a qualified investor. Onboarding under Reg D 506(c).">
-  <meta name="theme-color" content="#F5F2EC">
+  <meta name="theme-color" content="#0E1512">
   <link rel="canonical" href="https://www.openexa.com/access.html">
   <meta property="og:url" content="https://www.openexa.com/access.html">
   <meta property="og:site_name" content="OpenEXA">
@@ -33,12 +33,14 @@
   <link rel="preload" href="assets/fonts/instrument-serif-400-latin.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="assets/css/site.css">
   <link rel="stylesheet" href="assets/css/company.css">
+  <link rel="stylesheet" href="assets/css/room-company.css">
+  <script src="assets/js/turn.js" defer blocking="render"></script>
   <script type="application/ld+json" id="ld-page">{"@context":"https://schema.org","@graph":[{"@type":"ContactPage","@id":"https://www.openexa.com/access.html#webpage","url":"https://www.openexa.com/access.html","name":"Request access — OpenEXA","description":"Request access as an institution bringing a lifecycle, a manager deploying agents on OpenEXA, a partner, or a qualified investor. Onboarding under Reg D 506(c).","isPartOf":{"@type":"WebSite","@id":"https://www.openexa.com/#website","name":"OpenEXA","url":"https://www.openexa.com/"},"primaryImageOfPage":"https://www.openexa.com/assets/img/og/access.jpg","inLanguage":"en"},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"OpenEXA","item":"https://www.openexa.com/"},{"@type":"ListItem","position":2,"name":"Request access","item":"https://www.openexa.com/access.html"}]}]}</script>
 </head>
-<body data-page="access" data-contact="ajit@openexa.com">
+<body data-page="access" data-nav="dark-start" data-contact="ajit@openexa.com">
   <a class="skip" href="#main">Skip to content</a>
 
-  <header class="nav nav--solid">
+  <header class="nav">
     <div class="container">
       <a class="brand" href="index.html" aria-label="OpenEXA, home"><i class="mark"></i>OpenEXA</a>
       <nav class="nav-links" aria-label="Primary">
@@ -70,9 +72,26 @@
 
   <main id="main">
 
+    <!-- THE ROOM: the hall's green-lit door, close; the slip before it answers the form's own states (room-company.js).
+         rc-hold: the door stays behind the form and leaves with the form's end (17 Dec, r2) -->
+    <div class="rc-hold">
+    <div class="rc is-dark" data-room="access" data-room-until=".access-next">
+      <div class="rc-stage">
+        <div class="rc-view" aria-hidden="true">
+          <picture><source media="(max-width: 760px)" srcset="assets/room-company/access-0-p.webp"><img class="rc-poster" src="assets/room-company/access-0.webp" alt="" width="1600" height="1000" fetchpriority="high" decoding="async"></picture>
+          <canvas class="rc-cv"></canvas>
+        </div>
+        <div class="container rc-head"><h1 class="display-1 access-h1"><span class="keep">Request</span> <span class="keep">access.</span></h1></div>
+        <p class="rc-tag" aria-hidden="true"><b>Draft</b><i>Not sent</i></p>
+        <div class="rc-foot">
+          <p class="rc-cap"><span class="fc-h">Schematic&nbsp;· Illustrative</span></p>
+          <button class="rc-motion" type="button" aria-pressed="false">Pause motion</button>
+        </div>
+      </div>
+    </div>
+
     <section class="page-hero access-hero">
       <div class="container access-grid">
-        <h1 class="display-1 access-h1" data-reveal style="--d:60ms"><span class="keep">Request</span> <span class="keep">access.</span></h1>
         <div class="access-form">
           <form class="form" data-access data-reveal style="--d:80ms" aria-label="Request access to OpenEXA">
             <div class="f">
@@ -143,6 +162,7 @@ Please reply to <span class="slot" data-slot="email">your work email</span>.
         </div>
       </div>
     </section>
+    </div>
 
     <section class="section is-paper-2 section--tight access-next">
       <div class="container">
@@ -179,5 +199,6 @@ Please reply to <span class="slot" data-slot="email">your work email</span>.
 
   <script src="assets/js/site.js" defer></script>
   <script src="assets/js/access.js" defer></script>
+  <script src="assets/js/room-company.js" defer></script>
 </body>
 </html>

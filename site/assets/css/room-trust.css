@@ -1,0 +1,117 @@
+/* OpenEXA: Trust's room (trust.html only): the Council chamber behind the first screen and the ledger (assets/js/room-trust.js).
+   Without script or WebGL the first screen stands on the chamber's still and the ledger is the dark section it was.
+   Every rule is scoped to body[data-page="trust"]. */
+
+/* ---- the first screen: the words stand in the room, left of the ring */
+body[data-page="trust"] .rt { position: relative; isolation: isolate; padding: 0; border-bottom: 0; background: #050807; color: var(--paper); }
+body[data-page="trust"] .rt-stage { position: absolute; inset: 0; z-index: -1; overflow: hidden; background: #050807; }
+body[data-page="trust"] .rt-poster { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+/* the still (no script, no WebGL, before the room draws): it stands back behind the words */
+body[data-page="trust"] .rt-stage::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(90deg, rgba(4, 7, 6, .82), rgba(4, 7, 6, .3) 46%, rgba(4, 7, 6, 0) 62%), linear-gradient(180deg, rgba(4, 7, 6, .7), rgba(4, 7, 6, 0) 16%); }
+body[data-page="trust"] .rt-cv { position: absolute; inset: 0; display: none; width: 100%; height: 100%; opacity: 0; transition: opacity .9s var(--ease-out); }
+body[data-page="trust"] .rt-tag { display: none; }
+body[data-page="trust"] .rt-first { display: grid; align-items: center; min-height: 100svh; padding-block: calc(var(--nav-h) + clamp(1.5rem, 5vh, 4rem)) clamp(3.5rem, 8vh, 5rem); }
+body[data-page="trust"] .rt .hero-copy { min-width: 0; max-width: min(47rem, 54%); }
+body[data-page="trust"] .rt h1 { margin-top: 0; max-width: 17ch; font-size: var(--h1-plate); text-shadow: 0 0 2rem rgba(4, 7, 6, .5); }
+body[data-page="trust"] .rt .lede { max-width: 30rem; color: rgba(245, 242, 236, .86); }
+body[data-page="trust"] .rt .tr-go .link-arrow { color: var(--paper); }
+/* the path the live page's plate drew (Signals, Council, Settled / Rejected · logged, Records hash-chained): a key in the
+   foot's own type, between the lede and the link (round 2: the jury missed it on the first screen) */
+body[data-page="trust"] .rt-key { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 0; max-width: 36rem; margin: 1.5rem 0 0; font: 400 var(--fs-label)/1.2 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: rgba(245, 242, 236, .74); }
+body[data-page="trust"] .rt-key > span { display: inline-flex; align-items: center; white-space: nowrap; }
+body[data-page="trust"] .rt-key > span + span::before { content: "\2192"; margin: 0 .625rem; color: rgba(245, 242, 236, .46); letter-spacing: 0; }
+body[data-page="trust"] .rt-key b { font-weight: 400; color: var(--signal-bright); }
+body[data-page="trust"] .rt-key s { margin: 0 .5rem; text-decoration: none; color: rgba(245, 242, 236, .46); }
+body[data-page="trust"] .rt-key em { font-style: normal; color: #F08478; }
+body[data-page="trust"] .rt-key + .tr-go { margin-top: 1.25rem; }
+@media (forced-colors: active) { body[data-page="trust"] .rt-key, body[data-page="trust"] .rt-key :is(b, em) { color: CanvasText; } }
+body[data-page="trust"] .rt-foot { display: flex; align-items: center; justify-content: space-between; gap: 1rem; position: absolute; left: var(--gutter); right: var(--gutter); bottom: clamp(.75rem, 2.2vh, 1.25rem); margin: 0; font: 400 var(--fs-label)/1 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: rgba(245, 242, 236, .82); }
+body[data-page="trust"] :is(.rt-sch, .rt-motion) { padding: .375rem .625rem; margin: 0 -.625rem; border-radius: var(--r); background: rgba(4, 7, 6, .78); }
+body[data-page="trust"] .rt-motion { min-height: 2rem; border: 0; font: inherit; letter-spacing: inherit; text-transform: inherit; color: rgba(245, 242, 236, .86); text-decoration: underline dotted; text-decoration-thickness: var(--hair); text-underline-offset: .3em; cursor: pointer; }
+body[data-page="trust"] .rt-motion[hidden] { display: none; }
+@media (hover: hover) { body[data-page="trust"] .rt-motion:hover { color: var(--paper); } }
+body[data-page="trust"] .rt-motion:focus-visible { outline: calc(2 * var(--hair)) solid var(--signal-bright); outline-offset: .125rem; }
+/* the record's band above the instrument: the room shows through it (the stage is behind the ledger). Its place, and the
+   walk after the first screen, are in the layout from the first paint wherever the room can run (scripting on, a window
+   tall enough, no forced colours), so nothing moves when the room goes live; .rt-off on the root (the room cannot
+   start: no WebGL, the script did not arrive) gives both back. */
+body[data-page="trust"] .rt-band { display: none; position: relative; height: clamp(11.5rem, 30vh, 17.5rem); margin-top: clamp(1.25rem, 3vh, 2.25rem); }
+/* whole pixels: what stands below the room keeps its place on the pixel grid (a walk of 506.4 px set every line of the
+   page below it between two rows of pixels; verify_v9 plate_scenes saw it at 390 x 844) */
+@supports (height: round(1vh, 1px)) { body[data-page="trust"] .rt-band { height: round(clamp(11.5rem, 30vh, 17.5rem), 1px); margin-top: round(clamp(1.25rem, 3vh, 2.25rem), 1px); } }
+body[data-page="trust"] .rt-band .rt-foot { left: 0; right: 0; bottom: auto; top: .625rem; visibility: hidden; }
+:root.rt-live body[data-page="trust"] .rt-band .rt-foot { visibility: visible; }
+@media (scripting: enabled) and (min-height: 420px) {
+  :root:not(.rt-off) body[data-page="trust"] .rt-band { display: block; }
+}
+@media (scripting: enabled) and (min-height: 420px) and (prefers-reduced-motion: no-preference) {
+  :root:not(.rt-off) body[data-page="trust"] .rt { padding-bottom: 60svh; padding-bottom: round(60svh, 1px); }   /* the walk: the camera goes along the record before the ledger (not with reduced motion: no travel, no empty stretch) */
+  :root:not(.rt-off) body[data-page="trust"] .rt-stage { inset: 0 0 auto 0; height: 100svh; }
+  :root:not(.rt-off) body[data-page="trust"] .rt > .rt-foot { bottom: auto; top: calc(100svh - 2.75rem); }
+}
+:root.rt-live body[data-page="trust"] .rt-band { display: block; }
+
+/* ---- live: the stage is the window's whole height, held behind the first screen and the ledger */
+:root.rt-live body[data-page="trust"] .rt-stage { position: fixed; inset: 0 0 auto 0; height: 100lvh; }
+:root.rt-live body[data-page="trust"] .rt-cv { display: block; }
+:root.rt-live body[data-page="trust"] .rt.is-on .rt-cv { opacity: 1; }
+:root.rt-live body[data-page="trust"] .rt.is-on .rt-stage::after { content: none; }
+:root.rt-live body[data-page="trust"] .rt.is-on .rt-poster { visibility: hidden; }
+:root.rt-live body[data-page="trust"] .rt.is-calm .rt-cv { transition-duration: .26s; }
+/* everything after the first screen lies over the stage; only the ledger lets it through */
+body[data-page="trust"] main > :not(.rt), body[data-page="trust"] .footer { position: relative; z-index: 1; }
+body[data-page="trust"] main > .section:not(.is-dark, .is-paper-2) { background: var(--paper); }
+:root.rt-live body[data-page="trust"] .tr-ledger { overflow-x: clip; background: linear-gradient(180deg, transparent var(--rt-ink, 100%), var(--ink) var(--rt-ink, 100%)); }   /* the room shows above the band and in it; from the band's foot down the ledger stands on its own ink, as live, and meets the paper as every dark section does (--rt-ink: room-trust.js) */
+:root.rt-live body[data-page="trust"] .rt-band::after { content: ""; position: absolute; left: calc(50% - 50vw); right: calc(50% - 50vw); bottom: 0; height: var(--hair); background: rgba(123, 227, 180, .32); pointer-events: none; }   /* the room ends on a line, as the Home's last station does */
+body[data-page="trust"] .footer { background: var(--paper); }
+/* the hand-over: the instrument ends inside its own ink with a section's opening measure below it, so the cut to the
+   paper ("Limits are enforced below the boundary.") stands clear of the record (round 1: 72 px, abrupt) */
+body[data-page="trust"] .tr-ledger { padding-bottom: var(--sec-close); }
+:root.rt-live body[data-page="trust"] .tr-ledger .ch-head { text-shadow: 0 0 1.5rem rgba(4, 7, 6, .7); }
+/* the first screen's foot stays at the window's foot while the room is the picture, and leaves when the band's own arrives */
+:root.rt-live body[data-page="trust"] .rt > .rt-foot { position: fixed; top: auto; bottom: clamp(.75rem, 2.2vh, 1.25rem); z-index: 2; opacity: 0; visibility: hidden; transition: opacity .3s var(--ease-out), visibility 0s .3s; }
+@media (min-width: 760.02px) { :root.rt-live body[data-page="trust"] .rt > .rt-foot { justify-content: flex-end; gap: 2rem; } }   /* on the right: the ledger's heading comes up on the left */
+:root.rt-live.rt-foot-on body[data-page="trust"] .rt > .rt-foot { opacity: 1; visibility: visible; transition: opacity .3s var(--ease-out); }
+:root.rt-live body[data-page="trust"] .tr-lt { background: #0E1512; }
+/* a record that fails reads in the room's brighter red, its new hash too (round 2: the jury found faint red on brown hard to compare) */
+body[data-page="trust"] .tr-lt .lt-rec.is-broken :is(.lt-ev, .lt-sub, .lt-id, .lt-lc, .lt-now) { color: #F08478; }
+/* words that ride on things in the picture */
+:root.rt-live body[data-page="trust"] .rt.is-on .rt-tag { display: flex; align-items: center; gap: .625rem; position: absolute; left: 0; top: 0; height: 1.875rem; padding: 0 .75rem; border-radius: var(--r); background: rgba(4, 7, 6, .86); box-shadow: 0 0 0 var(--hair) rgba(245, 242, 236, .3); font: 500 .875rem/1 var(--mono); letter-spacing: .06em; text-transform: uppercase; white-space: nowrap; color: var(--paper); opacity: 0; pointer-events: none; transition: opacity .25s linear; will-change: transform; }
+body[data-page="trust"] .rt-tag i { font-style: normal; color: rgba(245, 242, 236, .86); }
+body[data-page="trust"] .rt-tag::before { content: ""; position: absolute; right: 100%; top: 50%; width: 1rem; height: var(--hair); background: currentColor; opacity: .75; }
+body[data-page="trust"] .rt-tag--r { box-shadow: 0 0 0 var(--hair) rgba(240, 132, 120, .7); } body[data-page="trust"] .rt-tag--r i { color: #F08478; }
+body[data-page="trust"] .rt-tag--c::before { content: none; }
+:root.rt-live body[data-page="trust"] .rt.is-on .rt-tag--c { transition: none; }   /* the break's label comes and goes with the instrument's own status line, in the same frame */
+body[data-page="trust"] .rt-tag.is-ok { box-shadow: 0 0 0 var(--hair) rgba(123, 227, 180, .6); } body[data-page="trust"] .rt-tag.is-ok i { color: var(--signal-bright); }
+/* the page's bar over the room: the room's ink, a hairline under it */
+:root.rt-over body[data-page="trust"] .nav:not(.nav--menu) { background: #040706; border-bottom-color: rgba(245, 242, 236, .1); color: var(--paper); --accent: var(--signal-bright); }   /* opaque: the first screen's words scroll under it (a fading bar let them show through: round 2) */
+:root.rt-over body[data-page="trust"] .nav .brand .mark { color: var(--paper); }
+:root.rt-over body[data-page="trust"] .nav .btn { --btn-bg: var(--paper); --btn-fg: var(--ink); --btn-line: var(--signal); }
+
+/* ---- narrow and portrait: the picture stands over the words */
+@media (max-width: 760px), (orientation: portrait) and (max-width: 1100px) {
+  body[data-page="trust"] .rt-first { align-items: end; padding-bottom: clamp(3.75rem, 9vh, 5.5rem); }
+  body[data-page="trust"] .rt .hero-copy { max-width: 40rem; }
+  body[data-page="trust"] .rt-stage::after { background: linear-gradient(0deg, rgba(4, 7, 6, .94), rgba(4, 7, 6, .7) 38%, rgba(4, 7, 6, 0) 62%), linear-gradient(180deg, rgba(4, 7, 6, .7), rgba(4, 7, 6, 0) 14%); }
+  body[data-page="trust"] .rt-band { height: clamp(9.5rem, 26vh, 14rem); }
+  @supports (height: round(1vh, 1px)) { body[data-page="trust"] .rt-band { height: round(clamp(9.5rem, 26vh, 14rem), 1px); } }
+  :root.rt-live body[data-page="trust"] .rt > .rt-foot :is(.rt-sch, .rt-motion) { background: rgba(4, 7, 6, .94); }
+  :root.rt-live body[data-page="trust"] .rt.is-on .rt-tag { height: 1.75rem; padding: 0 .625rem; font-size: .75rem; letter-spacing: .05em; }
+  :root.rt-live body[data-page="trust"] .rt.is-on .rt-tag--c { max-width: calc(100vw - 1.25rem); font-size: .6875rem; letter-spacing: .02em; }
+}
+@media (max-width: 600px) {
+  body[data-page="trust"] .rt h1 { font-size: clamp(2.375rem, 11.4vw, 3.25rem); }
+  body[data-page="trust"] .rt .lede { min-height: 0; }
+}
+@media (max-width: 360px) { body[data-page="trust"] .rt-foot { letter-spacing: .02em; } body[data-page="trust"] .rt-foot > * { white-space: nowrap; } }   /* 320: each on one line */
+@media (max-height: 620px) and (max-width: 600px) { body[data-page="trust"] .rt h1 { font-size: clamp(2rem, 9.6vw, 2.5rem); } }
+
+/* ---- forced colours: the room is decoration; the words stand on the system's canvas */
+@media (forced-colors: active) {
+  body[data-page="trust"] .rt-stage { display: none; }
+  body[data-page="trust"] .rt, :root.rt-live body[data-page="trust"] .tr-ledger { background: Canvas; color: CanvasText; }
+  body[data-page="trust"] .rt-band { display: none !important; }
+  body[data-page="trust"] .rt { padding-bottom: 0 !important; }
+  body[data-page="trust"] .rt-foot { display: none; }
+}
+@media print { body[data-page="trust"] .rt-stage, body[data-page="trust"] .rt-foot, body[data-page="trust"] .rt-band { display: none !important; } body[data-page="trust"] .rt { background: none; color: inherit; } body[data-page="trust"] .rt-first { min-height: 0; } }

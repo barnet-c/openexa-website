@@ -5,7 +5,7 @@
   const T = root && root.oxaTrace;
   if (!T) return;
   const { X, recs, els, track, view, ui, F } = T;
-  const canEdit = !!ui.edit && !!F.ev && !!F.d, cue = root.querySelector('[data-lt-enter]');
+  const canEdit = !!ui.edit && !!F.ev && !!F.d, cue = root.querySelector('[data-lt-enter]'), band = document.querySelector('.rt-band');
 
   const ORIG = new Map();
   const orig = () => { if (!ORIG.size && recs.length) recs.forEach(r => ORIG.set(r.seq, { ev: r.ev, sub: r.sub, d: r.d, lc: r.lc })); return ORIG; };
@@ -103,8 +103,9 @@
     glideRaf = requestAnimationFrame(step);
   }
 
+  const folded = () => !!more && more.getClientRects().length > 0 && !root.classList.contains('is-open');   // a phone's list showing its first four
   function verify() {
-    unfold(true);
+    if (!folded()) unfold(true);                                    // a phone keeps its first four and the inspector together; the room's band shows all nine (round 2: the jury lost sight of the change)
     if (T.sel !== null) { T.sel = null; T.markSel(); }
     T.following = false; T.inspect();
     armed = null; pending = false; tabs();
@@ -201,8 +202,9 @@
   function place(field) {
     const bar = parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) || 0, pad = 12, vh = window.innerHeight;
     const c = (ui.ctrl || root).getBoundingClientRect(), f = field ? (cue && !cue.hidden ? cue : F.d).getBoundingClientRect() : c;
-    if (c.top >= bar + pad && f.bottom <= vh - pad) return;
-    let dy = c.top - bar - pad;
+    const top = band && band.getClientRects().length ? band.getBoundingClientRect().top : c.top;   // the live room: the record's band above the instrument stays in view with it
+    if (top >= bar + pad && f.bottom <= vh - pad) return;
+    let dy = top - bar - pad;
     if (field && f.bottom - dy > vh - pad) dy = f.bottom - (vh - pad);
     if (Math.abs(dy) > 1) window.scrollBy({ top: dy, behavior: T.reduced ? 'auto' : 'smooth' });
   }
@@ -249,10 +251,12 @@
       });
     });
     ui.edit.addEventListener('click', () => {
-      T.mount(); unfold(true);
+      T.mount();
       let li = T.sel !== null ? els.get(T.sel) : null;
       if (!li) { const r = recs.find(x => /^REJECTED/.test(x.ev)) || recs[0]; li = r ? els.get(r.seq) : null; }
       if (!li) return;
+      if (more && more.getClientRects().length) { unfold(false); if (!li.getClientRects().length) unfold(true); }   // a phone: the record being changed stays among the first four, next to its editor (round 2: a replay left all nine open and the editor lost sight of it)
+      else unfold(true);
       orig();
       armed = +li.dataset.seq;
       T.select(li, false, true); tabs();
@@ -278,7 +282,7 @@
       if (location.hash !== a.hash) history.pushState(null, '', a.hash);
       ui.edit.focus({ preventScroll: true });
       const still = T.reduced;
-      root.scrollIntoView({ block: 'start', behavior: still ? 'auto' : 'smooth' });
+      (band && band.getClientRects().length ? band : root).scrollIntoView({ block: 'start', behavior: still ? 'auto' : 'smooth' });
       let done = false;
       const go = () => { if (done) return; done = true; window.removeEventListener('scrollend', go); ui.edit.click(); };
       if (still || !('onscrollend' in window)) setTimeout(go, still ? 0 : 700);
@@ -288,11 +292,30 @@
   if (ui.ctrl) ui.ctrl.hidden = false;
 })();
 
-/* hc30r (PROOF-2, on system's SYS-2): reached by a page turn the hero plate arrives whole, so its act (a proposal passes
-   the Council and settles) runs once when the turn has landed (OXA.actOnce: in view, never under reduced motion);
-   proof.css .is-act. A direct load plays the act in the plate's entrance, as before */
+/* the Council chamber (assets/js/room-trust.js, a module with three.js behind it; 17 Dec 2026, in place of the hero plate
+   and its act): asked for only after the page's load, in an idle moment, so the first screen is the room's still until
+   the room draws, and the room never competes with the first screen for the main thread. The layout keeps the room's
+   two stretches (the walk after the first screen, the record's band) from the first paint; where the room cannot start
+   (a window too short for a stage, forced colours, no WebGL 2, the module did not arrive or did not draw in twelve
+   seconds) .rt-off on the root gives them back, the still stays and the ledger is the section it was. */
 (function () {
   'use strict';
-  const plate = document.querySelector('.hero-plate--council'), O = window.OXA;
-  if (plate && O && O.byTurn && O.actOnce) O.actOnce(plate, () => plate.classList.add('is-act'), { delay: 900 });
+  const w = document.querySelector('[data-room-trust]'), root = document.documentElement;
+  if (!w) return;
+  let asked = false;
+  const quit = () => { w.classList.add('is-off'); root.classList.remove('rt-live', 'rt-over', 'rt-foot-on'); root.classList.add('rt-off'); };
+  const can = () => { try { return !!document.createElement('canvas').getContext('webgl2'); } catch (e) { return false; } };
+  if (!matchMedia('(min-height: 420px)').matches || matchMedia('(forced-colors: active)').matches) { quit(); return; }
+  const load = () => {
+    if (asked) return; asked = true;
+    if (!can()) { quit(); return; }
+    const at = p => new URL(p, document.baseURI).href;   // by the page's address: the deployed copy serves this script from /assets/v/<hash>/js/
+    const add = () => { const s = document.createElement('script'); s.type = 'module'; s.src = at('assets/js/room-trust.js'); s.addEventListener('error', quit); document.head.appendChild(s); };
+    // the library is two files; evaluating the first on its own keeps each start-up task short
+    import(at('assets/vendor/three/three.core.min.js')).then(() => setTimeout(add, 0), add);
+    setTimeout(() => { if (!root.classList.contains('rt-live')) quit(); }, 12000);
+  };
+  const idle = () => (window.requestIdleCallback ? requestIdleCallback(() => load(), { timeout: 1500 }) : setTimeout(load, 200));
+  if (document.readyState === 'complete') setTimeout(idle, 350); else addEventListener('load', () => setTimeout(idle, 350), { once: true });
+  setTimeout(load, 6000);
 })();

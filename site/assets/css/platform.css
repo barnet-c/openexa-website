@@ -356,6 +356,9 @@ body[data-page="lifecycles"] .desk-head { z-index: 3; background: var(--desk-bg)
   body[data-page="lifecycles"] .desk-head { position: sticky; top: var(--nav-h); }
 
   body[data-page="lifecycles"] .desk-head ~ * :is(a, button, input, [tabindex]) { scroll-margin-top: calc(var(--dh) + .75rem); }
+  /* the browser brings a focused control out from under the head at once: with the site's smooth scroll the control sat
+     wholly under the head until the glide ended (up to a second where frames are slow: CI's software renderer, tab_walk) */
+  html:has(> body[data-page="lifecycles"] .desk :focus-visible) { scroll-behavior: auto; }
 }
 
 @media (max-height: 520.98px) and (min-width: 540px) {
