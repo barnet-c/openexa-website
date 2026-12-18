@@ -5294,6 +5294,12 @@ LR_STATE = r"""(() => { const r = document.querySelector('[data-room]'), l = win
     h1: (r.querySelector('h1') || r).textContent.replace(/\s+/g, ' ').trim() }; })()"""
 LR_READY = "(() => !!(window.__lr && window.__lr.ready))()"   # every texture, mesh and font the room asked for has arrived
 LR_SETTLED = "(() => { const r = document.querySelector('[data-room]'); return !!r && ((r.classList.contains('is-live') && r.classList.contains('is-on')) || r.classList.contains('is-off')); })()"
+# scrolls to the footer and answers with the room's frame counter at the moment the room is told that it has left the
+# screen (-1 if nobody is told within `ms`). The room hears it from its IntersectionObserver (room-lifecycles.js,
+# rootMargin '80px'); this one watches the same element with the same margin, and one task tells every observer of a document.
+LR_LEFT = """(ms) => new Promise((res) => { const io = new IntersectionObserver((es) => { if (es[es.length - 1].isIntersecting) return; io.disconnect(); res(window.__lr.frames); }, { rootMargin: '80px' });
+  io.observe(document.querySelector('[data-room]')); setTimeout(() => { io.disconnect(); res(-1); }, ms);
+  scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' }); })"""
 
 
 @check
@@ -5308,8 +5314,9 @@ async def lc_hero_once(b):
     cleanly (.is-off: the ordinary section over its poster; a renderer too slow to start in nine seconds, as CI's may
     be), never neither and never both. Live: the rail's six buttons take the reader to the gates 01 -> 06 in order,
     each lighting its own number and showing its own gate's words and no other's, and (round 2, one story per frame)
-    in the picture that gate alone is lit and the label on the action, when shown, names it; no frame is drawn while
-    the room is off screen. Live on a GPU (--gpu; the room must not be calm there): 'Pause motion' is shown and is the visitor's
+    in the picture that gate alone is lit and the label on the action, when shown, names it; no frame is drawn once
+    the room has been told that it is off screen (its IntersectionObserver's notice, which follows the frame that
+    carries the scroll). Live on a GPU (--gpu; the room must not be calm there): 'Pause motion' is shown and is the visitor's
     hand: it reads 'Play motion' and no frame is drawn in 1.5 s at rest, and 'Play motion' starts the clock again.
     Live in software (CI's SwiftShader): the room may judge its renderer too slow for travel and stand calm (.is-calm:
     one still per station, as under reduced motion); then it shows no motion control and draws no frame in 1.5 s at
@@ -5363,9 +5370,15 @@ async def lc_hero_once(b):
             await pg.click(".lr-motion", timeout=lim(8000)); await pg.wait_for_timeout(lim(1200)); p2 = await pg.evaluate(LR_STATE)
             if p2["motion"] != "Pause motion" or p2["frames"] <= p1["frames"]: bad.append(f"1440: after 'Play motion' the control reads {p2['motion']!r} and {p2['frames'] - p1['frames']} frame(s) were drawn")
             paused = p1["frames"] - p0["frames"]
-        await pg.evaluate("scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' })"); await pg.wait_for_timeout(lim(800))
-        o0 = (await pg.evaluate(LR_STATE))["frames"]; await pg.wait_for_timeout(1500); o1 = (await pg.evaluate(LR_STATE))["frames"]
-        if o1 != o0: bad.append(f"1440: {o1 - o0} frame(s) were drawn in 1.5 s with the room off screen")
+        # Off screen: the room is told by its IntersectionObserver, and the browser delivers that notice after the animation
+        # frame that carries the scroll (on a busy main thread, one frame later still). Until then the loop cannot know, and
+        # a frame asked for while the room was on screen may still be drawn. This count used to start a fixed 0.8 s after
+        # the scroll; under software GL that frame can come later than that (measured at 1.1 s), and CI counted it in 2 runs
+        # of 3. The count starts at the notice itself now (LR_LEFT), and from there not one frame may be drawn.
+        o0 = await pg.evaluate(LR_LEFT, lim(8000))
+        if o0 < 0: bad.append("1440: 8 s after the scroll to the footer no IntersectionObserver has been told that the room is off screen"); o0 = (await pg.evaluate(LR_STATE))["frames"]
+        await pg.wait_for_timeout(1500); o1 = (await pg.evaluate(LR_STATE))["frames"]
+        if o1 != o0: bad.append(f"1440: {o1 - o0} frame(s) were drawn in 1.5 s after the room was told that it is off screen")
         notes.append(f"{'live and calm (software rendering)' if soft else 'live'}: {f1 - f0} frames in 1.5 s, gates {' '.join(x[0] if x else '-' for x in seen)}, paused {paused}, off screen {o1 - o0}")
     await ctx.close()
     ctx, pg = await open_page(b, "lifecycles.html", 1440, 900, reduced=True)
