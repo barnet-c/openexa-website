@@ -365,11 +365,12 @@ body[data-page="home"] .nw-layers { max-width: 62ch; margin-top: clamp(2rem, 5vh
     body[data-page="home"] .nw:not(.is-off) .nw-p { margin-top: .875rem; font-size: 1rem; }
     body[data-page="home"] .nw:not(.is-off) .nw-lay { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: .875rem; margin-top: 1rem; font-size: .6875rem; letter-spacing: 0; }
     body[data-page="home"] .nw-lay ol { display: block; } body[data-page="home"] .nw-lay ol + ol { padding-left: .875rem; } body[data-page="home"] .nw-lay li b { margin-right: .375rem; }
-    @media (max-width: 379px) {
-      body[data-page="home"] .nw-lay li { white-space: normal; overflow-wrap: anywhere; }
-      body[data-page="home"] .nw-lay li:not(.nw-lay-h) { display: flex; }
-      body[data-page="home"] .nw-lay li b { flex: none; white-space: nowrap; margin-right: .25rem; }
-    }
+    /* A name too wide for its column takes a second line at every phone width: a renderer that sets letters on whole
+       pixels needs 174 px for "03 Domain-specific agents" in a 168 px column (11 px Plex Mono, 7 px a letter). */
+    body[data-page="home"] .nw-lay li { white-space: normal; overflow-wrap: anywhere; }
+    body[data-page="home"] .nw-lay li:not(.nw-lay-h) { display: flex; }
+    body[data-page="home"] .nw-lay li b { flex: none; white-space: nowrap; }
+    @media (max-width: 379px) { body[data-page="home"] .nw-lay li b { margin-right: .25rem; } }
     body[data-page="home"] .nw.is-on .nw-tag { height: 1.75rem; padding: 0 .625rem; font-size: .75rem; letter-spacing: .05em; }
     body[data-page="home"] .nw.is-on .nw-rail { top: calc(var(--nav-h) + .5rem); right: auto; left: calc(var(--gutter) - .5rem); translate: none; grid-auto-flow: column; }
     body[data-page="home"] .nw-rail button { flex-direction: row-reverse; min-width: 2.5rem; padding: 0 .375rem; }
