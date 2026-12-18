@@ -8,9 +8,8 @@ name: Checks
 # (fail-fast: false). They start with the static job rather than after it, so one run reports every failing check and
 # takes as long as its slowest shard. The static job checks that every verify_v9 check sits in exactly one shard
 # (verify_v9.py --shards).
-# 15 Dec 2026: Home's WebGL overture left the site, and its three shards (overture, overture-phones, overture-rest) went
-# with it. Home's security drawing (boundary.js) has the shard `drawing`; `home_first_paint` and `boundary_net` stand in
-# the `home` shard where `loader` and `overture_net` stood.
+# 17 Dec 2026: the Home room's scroll, controls, stills, rendering and fit share the drawing shard.
+# The home shard checks first paint and the fallback when the room module is unavailable.
 # v2x (30 Oct): the static job also runs the placeholder check and probes routes, redirects and the security headers
 # against tools/serve.py (Azure's config applied), so a header or redirect regression fails without a browser.
 # To reproduce a shard on a PC, under CI's conditions (software GL, a slow CPU):
@@ -80,9 +79,9 @@ jobs:
           - shard: pages
             only: pages,no_js,no_webgl,faux_bold,tables_phone,reflow_400,print_home,lede_line_ends,home_standins,ui_weight
           - shard: home
-            only: home,interior,resolution,phone,reduced_motion,home_first_paint,proof_entrance,boundary_net
+            only: home,interior,resolution,phone,reduced_motion,home_first_paint,proof_entrance,room_network
           - shard: drawing
-            only: boundary_steps,boundary_controls,boundary_reduced,boundary_canvas,boundary_fit,home_no_hscroll
+            only: room_steps,room_controls,room_reduced,room_canvas,room_fit,home_no_hscroll
           - shard: swarm
             only: swarm_rate,swarm_trace_to_ledger,platform_trace,platform_lab,lab_hold,lab_act,pipeline_once,halt_toggle,lab_copy
           - shard: ledger

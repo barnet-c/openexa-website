@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Trust &amp; governance — OpenEXA · The trust layer for agentic lifecycles</title>
   <meta name="description" content="Agents propose; the Execution Council approves or rejects every proposal against your policy. Scoped, revocable permissions; a hash-chained, append-only ledger.">
-  <meta name="theme-color" content="#F5F2EC">
+  <meta name="theme-color" content="#0E1512">
   <link rel="canonical" href="https://www.openexa.com/trust.html">
   <meta property="og:url" content="https://www.openexa.com/trust.html">
   <meta property="og:site_name" content="OpenEXA">
@@ -13,7 +13,7 @@
   <meta property="og:title" content="Trust &amp; governance — OpenEXA · The trust layer for agentic lifecycles">
   <meta property="og:description" content="Agents propose; the Execution Council approves or rejects every proposal against your policy. Scoped, revocable permissions; a hash-chained, append-only ledger.">
   <meta property="og:image" content="https://www.openexa.com/assets/img/og/trust.jpg">
-  <meta property="og:image:alt" content="Nothing clears settlement without governance and security. Beside it, the page’s plate: the Council over the record: a proposal passes and settles; a rejected one is logged. Schematic.">
+  <meta property="og:image:alt" content="Nothing clears settlement without governance and security. Beside it, a picture of the page’s room: the Council’s brass ring around a green door, a row of engraved record slabs before it on one line, mirrored in the dark floor. Schematic, illustrative.">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta property="og:locale" content="en_US">
@@ -21,25 +21,28 @@
   <meta name="twitter:title" content="Trust &amp; governance — OpenEXA · The trust layer for agentic lifecycles">
   <meta name="twitter:description" content="Agents propose; the Execution Council approves or rejects every proposal against your policy. Scoped, revocable permissions; a hash-chained, append-only ledger.">
   <meta name="twitter:image" content="https://www.openexa.com/assets/img/og/trust.jpg">
-  <meta name="twitter:image:alt" content="Nothing clears settlement without governance and security. Beside it, the page’s plate: the Council over the record: a proposal passes and settles; a rejected one is logged. Schematic.">
+  <meta name="twitter:image:alt" content="Nothing clears settlement without governance and security. Beside it, a picture of the page’s room: the Council’s brass ring around a green door, a row of engraved record slabs before it on one line, mirrored in the dark floor. Schematic, illustrative.">
   <meta name="robots" content="max-image-preview:large">
   <link rel="alternate" type="application/atom+xml" title="OpenEXA Blog" href="/blog/feed.xml">
   <link rel="alternate" type="application/atom+xml" title="OpenEXA Research" href="/research/feed.xml">
   <link rel="apple-touch-icon" href="assets/img/apple-touch-icon.png">
   <link rel="manifest" href="site.webmanifest">
   <link rel="icon" type="image/svg+xml" href="assets/img/favicon.svg">
+  <link rel="preload" href="assets/js/afterpaint.js" as="script">
   <link rel="preload" href="assets/fonts/newsreader-var-latin.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="assets/fonts/ibm-plex-sans-var-latin.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="assets/fonts/instrument-serif-400-latin.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="assets/css/site.css">
   <link rel="stylesheet" href="assets/css/ledger.css">
   <link rel="stylesheet" href="assets/css/proof.css">
+  <link rel="stylesheet" href="assets/css/room-trust.css">
+  <script src="assets/js/turn.js" defer blocking="render"></script>
   <script type="application/ld+json" id="ld-page">{"@context":"https://schema.org","@graph":[{"@type":"WebPage","@id":"https://www.openexa.com/trust.html#webpage","url":"https://www.openexa.com/trust.html","name":"Trust & governance — OpenEXA · The trust layer for agentic lifecycles","description":"Agents propose; the Execution Council approves or rejects every proposal against your policy. Scoped, revocable permissions; a hash-chained, append-only ledger.","isPartOf":{"@type":"WebSite","@id":"https://www.openexa.com/#website","name":"OpenEXA","url":"https://www.openexa.com/"},"primaryImageOfPage":"https://www.openexa.com/assets/img/og/trust.jpg","inLanguage":"en"},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"OpenEXA","item":"https://www.openexa.com/"},{"@type":"ListItem","position":2,"name":"Trust & governance","item":"https://www.openexa.com/trust.html"}]}]}</script>
 </head>
-<body data-page="trust">
+<body data-page="trust" data-nav="dark-start">
   <a class="skip" href="#main">Skip to content</a>
 
-  <header class="nav nav--solid">
+  <header class="nav">
     <div class="container">
       <a class="brand" href="index.html" aria-label="OpenEXA, home"><i class="mark"></i>OpenEXA</a>
       <nav class="nav-links" aria-label="Primary">
@@ -70,25 +73,25 @@
   </div>
 
   <main id="main">
-    <section class="page-hero">
-      <div class="container">
-        <div class="grid page-hero--plate">
-          <div class="hero-copy">
-            <h1 class="display-1" data-reveal style="--d:60ms">Nothing clears settlement without governance and&nbsp;security.</h1>
-            <p class="lede" data-reveal style="--d:120ms">The trust layer for agentic lifecycles. The Execution Council checks every&nbsp;proposal against your&nbsp;policy.</p>
-            <p class="tr-go" data-reveal style="--d:160ms"><a class="link-arrow" href="#ledger" data-lt-go>Try changing a record <svg class="arr" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true" focusable="false"><path d="M2 8h11M9 4l4 4-4 4"/></svg></a></p>
-          </div>
-          <!-- Hero plate (schematic): the Council ring standing on the record line; a pass settles as a record, a reject is recorded too. It writes itself once at first paint (proof.css, CSS only): the record so far, a proposal into the Council, the pass that settles, the reject that is logged. The ring 66 % of the plate's height (hc30r; written by .shots/v2x/work/proof/hc30r/trust_plate.py). -->
-          <figure class="hero-plate hero-plate--council" data-reveal style="--d:180ms; --hp-ar:1.273" aria-label="The Council over the record: a proposal passes and settles; a rejected one is logged. Schematic.">
-            <div class="hp-art">
-              <svg viewBox="0 0 560 440" aria-hidden="true" focusable="false"><g class="hp-s1"><g class="hp-d tp-sig"><circle cx="179" cy="14" r="1.5" opacity="0.45"/><circle cx="184" cy="29" r="1.8" opacity="0.45"/><circle cx="192" cy="7" r="2" opacity="0.5"/><circle cx="196" cy="20" r="1.4" opacity="0.5"/><circle cx="204" cy="33" r="2.1" opacity="0.5"/><circle cx="207" cy="12" r="1.6" opacity="0.55"/><circle cx="215" cy="25" r="1.9" opacity="0.55"/><circle cx="220" cy="17" r="1.4" opacity="0.6"/><circle cx="229" cy="28" r="1.7" opacity="0.6"/><circle cx="232" cy="14" r="2" opacity="0.65"/><circle cx="239" cy="22" r="1.6" opacity="0.7"/><circle cx="246" cy="16.5" r="1.9" opacity="0.7"/><circle cx="252" cy="22" r="1.5" opacity="0.75"/><circle cx="259" cy="19" r="2" opacity="0.8"/></g><path class="hp-h" d="M280 0V40"/><path class="hp-i hp-ap" d="M397.5 190L426 190M397.4 195.1L425.9 196.4M397.1 200.2L425.4 202.7M396.5 205.3L424.8 209.1M395.7 210.4L423.8 215.4M394.7 215.4L422.5 221.6M393.5 220.4L421 227.8M392.1 225.3L419.2 233.9M390.4 230.2L417.2 239.9M388.6 235L414.9 245.9M386.5 239.7L412.3 251.7M384.2 244.3L409.5 257.4M381.8 248.8L406.4 263M379.1 253.1L403.1 268.4M373.2 261.5L395.8 278.9M370 265.5L391.8 283.8M366.6 269.4L387.6 288.6M363.1 273.1L383.2 293.2M359.4 276.6L378.6 297.6M355.5 280L373.8 301.8M351.5 283.2L368.9 305.8M347.4 286.3L363.7 309.6M343.1 289.1L358.4 313.1M338.8 291.8L353 316.4M334.3 294.2L347.4 319.5M329.7 296.5L341.7 322.3M325 298.6L335.9 324.9M320.2 300.4L329.9 327.2M315.3 302.1L323.9 329.2M310.4 303.5L317.8 331M305.4 304.7L311.6 332.5M300.4 305.7L305.4 333.8M295.3 306.5L299.1 334.8M290.2 307.1L292.7 335.4M285.1 307.4L286.4 335.9M274.9 307.4L273.6 335.9M269.8 307.1L267.3 335.4M264.7 306.5L260.9 334.8M259.6 305.7L254.6 333.8M254.6 304.7L248.4 332.5M249.6 303.5L242.2 331M244.7 302.1L236.1 329.2M239.8 300.4L230.1 327.2M235 298.6L224.1 324.9M230.3 296.5L218.3 322.3M225.7 294.2L212.6 319.5M221.3 291.8L207 316.4M216.9 289.1L201.6 313.1M212.6 286.3L196.3 309.6M208.5 283.2L191.1 305.8M204.5 280L186.2 301.8M200.6 276.6L181.4 297.6M196.9 273.1L176.8 293.2M193.4 269.4L172.4 288.6M190 265.5L168.2 283.8M186.8 261.5L164.2 278.9M183.7 257.4L160.4 273.7M180.9 253.1L156.9 268.4M178.2 248.8L153.6 263M175.8 244.3L150.5 257.4M173.5 239.7L147.7 251.7M171.4 235L145.1 245.9M169.6 230.2L142.8 239.9M167.9 225.3L140.8 233.9M166.5 220.4L139 227.8M165.3 215.4L137.5 221.6M164.3 210.4L136.2 215.4M163.5 205.3L135.2 209.1M162.9 200.2L134.6 202.7M162.6 195.1L134.1 196.4M162.5 190L134 190M162.6 184.9L134.1 183.6M162.9 179.8L134.6 177.3M163.5 174.7L135.2 170.9M164.3 169.6L136.2 164.6M165.3 164.6L137.5 158.4M166.5 159.6L139 152.2M167.9 154.7L140.8 146.1M169.6 149.8L142.8 140.1M171.4 145L145.1 134.1M173.5 140.3L147.7 128.3M175.8 135.7L150.5 122.6M178.2 131.2L153.6 117M180.9 126.9L156.9 111.6M183.7 122.6L160.4 106.3M186.8 118.5L164.2 101.1M190 114.5L168.2 96.2M193.4 110.6L172.4 91.4M196.9 106.9L176.8 86.8M200.6 103.4L181.4 82.4M204.5 100L186.2 78.2M208.5 96.8L191.1 74.2M212.6 93.7L196.3 70.4M216.9 90.9L201.6 66.9M221.2 88.2L207 63.6M225.7 85.8L212.6 60.5M230.3 83.5L218.3 57.7M235 81.4L224.1 55.1M239.8 79.6L230.1 52.8M244.7 77.9L236.1 50.8M249.6 76.5L242.2 49M254.6 75.3L248.4 47.5M259.6 74.3L254.6 46.2M264.7 73.5L260.9 45.2M269.8 72.9L267.3 44.6M274.9 72.6L273.6 44.1M280 72.5L280 44M285.1 72.6L286.4 44.1M290.2 72.9L292.7 44.6M295.3 73.5L299.1 45.2M300.4 74.3L305.4 46.2M305.4 75.3L311.6 47.5M310.4 76.5L317.8 49M315.3 77.9L323.9 50.8M320.2 79.6L329.9 52.8M325 81.4L335.9 55.1M329.7 83.5L341.7 57.7M334.3 85.8L347.4 60.5M338.8 88.2L353 63.6M343.1 90.9L358.4 66.9M347.4 93.7L363.7 70.4M351.5 96.8L368.9 74.2M355.5 100L373.8 78.2M359.4 103.4L378.6 82.4M363.1 106.9L383.2 86.8M366.6 110.6L387.6 91.4M370 114.5L391.8 96.2M373.2 118.5L395.8 101.1M376.3 122.6L399.6 106.3M379.1 126.9L403.1 111.6M381.8 131.2L406.4 117M384.2 135.7L409.5 122.6M386.5 140.3L412.3 128.3M388.6 145L414.9 134.1M390.4 149.8L417.2 140.1M392.1 154.7L419.2 146.1M393.5 159.6L421 152.2M394.7 164.6L422.5 158.4M395.7 169.6L423.8 164.6M396.5 174.7L424.8 170.9M397.1 179.8L425.4 177.3M397.4 184.9L425.9 183.6"/><circle class="hp-h hp-faint" cx="280" cy="190" r="96"/><path class="hp-h" d="M280 340V379"/><path class="hp-h hp-strong" d="M11 384H332"/><path class="hp-h hp-faint hp-dash" d="M332 384H550"/><rect class="hp-rec tp-rec" style="--i:0" x="7" y="380" width="14" height="8" rx="1"/><rect class="hp-rec tp-rec" style="--i:1" x="45" y="380" width="14" height="8" rx="1"/><rect class="hp-rec tp-rec" style="--i:2" x="83" y="380" width="14" height="8" rx="1"/><rect class="hp-rec tp-rec" style="--i:3" x="121" y="380" width="14" height="8" rx="1"/><rect class="hp-rec tp-rec" style="--i:4" x="159" y="380" width="14" height="8" rx="1"/><rect class="hp-rec tp-rec" style="--i:5" x="197" y="380" width="14" height="8" rx="1"/><rect class="hp-rec tp-rec" style="--i:6" x="235" y="380" width="14" height="8" rx="1"/></g><g class="hp-s2"><circle class="hp-glow tp-pass" cx="280" cy="190" r="131.8"/><path class="hp-g tp-pass" d="M317.3 339.4A154 154 0 0 1 242.7 339.4"/><path class="hp-g hp-lit tp-pass" d="M280 289.5V379"/><path class="hp-r hp-lit tp-out" d="M372.2 254.5L406.1 278.3"/><circle class="hp-g tp-prop" cx="280" cy="20" r="7"/><rect class="hp-gf tp-set" x="273" y="380" width="14" height="8" rx="1"/><path class="hp-r hp-dash tp-out" d="M406.1 278.3C432.1 296.3 368 334 318 376"/><rect class="hp-rrec tp-rj" x="311" y="380" width="14" height="8" rx="1"/><g class="tp-prop tp-run"><circle class="tr-pg" cx="280" cy="20" r="8.5"/><circle class="hp-gf" cx="280" cy="20" r="4"/></g></g></svg>
-              <div class="hp-labs" aria-hidden="true"><span class="hp-lab hp-lab--r" style="--x:30;--y:4.5">Signals</span><span class="hp-lab tp-l-prop" style="--x:52.9;--y:4.5">Proposal</span><span class="hp-lab hp-lab--c tp-l-cou" style="--x:50;--y:43.2">Council</span><span class="hp-lab hp-lab--r hp-lab--acc tp-l-set tp-l-low" style="--x:51.2;--y:89.3">Settled</span><span class="hp-lab hp-lab--rej tp-l-rj tp-l-low" style="--x:55.5;--y:89.3">Rejected<span class="tp-dot"> · </span>logged</span><span class="hp-lab tp-l-low" style="--x:1.2;--y:89.3">Records<small>hash-chained</small></span></div>
-              <span class="hp-reg" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
-            </div>
-            <figcaption class="figure-cap hp-cap" id="hero-plate-cap"><span class="fc-h">Schematic</span></figcaption>
-          </figure>
+    <!-- THE COUNCIL CHAMBER (17 Dec 2026): the first screen stands in a live room (assets/js/room-trust.js, asked for by
+         trust.js after first paint): the Council's ring over the record, nine slabs that are the nine records of the
+         ledger below and show its state. It restages the page's former plate (the Council over the record line); its
+         labels ride in the picture, its description is the stage's. Without script or WebGL: the room's still. -->
+    <section class="page-hero rt is-dark" id="chamber" data-room-trust>
+      <div class="rt-stage" role="img" aria-label="The Council over the record: a proposal passes and settles; a rejected one is logged. Schematic.">
+        <picture><source media="(max-width: 760px), (orientation: portrait) and (max-width: 1100px)" srcset="assets/room-trust/poster-780.webp" width="780" height="1688"><img class="rt-poster" src="assets/room-trust/poster-1440.webp" alt="" width="1440" height="900" decoding="async" fetchpriority="low"></picture>
+        <canvas class="rt-cv"></canvas>
+        <span class="rt-tag" aria-hidden="true"><i>Proposal</i></span><span class="rt-tag rt-tag--r" aria-hidden="true"><i>Rejected · logged</i></span><span class="rt-tag rt-tag--r rt-tag--c" aria-hidden="true"><i>Chain broken</i></span>
+      </div>
+      <div class="container rt-first">
+        <div class="hero-copy">
+          <h1 class="display-1" data-reveal style="--d:60ms">Nothing clears settlement without governance and&nbsp;security.</h1>
+          <p class="lede" data-reveal style="--d:120ms">The trust layer for agentic lifecycles. The Execution Council checks every&nbsp;proposal against your&nbsp;policy.</p>
+          <p class="rt-key" aria-hidden="true"><span>Signals</span><span>Council</span><span><b>Settled</b><s>/</s><em>Rejected · logged</em></span><span>Records hash-chained</span></p>
+          <p class="tr-go" data-reveal style="--d:160ms"><a class="link-arrow" href="#ledger" data-lt-go>Try changing a record <svg class="arr" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true" focusable="false"><path d="M2 8h11M9 4l4 4-4 4"/></svg></a></p>
         </div>
       </div>
+      <p class="rt-foot"><span class="rt-sch">Schematic · Illustrative</span><button type="button" class="rt-motion" hidden>Pause motion</button></p>
     </section>
 
     <!-- 01 THE LEDGER (moved up from 03: the replay, and the record a visitor can try to break, open the page) -->
@@ -103,6 +106,8 @@
 
         <!-- the ledger trace: a fixed excerpt, replayable, verifiable and editable in the browser (ledger.js). Change a record:
              it and every record after it stop verifying when the chain is verified; Restore puts the excerpt back. -->
+        <!-- the record's band (live room only): the nine slabs stand here, each over its column of the instrument below, in the instrument's own state -->
+        <div class="rt-band"><p class="rt-foot"><span class="rt-sch">Schematic · Illustrative</span><button type="button" class="rt-motion" hidden>Pause motion</button></p></div>
         <div class="lt lt--excerpt tr-lt" data-ledger="replay" data-reveal style="--d:120ms" role="group" aria-label="Illustrative log excerpt, hash-chained">
           <div class="lt-head">
             <span class="lt-title">Lifecycle 01 · IBIT · create</span>

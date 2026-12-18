@@ -100,8 +100,22 @@ def card(rel):
             "hedge": still_hedge(rel)}
 
 # award a1: the cards that carry their page's hero plate; group sheet and the data-page their selectors key on
-PLATE_PAGES = {"platform.html": ("platform", "platform.css"), "lifecycles.html": ("lifecycles", "platform.css"),
-               "evidence.html": ("proof", None), "trust.html": ("trust", "proof.css")}
+# rooms run (lifecycles): the page's first screen is a live room now (the ring plate is gone from the page), so its card is
+# cut from the room's own poster, the first frame of that room: a third field names the picture, and ROOM_CUT sets it in
+# the plate's field with the page's own hedge under it. No other page's entry, markup or sheet is touched.
+# rooms run (integrate, 17 Dec 2026): the other room pages follow. Their hero drawings left with the rooms too (Platform's
+# stack and Trust's Council plate, the Research index's and the blog index's open book, Company's sheet of agents), and a
+# rebuild found no picture for them: the card fell back to the globe. Each is cut from its own room's poster now; a
+# fourth field places the picture in the field (the image's width and height on the card, then its left and top), where
+# the room stands elsewhere in its poster than Lifecycles' does.
+PLATE_PAGES = {"platform.html": ("platform", None, "assets/room-arch/poster-1600.webp", (1179, 663, -531, -66)),
+               "lifecycles.html": ("lifecycles", None, "assets/room-lifecycles/poster-1440.webp"),
+               "evidence.html": ("proof", None),
+               "trust.html": ("trust", None, "assets/room-trust/poster-1440.webp", (906, 566, -352, -38)),
+               "research.html": ("research", None, "assets/room-research/poster-1440.webp", (978, 611, -462, -102)),
+               "company.html": ("company", None, "assets/room-company/company-0.webp", (826, 516, -310, -52)),
+               "blog/index.html": ("blog", None, "assets/room-research/door-1600.webp", (965, 482, -241, -12))}
+ROOM_AT = (922, 576, -406, -52)   # Lifecycles' cut, the first one made: the default
 CSS = (ROOT / "assets" / "css")
 
 # hc4 (integrate, on proof's request): Proof's hero carries Fig. 1.1 now (proof.js draws it; the page has no static plate),
@@ -185,10 +199,17 @@ def own_plate_holds(rel):
         raise SystemExit(f"build_og: {rel}'s card draws {drawn[0]} sessions, {drawn[1]} broker ticks on a 10 bps floor; the page's "
                          f"record holds {held[0]}, {held[1]}, floor {rec.get('floor')}: redraw PROOF_STRIP")
 
+ROOM_CUT = ('<div style="position:absolute;left:-28px;top:-56px;width:516px;height:458px;overflow:hidden;border-radius:3px;box-shadow:0 0 0 1px rgba(201,154,69,.45)">'
+            '<img alt="" src="data:image/webp;base64,%s" style="position:absolute;left:%dpx;top:%dpx;width:%dpx;height:%dpx;max-width:none"></div>'
+            '<p class="hp-cap" style="position:absolute;left:-28px;top:410px;margin:0"><span class="fc-h">Schematic · Illustrative</span></p>')
+
 def plate(rel):
     """The page's hero plate (its <figure class="hero-plate ...">), as on the page: the drawing and its labels, the
     hedge kept, the controls (Replay) and the key left out. '' for a page without one."""
     if rel not in PLATE_PAGES: return ""
+    if len(PLATE_PAGES[rel]) > 2:   # a room page: the cut of its poster (the picture's bytes are in the markup, so a new poster makes a new card)
+        w, h, left, top = PLATE_PAGES[rel][3] if len(PLATE_PAGES[rel]) > 3 else ROOM_AT
+        return ROOM_CUT % (base64.b64encode((ROOT / PLATE_PAGES[rel][2]).read_bytes()).decode("ascii"), left, top, w, h)
     if rel in OWN_PLATES:
         own_plate_holds(rel)
         f = OWN_PLATES[rel][0]
@@ -277,9 +298,11 @@ def still_hedge(rel):
     return H.unescape(m.group(1)).strip() if m else ""
 
 # what each still shows, for og:image:alt (launch_meta_v9 for the top pages; build_research and build_blog for theirs)
-STILL_ALT = {"research.html": "the page’s open book: ten engraved leaves, one for each note",  # hc29 (research, HC29 12): the engraved book
-             "company.html": "the page’s figure, a sheet of ninety-six small agents, twelve of them green",  # hc30r (COMP-1): the hero is one act; its still is the sheet
-             "blog/index.html": "the page’s open book, one leaf for each collection"}
+# rooms run (17 Dec 2026): the three pages named here carry a cut of their room now (PLATE_PAGES); the words are kept in
+# step with launch_meta_v9.STILL_PIC, build_research.INDEX_CARD_ALT and build_blog.CARD_PIC, which write them
+STILL_ALT = {"research.html": "a picture of the page’s room: a hall at night with the notes’ dark plates on brass stands in a row, the first showing note 01, and a lit green door at the far end. Schematic, illustrative.",
+             "company.html": "a picture of the page’s room: the hall seen from outside at night, lines of small lit points on the ground running to it, one green door under its lamps. Schematic, illustrative.",
+             "blog/index.html": "a picture of the reading room: the last plates on their brass stands and the lit green door at the end of the hall. Schematic, illustrative."}
 
 def pages():
     out = list(TOP)
@@ -404,7 +427,7 @@ async def main():
             for c in todo:
                 fill = {k: (c[k] if k == "headline" else H.escape(c[k], quote=False)) for k in ("kicker", "headline", "sub", "foot")}
                 if c["plate"]:
-                    page, sheet = PLATE_PAGES[c["rel"]]
+                    page, sheet = PLATE_PAGES[c["rel"]][:2]
                     links = "".join(f'<link rel="stylesheet" href="{(CSS / f).as_uri()}">' for f in ("site.css", sheet) if f)
                     if c["rel"] in OWN_PLATES: links += "<style>" + OWN_PLATES[c["rel"]][1] + "</style>"
                     extra = dict(links=links, bodyattr=f' class="has-plate" data-page="{page}"', art='<div class="glow"></div>',

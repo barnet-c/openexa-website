@@ -1,0 +1,139 @@
+/* OpenEXA: the rooms of Company, Request access and the 404 (room-company.js draws them; this sheet lays the words
+   beside them). Loaded after company.css / notfound.css. Without scripting, without WebGL, in a window too short to
+   stand in, or when the script gives up (.is-off), each page is its ordinary self over a still of its room. */
+.rc { position: relative; background: #050807; color: var(--paper); }
+.rc-stage { position: relative; isolation: isolate; }
+.rc-view { position: absolute; inset: 0; z-index: -1; overflow: hidden; background: #050807; }
+.rc-poster { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.rc-view::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(90deg, rgba(4, 7, 6, .82), rgba(4, 7, 6, .2) 64%), linear-gradient(0deg, rgba(4, 7, 6, .9), rgba(4, 7, 6, 0) 34%); }
+.rc-cv { position: absolute; inset: 0; display: none; width: 100%; height: 100%; opacity: 0; transition: opacity .9s var(--ease-out); }
+.rc-tag, .rc-motion { display: none; }
+.rc-foot { display: flex; align-items: center; justify-content: space-between; gap: 1rem; font: 400 var(--fs-small)/1.4 var(--sans); color: rgba(245, 242, 236, .8); }
+.rc-cap { display: flex; flex-wrap: wrap; align-items: baseline; gap: .125rem 1rem; margin: 0; }
+.rc-cap .fc-h { color: rgba(245, 242, 236, .8); }
+.rc-cap .fc-t { color: var(--paper); }
+
+/* ---------------------------------------------------------------- Company: the ordinary page */
+[data-page="company"] .rc-stage { display: flex; flex-direction: column; justify-content: center; min-height: min(100svh, 56rem); padding: calc(var(--nav-h) + clamp(2.5rem, 7vw, 5.5rem)) 0 clamp(4.5rem, 8vw, 6.5rem); }
+[data-page="company"] .rc-first h1 { max-width: 12.5ch; margin-top: 1.375rem; font-size: calc(var(--fs-hero) * .95); text-shadow: 0 0 2.5rem rgba(5, 8, 7, .6); }
+[data-page="company"] .rc-first h1 em { color: var(--paper); }
+[data-page="company"] .rc-foot { position: absolute; left: max(var(--gutter), (100% - var(--max)) / 2 + var(--gutter)); right: max(var(--gutter), (100% - var(--max)) / 2 + var(--gutter)); bottom: clamp(.75rem, 2.2vh, 1.25rem); }
+[data-page="company"] #story.is-dark { background: var(--ink); }
+
+/* ---------------------------------------------------------------- the rooms, live (the layout holds from first paint, before the script) */
+@media screen and (scripting: enabled) and (min-height: 500px) {
+  .rc:not(.is-off) .rc-cv { display: block; }
+  .rc:not(.is-off) .rc-view::after { content: none; }
+  .rc.is-on .rc-cv { opacity: 1; }
+  .rc.is-calm .rc-cv { transition-duration: .26s; }
+  .rc.is-live .rc-motion { white-space: nowrap; display: inline-flex; align-items: center; min-height: 2rem; padding: 0 .625rem; margin: 0 -.625rem; border-radius: var(--r); background: rgba(4, 7, 6, .78); font: inherit; color: rgba(245, 242, 236, .86); text-decoration: underline dotted; text-decoration-thickness: var(--hair); text-underline-offset: .3em; cursor: pointer; }
+  .rc.is-live .rc-motion[hidden] { display: none; }
+  @media (hover: hover) { .rc-motion:hover { color: var(--paper); } }
+  .rc-motion:focus-visible { outline: calc(2 * var(--hair)) solid var(--signal-bright); outline-offset: .125rem; }
+  .rc:not(.is-off) .rc-cap { padding: .375rem .625rem; margin: 0 -.625rem; border-radius: var(--r); background: rgba(4, 7, 6, .78); }
+  .rc.is-on .rc-tag { display: flex; align-items: center; gap: .625rem; position: absolute; left: 0; top: 0; z-index: 1; height: 1.875rem; margin: 0; padding: 0 .75rem; border-radius: var(--r); background: rgba(4, 7, 6, .86); box-shadow: 0 0 0 var(--hair) rgba(245, 242, 236, .3); font: 500 var(--fs-small)/1 var(--mono); letter-spacing: .06em; text-transform: uppercase; white-space: nowrap; color: var(--paper); opacity: 0; pointer-events: none; transition: opacity .25s linear; will-change: transform; }
+  .rc-tag b { font-weight: 500; } .rc-tag i { font-style: normal; color: rgba(245, 242, 236, .82); max-width: 18rem; overflow: hidden; text-overflow: ellipsis; }
+  .rc-tag b + i { padding-left: .625rem; border-left: var(--hair) solid rgba(245, 242, 236, .3); }
+  .rc-tag i[hidden] { display: none; } .rc-tag i[data-nf-path] { text-transform: none; }
+  .rc-tag::before { content: ""; position: absolute; right: 100%; top: 50%; width: 1.25rem; height: var(--hair); background: currentColor; opacity: .75; }
+  .rc-tag.is-l::before { right: auto; left: 100%; } .rc-tag.is-c::before { content: none; }
+  .rc-tag.is-r, .rc-tag--r { box-shadow: 0 0 0 var(--hair) rgba(240, 132, 120, .7); } .rc-tag.is-r b, .rc-tag--r b { color: #F08478; }
+  .rc-tag.is-ok { box-shadow: 0 0 0 var(--hair) rgba(123, 227, 180, .6); } .rc-tag.is-ok b { color: var(--signal-bright); }
+
+  /* Company: the stage is pinned; the reader's scroll is the walk from the forecourt to the door */
+  [data-page="company"] .rc:not(.is-off) { height: 400svh; }
+  [data-page="company"] .rc:not(.is-off) .rc-stage { display: block; position: sticky; top: 0; height: 100svh; min-height: 0; padding: 0; overflow: clip; }
+  [data-page="company"] .rc:not(.is-off) .rc-first { position: absolute; inset: 0; display: flex; align-items: center; will-change: transform, opacity; }
+  [data-page="company"] .rc:not(.is-off) .rc-first .container { width: 100%; }
+  [data-page="company"] .rc:not(.is-off) :is(.rc-first, .rc-story)::before { content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none; background: radial-gradient(ellipse 50% 60% at 20% 52%, rgba(4, 7, 6, .78), rgba(4, 7, 6, 0) 100%); }
+  [data-page="company"] .rc:not(.is-off) .rc-first::after { content: ""; position: absolute; inset: auto 0 0 0; height: 22%; z-index: -1; pointer-events: none; background: linear-gradient(0deg, rgba(4, 7, 6, .85), rgba(4, 7, 6, 0)); }
+  [data-page="company"] .rc:not(.is-off) .rc-foot { transition: opacity .4s var(--ease-out); }
+  [data-page="company"] .rc.is-out .rc-foot { opacity: 0; visibility: hidden; transition: opacity .4s var(--ease-out), visibility 0s .4s; }
+  /* the story is a real section in the page's flow: it rises over the pinned room, holds, and lets go */
+  [data-page="company"] .rc:not(.is-off) #story { position: relative; z-index: 1; height: 250svh; margin-top: 50svh; padding: 0; background: none; pointer-events: none; scroll-margin-top: calc(-1 * var(--nav-h) - 5svh); }   /* a link to #story lands with the story shown */
+  [data-page="company"] .rc:not(.is-off) .rc-story { position: sticky; top: 0; height: 100svh; }
+  [data-page="company"] .rc:not(.is-off) .rc-story .container { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); column-gap: clamp(1rem, 2.2vw, 2rem); align-content: center; height: 100%; padding-block: calc(var(--nav-h) + 1rem) 4.5rem; }
+  [data-page="company"] .rc:not(.is-off) .rc-story .container > * { grid-column: 1 / span 6; }
+  [data-page="company"] .rc:not(.is-off) .rc-story.is-in a { pointer-events: auto; }
+  [data-page="company"] .rc:not(.is-off) .story-h { text-shadow: 0 0 2.5rem rgba(5, 8, 7, .8); }
+  [data-page="company"] .rc:not(.is-off) .story-line { margin-bottom: clamp(1.5rem, 4vh, 2.75rem); color: rgba(245, 242, 236, .86); }
+  [data-page="company"] .rc:not(.is-off) .timeline { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(1.25rem, 3.2vh, 2rem) clamp(1rem, 2.2vw, 2rem); }
+  [data-page="company"] .rc:not(.is-off) .timeline::before, [data-page="company"] .rc:not(.is-off) .timeline::after { display: none; }
+  [data-page="company"] .rc:not(.is-off) .timeline .step { padding: 1rem 0 0 0; border-top: var(--hair) solid rgba(245, 242, 236, .3); }
+  [data-page="company"] .rc:not(.is-off) .timeline .step::before { display: none; }
+  [data-page="company"] .rc:not(.is-off) .timeline .step.now { padding-top: 1rem; border-top-color: var(--signal-bright); box-shadow: 0 calc(-1 * var(--hair)) 0 var(--signal-bright); }
+  [data-page="company"] .rc:not(.is-off) .timeline .k { margin-bottom: .5rem; color: rgba(245, 242, 236, .8); }
+  [data-page="company"] .rc:not(.is-off) .timeline .step.now .k { color: var(--signal-bright); }
+  :root.rc-over body:is([data-page="company"], [data-page="access"], [data-page="404"]) .nav:not(.nav--menu) { background: linear-gradient(180deg, rgba(4, 7, 6, .9), rgba(4, 7, 6, .55) 70%, rgba(4, 7, 6, 0)); border-bottom-color: transparent; }
+
+  @media (max-width: 760px), (orientation: portrait) and (max-width: 1100px) {
+    [data-page="company"] .rc:not(.is-off) .rc-first { align-items: flex-end; padding-bottom: clamp(5.5rem, 14svh, 8rem); }
+    [data-page="company"] .rc:not(.is-off) .rc-first h1 { font-size: clamp(2.375rem, 11.4vw, 3.25rem); }
+    [data-page="company"] .rc:not(.is-off) .rc-story .container { display: block; align-content: normal; height: auto; padding-block: 1.5rem 4.75rem; }
+    [data-page="company"] .rc:not(.is-off) :is(.rc-first, .rc-story)::before { background: linear-gradient(0deg, rgba(4, 7, 6, .92) 0, rgba(4, 7, 6, .8) 46%, rgba(4, 7, 6, 0) 68%); }
+    [data-page="company"] .rc:not(.is-off) .rc-story::before { bottom: 4.5rem; }
+    [data-page="company"] .rc:not(.is-off) .rc-first::after { content: none; }
+    [data-page="company"] .rc:not(.is-off) .rc-story { display: flex; align-items: flex-end; }
+    [data-page="company"] .rc:not(.is-off) .rc-story .container { width: 100%; }
+    /* r2: on a short upright screen the story fills most of its panel: its ground follows the words, up to the heading */
+    [data-page="company"] .rc:not(.is-off) .rc-story .container { position: relative; }
+    [data-page="company"] .rc:not(.is-off) .rc-story .container::before { content: ""; position: absolute; inset: -3.5rem 0 4.5rem 0; z-index: -1; pointer-events: none; background: linear-gradient(0deg, rgba(4, 7, 6, .9) 0, rgba(4, 7, 6, .8) calc(100% - 6rem), rgba(4, 7, 6, 0) 100%); }
+    [data-page="company"] .rc:not(.is-off) .story-h { font-size: clamp(1.875rem, 8.6vw, 2.5rem); max-width: 14ch; }
+    [data-page="company"] .rc:not(.is-off) .story-line { margin-bottom: 1.125rem; }
+    [data-page="company"] .rc:not(.is-off) .timeline { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .875rem 1rem; }
+    [data-page="company"] .rc:not(.is-off) .timeline .step { padding: .625rem 0 0; }
+    [data-page="company"] .rc:not(.is-off) .timeline .step.now { padding-top: .625rem; }
+    [data-page="company"] .rc:not(.is-off) .timeline .k { margin-bottom: .25rem; font-size: var(--fs-small); }
+    [data-page="company"] .rc:not(.is-off) .timeline h3 { font-size: 1.0625rem; line-height: 1.25; }
+    .rc.is-on .rc-tag { height: 1.75rem; padding: 0 .625rem; letter-spacing: .05em; }
+    .rc-cap .fc-t { flex-basis: 100%; }
+    [data-page="404"] .rc.is-on .rc-tag { display: none; }   /* an upright screen has no free floor for it: the record line under the links says it */
+  }
+}
+@media (prefers-reduced-motion: reduce) { .rc-cv, .rc-tag, .rc-foot { transition: none !important; } }
+@media (forced-colors: active) {
+  .rc-motion, .rc-cap, .rc-tag { background: Canvas !important; color: CanvasText !important; border: var(--hair) solid CanvasText; box-shadow: none !important; forced-color-adjust: auto; }
+  .rc-motion:focus-visible { outline: calc(2 * var(--hair)) solid Highlight; }
+}
+@media print { .rc-view, .rc-tag, .rc-motion { display: none !important; } .rc { background: none; color: #000; } }
+
+/* ---------------------------------------------------------------- Request access: the ordinary page is the door as a band over the form */
+[data-page="access"] .rc-stage { display: flex; flex-direction: column; justify-content: flex-start; min-height: clamp(15rem, 44svh, 26rem); padding: calc(var(--nav-h) + 1.25rem) 0 3.5rem; overflow: clip; }
+[data-page="access"] .rc-poster { object-position: 50% 72%; }
+[data-page="access"] .rc .access-h1 { margin: 0; text-shadow: 0 0 2.5rem rgba(5, 8, 7, .7); }
+[data-page="access"] .rc-head { position: relative; }
+[data-page="access"] .rc-head::before { content: ""; position: absolute; inset: -6rem -10% -5rem -10%; z-index: -1; pointer-events: none; background: radial-gradient(ellipse 60% 70% at 26% 50%, rgba(4, 7, 6, .8), rgba(4, 7, 6, 0) 100%); }
+[data-page="access"] .rc-foot, [data-page="404"] .rc-foot { position: absolute; z-index: 1; left: max(var(--gutter), (100% - var(--max)) / 2 + var(--gutter)); right: max(var(--gutter), (100% - var(--max)) / 2 + var(--gutter)); bottom: clamp(.75rem, 2.2vh, 1.25rem); }
+[data-page="access"] .rc + .access-hero { min-height: 0; padding-top: clamp(2rem, 5vh, 3.5rem); }
+/* ---------------------------------------------------------------- the 404: the corridor behind the way back */
+[data-page="404"] .notfound.rc { background: #050807; }
+[data-page="404"] .rc-stage { position: absolute; inset: 0; }
+[data-page="404"] .rc .nf-copy { display: block; max-width: 35rem; }
+[data-page="404"] .rc .nf-next { margin: clamp(1.375rem, 3vw, 1.875rem) 0 0; }
+[data-page="404"] .rc .display-1 { text-shadow: 0 0 2.5rem rgba(5, 8, 7, .7); }
+[data-page="404"] .rc .notfound-log { margin-top: 2rem; }
+[data-page="404"] .rc .lede, [data-page="404"] .rc .nf-more a { color: rgba(245, 242, 236, .86); }
+[data-page="404"] .notfound.rc { padding-bottom: clamp(4rem, 9vh, 6rem); }
+
+@media screen and (scripting: enabled) and (min-height: 500px) {
+  [data-page="access"] .rc:not(.is-off) .rc-stage { min-height: min(60svh, 34rem); overflow: clip; }
+  /* the bar stays dark while the room is behind the form, so it keeps the site's weights for light text on a dark ground
+     all the way down (site.css gives a solid bar the paper weights); its button is this page's own, the outline */
+  :root.rc-over body[data-page="access"] .nav:not(.nav--menu) { background: #050807; border-bottom-color: rgba(245, 242, 236, .16); color: var(--paper); --accent: var(--signal-bright); --nav-line: rgba(245, 242, 236, .16); --nav-fill: rgba(245, 242, 236, .62); --w-ui: 450; --w-ui-x: 500; }
+  :root.rc-over body[data-page="access"] .nav .brand .mark { color: var(--paper); }
+  :root.rc-over body[data-page="access"] .nav .btn:not([aria-current]) { --btn-bg: var(--paper); --btn-fg: var(--ink); --btn-line: var(--signal); }
+  @media (min-width: 961px) {
+    /* the door stays where it is; the form, on its sheet of paper, is the thing that scrolls */
+    [data-page="access"] .rc:not(.is-off) { position: sticky; top: 0; z-index: 0; height: 100svh; }
+    [data-page="access"] .rc:not(.is-off) .rc-stage { height: 100%; min-height: 0; justify-content: flex-start; padding: calc(var(--nav-h) + clamp(1.75rem, 6vh, 4rem)) 0 0; }
+    [data-page="access"] .rc:not(.is-off) + .access-hero { position: relative; z-index: 1; min-height: 100svh; margin-top: -100svh; padding-top: calc(var(--nav-h) + clamp(1.25rem, 3.4vh, 2.25rem)); padding-bottom: clamp(2rem, 6vh, 4rem); background: none; border: 0; pointer-events: none; }
+    [data-page="access"] .rc:not(.is-off) + .access-hero :is(.access-form, .access-letter) { grid-column: 7 / -1; padding: clamp(1.5rem, 2.2vw, 2.25rem); border-radius: var(--r); background: var(--paper); box-shadow: 0 1.5rem 4rem rgba(0, 0, 0, .55); pointer-events: auto; }
+    [data-page="access"] .rc:not(.is-off) + .access-hero .access-letter { align-self: start; margin-top: clamp(1rem, 2.2vw, 2rem); }
+    [data-page="access"] .rc:not(.is-off) + .access-hero .sticky { position: static; }
+    [data-page="access"] .rc-hold { position: relative; }   /* r2: the sticky door's span ends with the form, so the room and the form leave together */
+    [data-page="access"] .rc:not(.is-off) .rc-foot { right: 52%; }
+  }
+  [data-page="404"] .rc:not(.is-off) .rc-cv { display: block; }
+  /* r2: the way back scrolls under the bar on a short screen: the bar is solid there, as on Request access */
+  :root.rc-over body[data-page="404"] .nav:not(.nav--menu) { background: #050807; border-bottom-color: rgba(245, 242, 236, .16); }
+}

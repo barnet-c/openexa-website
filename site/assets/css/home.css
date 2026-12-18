@@ -38,8 +38,7 @@ body[data-page="home"] .ch-link { margin-top: clamp(2rem, 3.4vw, 3.25rem); }
 body[data-page="home"] .is-dark .ch-note { color: rgba(245, 242, 236, .6); }
 body[data-page="home"] main .figure-cap { padding-left: 0; }
 
-/* 01 (9 Dec 2026, overnight UI): under one green rule, the live lifecycle on a plate (7 of 12) and the five to come as a
-   numbered register beside it (5 of 12), its rows sharing the plate's height; the one statement set large under the plate */
+
 body[data-page="home"] :is(#lifecycles, #economics) { --ch-gap: clamp(1.75rem, 3vw, 2.75rem); }
 .lc-two { --lc-pt: clamp(1.25rem, 2.2vw, 2rem); border-top: calc(2 * var(--hair)) solid var(--accent); }
 .lc-live { position: relative; padding-top: var(--lc-pt); }
@@ -103,7 +102,7 @@ body[data-page="home"] :is(#lifecycles, #economics) { --ch-gap: clamp(1.75rem, 3
 body[data-page="home"] #governance .chain-row .ch-head { margin: 0; }
 @media (min-width: 961px) { body[data-page="home"] #governance .chain-row .ch-head { position: sticky; top: calc(var(--nav-h) + 2rem); } }
 
-/* 05 (hc30r HOME-4): three notes set as the Blog sets its tiles: the mark on a tinted 3:2 plate, the title under it */
+
 body[data-page="home"] #research .card-grid--3 { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 clamp(1rem, 2vw, 1.75rem); border: 0; }
 body[data-page="home"] #research .research-card { container-type: inline-size; display: grid; grid-template-rows: auto auto; grid-column: auto; align-content: start; padding: 0; border: 0; background: none; }
 body[data-page="home"] #research .research-card::before { content: ""; grid-area: 1 / 1; align-self: start; aspect-ratio: 3 / 2; background: var(--paper-3); }
@@ -147,50 +146,35 @@ body[data-page="home"] main .figure-cap, body[data-page="home"] main .figure-cap
 
 body[data-page="home"] #economics .cost-row:first-child { padding-top: 0; }
 @container cost (max-width: 860px) { body[data-page="home"] #economics .cost-row:first-child .cost-bar { margin-top: .875rem; } }
-/* The chapters after the security section are laid out near the screen only; each stand-in (--cis) is the chapter's drawn content
-   height, so the page is as long at load as drawn (verify_v9 home_standins). hc30r: re-measured for §01's two columns,
-   the lab on its stage, §03 on Proof's grid of units and §05's tiles (work/home-hc30r/standins2.py, cisgen.py): lines
-   through the measured heights, in rem + vw, so a stand-in follows its chapter between the widths it was measured at.
-   The lab's is everything but its stage (--cis) plus the stage as swarm.css sizes it (--cis-st) */
+/* Reserve content heights excluding padding and borders. The lab adds its responsive stage (--cis-st). */
 body[data-page="home"] main > .hero ~ section:not(.cta-band) { content-visibility: auto; contain-intrinsic-size: auto var(--cis, 46rem); }
-body[data-page="home"] main > #lifecycles, body[data-page="home"] main > #economics { content-visibility: visible; contain-intrinsic-size: none; } /* 9 Dec 2026: rebuilt; drawn from the start, so they need no stand-in */
-body[data-page="home"] #lifecycles { --cis: 43.611rem; } body[data-page="home"] #lc01 { --cis: 48.867rem; } body[data-page="home"] #economics { --cis: calc(31.528rem + 35vw); } body[data-page="home"] #governance { --cis: 51.156rem; } body[data-page="home"] #research { --cis: 36.944rem; }
+body[data-page="home"] main > #lifecycles, body[data-page="home"] main > #economics { content-visibility: visible; contain-intrinsic-size: none; }
+body[data-page="home"] #lc01 { --cis: 48.867rem; } body[data-page="home"] #governance { --cis: 51.156rem; } body[data-page="home"] #research { --cis: 36.944rem; }
 @media (min-width: 330.02px) { body[data-page="home"] #governance { --cis: 47.179rem; } body[data-page="home"] #research { --cis: 34.686rem; } }
-@media (min-width: 350.02px) { body[data-page="home"] #lifecycles { --cis: 38.956rem; } body[data-page="home"] #lc01 { --cis: 45.843rem; } body[data-page="home"] #governance { --cis: 46.03rem; } body[data-page="home"] #research { --cis: 32.427rem; } }
-@media (min-width: 367.02px) { body[data-page="home"] #lifecycles { --cis: 36.349rem; } body[data-page="home"] #governance { --cis: 43.832rem; } body[data-page="home"] #research { --cis: 31.725rem; } }
+@media (min-width: 350.02px) { body[data-page="home"] #lc01 { --cis: 45.843rem; } body[data-page="home"] #governance { --cis: 46.03rem; } body[data-page="home"] #research { --cis: 32.427rem; } }
+@media (min-width: 367.02px) { body[data-page="home"] #governance { --cis: 43.832rem; } body[data-page="home"] #research { --cis: 31.725rem; } }
 @media (min-width: 375px) { body[data-page="home"] #research { --cis: 34.725rem; } }
-@media (min-width: 384.02px) { body[data-page="home"] #lifecycles { --cis: 34.797rem; } }
 @media (min-width: 402.02px) { body[data-page="home"] #governance { --cis: 42.625rem; } }
-@media (min-width: 421.02px) { body[data-page="home"] #lifecycles { --cis: 34.484rem; } body[data-page="home"] #lc01 { --cis: 40.763rem; } }
+@media (min-width: 421.02px) { body[data-page="home"] #lc01 { --cis: 40.763rem; } }
 @media (min-width: 510.02px) { body[data-page="home"] #lc01 { --cis: 36.112rem; } }
 @media (min-width: 600px) { body[data-page="home"] #lc01 { --cis: 34.644rem; } }
-@media (min-width: 600.02px) { body[data-page="home"] #lifecycles { --cis: calc(30.832rem + 3.63vw); } body[data-page="home"] #economics { --cis: 27.913rem; } body[data-page="home"] #governance { --cis: calc(40.345rem + 6.16vw); } body[data-page="home"] #research { --cis: calc(31.071rem + 3.66vw); } }
+@media (min-width: 600.02px) { body[data-page="home"] #governance { --cis: calc(40.345rem + 6.16vw); } body[data-page="home"] #research { --cis: calc(31.071rem + 3.66vw); } }
 @media (min-width: 640.02px) { body[data-page="home"] #lc01 { --cis: calc(29.063rem + 6.78vw); } }
-@media (min-width: 740.02px) { body[data-page="home"] #economics { --cis: calc(24.801rem + 4.55vw); } }
-@media (min-width: 760.02px) { body[data-page="home"] #lifecycles { --cis: max(32.082rem + 3.73vw, 25.893rem + 14.49vw); } body[data-page="home"] #governance { --cis: calc(31.732rem + 4.72vw); } body[data-page="home"] #research { --cis: calc(12.144rem + 22.53vw); } }
-@media (min-width: 900.02px) { body[data-page="home"] #research { --cis: calc(7.12rem + 28.73vw); } } /* 9 Dec 2026: #research refitted from 760 px for two-line titles (all three run two lines from 900 px); measured every 14 px, each band within 1 px */
+@media (min-width: 760.02px) { body[data-page="home"] #governance { --cis: calc(31.732rem + 4.72vw); } body[data-page="home"] #research { --cis: calc(12.144rem + 22.53vw); } }
+@media (min-width: 900.02px) { body[data-page="home"] #research { --cis: calc(7.12rem + 28.73vw); } }
 @media (min-width: 800.02px) { body[data-page="home"] #lc01 { --cis: calc(26.172rem + 9.12vw); } }
-@media (min-width: 940.02px) { body[data-page="home"] #economics { --cis: calc(15.388rem + 21.38vw); } }
 @media (min-width: 960.02px) { body[data-page="home"] #governance { --cis: 27.038rem; } }
-@media (min-width: 1000px) { body[data-page="home"] #lifecycles { --cis: min(33.099rem, max(22.704rem + 9.27vw, 11.646rem + 22.29vw)); } body[data-page="home"] #lc01 { --cis: calc(22.819rem + 14.5vw); } body[data-page="home"] #economics { --cis: calc(13.364rem + 24.6vw); } body[data-page="home"] #research { --cis: calc(7.12rem + 28.73vw); } }
+@media (min-width: 1000px) { body[data-page="home"] #lc01 { --cis: calc(22.819rem + 14.5vw); } }
 @media (min-width: 1100.02px) { body[data-page="home"] #lc01 { --cis: calc(18.54rem + 14.48vw); } }
 @media (min-width: 1180.02px) { body[data-page="home"] #lc01 { --cis: calc(17.283rem + 14.14vw); } }
-@media (min-width: 1200px) { body[data-page="home"] #economics { --cis: calc(1.093rem + 41.58vw); } body[data-page="home"] #research { --cis: calc(4.263rem + 32.55vw); } }
-@media (min-width: 1320.02px) { body[data-page="home"] #research { --cis: calc(23.641rem + 9.11vw); } }
-@media (min-width: 1360px) { body[data-page="home"] #lc01 { --cis: min(29.991rem, 23.484rem + 6.71vw); } body[data-page="home"] #economics { --cis: calc(16.617rem + 22.05vw); } }
-@media (min-width: 1440px) { body[data-page="home"] #research { --cis: calc(17.684rem + 15.76vw); } }
-@media (min-width: 1600px) { body[data-page="home"] #research { --cis: calc(20.433rem + 12.96vw); } }
+@media (min-width: 1360px) { body[data-page="home"] #lc01 { --cis: min(29.991rem, 23.484rem + 6.71vw); } }
 body[data-page="home"] #lc01 { --cis-st: clamp(20.625rem, min(32vw + 4.375rem, 100vh - 31rem), 35rem); contain-intrinsic-size: auto calc(var(--cis) + var(--cis-st) + var(--cis-m, 0rem)); }
 @media (prefers-reduced-motion: no-preference) and (max-width: 800px) { body[data-page="home"] #lc01 { --cis-m: 1.165rem; } }
 @media (prefers-reduced-motion: no-preference) and (max-width: 599.98px) { body[data-page="home"] #lc01 { --cis-m: 1.69375rem; } }
 @media (max-width: 640px) { body[data-page="home"] #lc01 { --cis-st: 18.25rem; } }
 @media (min-width: 1000px) and (min-height: 501px) { body[data-page="home"] #lc01 { --cis-st: clamp(26rem, 62svh, 46rem); } }
 @media print { body[data-page="home"] main > .hero ~ section:not(.cta-band) { content-visibility: visible; } }
-/* 02 (hc30r HOME-2): the lab stands on ink (swarm.css .swarm-live--stage). From 1200 px wide in a window at least 50rem
-   tall (800 px; 12/5 holds that above 1920 px, where the rem grows with the width), with scripting: one screen, one
-   scene. The head lies over the stage's top left, the lab's own head over its top right, the rail closes the screen;
-   swarm.js keeps the gates under both (data-sw-clear). Anywhere else: the head above, the stage, the rail */
-body[data-page="home"] #lc01 .swarm-live > .figure-cap { margin-top: .875rem; }
+/* Wide lab with a header above the gates and controls. */
 @media (scripting: enabled) and (min-width: 1200px) and (min-height: 800px) and (max-aspect-ratio: 12/5) {
   body[data-page="home"] #lc01 { --lab-top: clamp(2.25rem, 4.6svh, 4rem); padding-block: 0 1.5rem; contain-intrinsic-size: auto min(100svh - var(--nav-h) - 1.5rem, 36rem + 24vw); }
   body[data-page="home"] #lc01 > .container { position: relative; }
@@ -224,12 +208,12 @@ body[data-page="home"] .ch-head > :is(.ch-title, .ch-line) + .ch-link { margin-t
   body[data-page="home"] #governance .chain:not(.chain-ready) .chain-fallback { display: none; }
 }
 
-/* ==== THE NIGHT ROOM (16 Dec 2026): first screen and security story on one stage (assets/js/world.js). Without script or WebGL the stacked story and its stills show. ==== */
+
 body[data-page="home"] .nw { position: relative; padding: 0; background: #050807; color: var(--paper); }
 body[data-page="home"] .nw-stage { position: relative; isolation: isolate; }
 body[data-page="home"] .nw-view { position: absolute; inset: 0 0 auto 0; height: 100svh; z-index: -1; overflow: hidden; background: #050807; }
 body[data-page="home"] .nw-poster { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
-/* the ordinary section (no script, no WebGL, a short window): the poster stands back behind the words */
+
 body[data-page="home"] .nw-view::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(90deg, rgba(4, 7, 6, .8), rgba(4, 7, 6, .25) 62%), linear-gradient(0deg, rgba(4, 7, 6, .9), rgba(4, 7, 6, 0) 34%); }
 body[data-page="home"] .nw-cv { position: absolute; inset: 0; display: none; width: 100%; height: 100%; opacity: 0; transition: opacity .9s var(--ease-out); }
 body[data-page="home"] .nw-frame, body[data-page="home"] .nw-tag, body[data-page="home"] .nw-rail, body[data-page="home"] .nw-foot, body[data-page="home"] .nw-lay, body[data-page="home"] .nw-carry { display: none; }
@@ -266,7 +250,7 @@ body[data-page="home"] .nw .hero-stats { grid-column: 1 / -1; display: grid; gri
 body[data-page="home"] .nw .hero-stats > div { display: flex; align-items: baseline; gap: .875rem; min-width: 0; }
 body[data-page="home"] .nw .hero-stats b { font-family: var(--serif); font-weight: 400; font-size: var(--fs-item); line-height: 1; letter-spacing: var(--track-figure); white-space: nowrap; }
 body[data-page="home"] .nw .hero-stats span { font: 400 var(--fs-small)/1.4 var(--sans); color: rgba(245, 242, 236, .78); }
-/* the first screen arrives once: the three lines of the h1, then the rest */
+
 @media (prefers-reduced-motion: no-preference) {
   body[data-page="home"] .nw .display-1 .nb, body[data-page="home"] .nw .hero-sub, body[data-page="home"] .nw .hero-cta, body[data-page="home"] .nw .hero-stats { animation: nw-in 1.1s var(--ease-out) both; }
   body[data-page="home"] .nw .display-1 .nb { animation-name: nw-in-h; }
@@ -275,7 +259,7 @@ body[data-page="home"] .nw .hero-stats span { font: 400 var(--fs-small)/1.4 var(
   body[data-page="home"] .nw .hero-sub { animation-delay: .3s; } body[data-page="home"] .nw .hero-cta { animation-delay: .38s; } body[data-page="home"] .nw .hero-stats { animation-delay: .5s; }
 }
 @keyframes nw-in { from { opacity: 0; translate: 0 1.1rem; filter: blur(6px); } to { opacity: 1; translate: 0 0; filter: blur(0); } }
-/* the headline is readable from the first paint (it is the page's largest text): it settles, it does not appear from nothing */
+
 @keyframes nw-in-h { from { opacity: .3; translate: 0 .9rem; } to { opacity: 1; translate: 0 0; } }
 
 body[data-page="home"] .nw-mark { position: absolute; left: 0; top: 100svh; width: 0; height: calc(100% - 100svh); visibility: hidden; pointer-events: none; }
@@ -371,7 +355,7 @@ body[data-page="home"] .nw-layers { max-width: 62ch; margin-top: clamp(2rem, 5vh
   body[data-page="home"] .nw:not(.at-top) .nw-cue { opacity: 0; } body[data-page="home"] .nw:is(.is-paused, .is-calm, :not(.at-top)) .nw-cue::after { animation: none; }
   body[data-page="home"] .nw-foot { transition: opacity .4s var(--ease-out); } body[data-page="home"] .nw.is-out .nw-foot { opacity: 0; visibility: hidden; transition: opacity .4s var(--ease-out), visibility 0s .4s; }
   /* the nav over the room: no bar, the room runs up behind it */
-  :root.nw-over body[data-page="home"] .nav:not(.nav--menu) { background: linear-gradient(180deg, rgba(4, 7, 6, .78), rgba(4, 7, 6, 0)); border-bottom-color: transparent; color: var(--paper); --accent: var(--signal-bright); --nav-line: rgba(245, 242, 236, .16); --nav-fill: rgba(245, 242, 236, .62); }
+  :root.nw-over body[data-page="home"] .nav:not(.nav--menu) { background: linear-gradient(180deg, rgba(4, 7, 6, .78), rgba(4, 7, 6, 0)); border-bottom-color: transparent; color: var(--paper); --w-ui: 450; --w-ui-x: 500; --accent: var(--signal-bright); --nav-line: rgba(245, 242, 236, .16); --nav-fill: rgba(245, 242, 236, .62); }
   :root.nw-over body[data-page="home"] .nav .brand .mark { color: var(--paper); }
   :root.nw-over body[data-page="home"] .nav .btn { --btn-bg: var(--paper); --btn-fg: var(--ink); --btn-line: var(--signal); }
   @media (max-width: 760px), (orientation: portrait) and (max-width: 1100px) {
@@ -381,17 +365,29 @@ body[data-page="home"] .nw-layers { max-width: 62ch; margin-top: clamp(2rem, 5vh
     body[data-page="home"] .nw:not(.is-off) .nw-p { margin-top: .875rem; font-size: 1rem; }
     body[data-page="home"] .nw:not(.is-off) .nw-lay { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: .875rem; margin-top: 1rem; font-size: .6875rem; letter-spacing: 0; }
     body[data-page="home"] .nw-lay ol { display: block; } body[data-page="home"] .nw-lay ol + ol { padding-left: .875rem; } body[data-page="home"] .nw-lay li b { margin-right: .375rem; }
+    @media (max-width: 379px) {
+      body[data-page="home"] .nw-lay li { white-space: normal; overflow-wrap: anywhere; }
+      body[data-page="home"] .nw-lay li:not(.nw-lay-h) { display: flex; }
+      body[data-page="home"] .nw-lay li b { flex: none; white-space: nowrap; margin-right: .25rem; }
+    }
     body[data-page="home"] .nw.is-on .nw-tag { height: 1.75rem; padding: 0 .625rem; font-size: .75rem; letter-spacing: .05em; }
     body[data-page="home"] .nw.is-on .nw-rail { top: calc(var(--nav-h) + .5rem); right: auto; left: calc(var(--gutter) - .5rem); translate: none; grid-auto-flow: column; }
     body[data-page="home"] .nw-rail button { flex-direction: row-reverse; min-width: 2.5rem; padding: 0 .375rem; }
     body[data-page="home"] .nw-rail button::after { display: none; }
     body[data-page="home"] .nw-cue { display: none; }
   }
+  @media (min-width: 761px) and (max-height: 670px) {
+    body[data-page="home"] .nw:not(.is-off) .hero-grid { padding-top: calc(var(--nav-h) + 1.25rem); row-gap: 1.125rem; }
+  }
   @media (max-height: 560px) and (min-width: 761px) { body[data-page="home"] .nw:not(.is-off) .hero-stats { display: none; } }
 }
 @media (prefers-reduced-motion: reduce) { body[data-page="home"] .nw .hv-play, body[data-page="home"] .nw-rail button, body[data-page="home"] .nw-rail button::after { transition: none; } }
-@media (forced-colors: active) { body[data-page="home"] .nw .hv-media { box-shadow: none; border: var(--hair) solid CanvasText; } }
-/* round 3, short phone (360 x 640): line, lede, buttons and door on the first screen */
+@media (forced-colors: active) {
+  body[data-page="home"] .nw .hv-media { box-shadow: none; border: var(--hair) solid CanvasText; }
+  /* The system focus colour needs its system background over the room, including around the toggle. */
+  :root.nw-over body[data-page="home"] .nav:not(.nav--menu) { background: Canvas; color: CanvasText; }
+}
+
 @media screen and (scripting: enabled) and (max-width: 760px) and (min-height: 500px) and (max-height: 720px) {
   body[data-page="home"] .nw:not(.is-off) .hero-grid { row-gap: .625rem; padding-top: calc(var(--nav-h) + .75rem); padding-bottom: 2.75rem; }
   body[data-page="home"] .nw:not(.is-off) .display-1 { font-size: clamp(1.875rem, 9.2vw, 2.25rem); }
@@ -404,10 +400,10 @@ body[data-page="home"] .nw-layers { max-width: 62ch; margin-top: clamp(2rem, 5vh
 }
 @keyframes nw-cue { 0% { transform: scaleX(0); } 55% { transform: scaleX(1); } 100% { transform: scaleX(1); opacity: 0; } }
 
-/* ==== THE NIGHT ROOM, round 2 (16 Dec): the room is the whole first picture; the film has its own plate ==== */
+
 body[data-page="home"] .nw .hero-copy { grid-column: 1 / span 7; }
 body[data-page="home"] .nw .hero-stats { grid-column: 1 / span 8; grid-row: 2; }
-/* round 3: the film's frame at the foot of the first screen, clear of the door and its reflection */
+
 body[data-page="home"] .nw .hero-video { grid-column: 9 / -1; grid-row: 1 / span 2; align-self: end; justify-self: end; display: block; width: min(100%, clamp(22rem, 28vw, 28rem)); }
 body[data-page="home"] .nw .hv-media { width: 100%; background: #050807; box-shadow: 0 0 0 var(--hair) rgba(245, 242, 236, .42), 0 1rem 2.5rem rgba(0, 0, 0, .6); }
 body[data-page="home"] .nw .hv-play { width: 3.5rem; height: 3.5rem; background: rgba(5, 8, 7, .55); backdrop-filter: none; }
@@ -444,6 +440,9 @@ body[data-page="home"] .nw .hero-video.is-playing .hv-cap { margin-top: .75rem; 
     body[data-page="home"] .nw:not(.is-off) .nw-beats > li:nth-child(3) .nw-n { grid-column: 1 / -1; }
     body[data-page="home"] .nw:not(.is-off) .nw-beats > li:nth-child(3) h3 { font-size: clamp(4rem, 9.4vw, 10rem); white-space: nowrap; }
     body[data-page="home"] .nw:not(.is-off) .nw-beats > li:nth-child(3) .nw-p { grid-column: 2; margin: 0 0 1.1rem; }
+    @media (max-height: 740px) {
+      body[data-page="home"] .nw:not(.is-off) .nw-beats > li:nth-child(3) .nw-p { margin-right: .25rem; }
+    }
     body[data-page="home"] .nw:not(.is-off) .nw-beats > li:nth-child(3) .nw-lay { grid-column: 1 / -1; margin-top: 1.5rem; }
     @media (max-width: 1279.98px) { body[data-page="home"] .nw:not(.is-off) .nw-beats > li:nth-child(3) .nw-lay ol { grid-template-columns: auto; } body[data-page="home"] .nw:not(.is-off) .nw-beats > li:nth-child(3) .nw-lay { margin-top: 1rem; line-height: 1.4; } }
     body[data-page="home"] .nw:not(.is-off) .nw-beats > li:nth-child(2) h3 { max-width: 9.5ch; }
@@ -455,10 +454,15 @@ body[data-page="home"] .nw .hero-video.is-playing .hv-cap { margin-top: .75rem; 
   }
 }
 
-/* the sections far below the first screen are laid out when they come near the window, so the first picture does not
-   wait for them (their own style sheets come after it: home.js, data-late-css) */
 @media screen and (scripting: enabled) {
-  body[data-page="home"] :is(#lifecycles, #governance, #economics, #research, .cta-band), body[data-page="home"] .footer { content-visibility: auto; contain-intrinsic-size: auto 60rem; }
+  /* Keep the measured chapter heights above. The close has two lines at .95 and one row of buttons.
+     On small screens the buttons can wrap, so lay out that short band and the footer immediately. */
+  @media (min-width: 960px) {
+    body[data-page="home"] .cta-band { content-visibility: auto; contain-intrinsic-size: auto calc(1.9 * clamp(3.5rem, 6.6vw, 6.5rem) + clamp(4.55rem, 2.55rem + 3.125vw, 5.16rem)); }
+    /* The notes link shares the heading row. At larger sizes the title wraps to two lines. */
+    body[data-page="home"] #research { --cis: min(34.4rem, 3.4rem + 30.6vw); }
+    @media (min-width: 1360px) { body[data-page="home"] #research { --cis: 34.4rem; } }
+  }
   /* a jump inside the page needs every section's true height first: home.js sets .cv-off on the root before one */
   html.cv-off body[data-page="home"] main > .hero ~ section, html.cv-off body[data-page="home"] :is(#lifecycles, #governance, #economics, #research, .cta-band), html.cv-off body[data-page="home"] .footer { content-visibility: visible; }
   /* proofchart.css comes after first paint: its own reset, said early, keeps the italic face out of the first layout */
@@ -497,7 +501,7 @@ body[data-page="home"] #research .research-card:focus-visible::after { transform
 @media (max-width: 599.98px) {
   body[data-page="home"] :is(#lifecycles, #governance, #economics, #research) .ch-title { font-size: clamp(2.125rem, 9.4vw, 2.75rem); line-height: 1.02; }
 }
-/* the narrowest phones (320 wide): the lede a size down, both buttons whole, a smaller film frame; on a short one (568 high) less room is held for the hall, so the figures stand above the foot */
+
 @media screen and (scripting: enabled) and (max-width: 340px) and (min-height: 500px) {
   body[data-page="home"] .nw:not(.is-off) .hero-sub { font-size: .875rem; }
   body[data-page="home"] .nw:not(.is-off) .hero-cta .btn { padding-inline: .5rem; font-size: .8125rem; }
@@ -506,4 +510,12 @@ body[data-page="home"] #research .research-card:focus-visible::after { transform
 @media screen and (scripting: enabled) and (max-width: 760px) and (min-height: 500px) and (max-height: 599px) {
   body[data-page="home"] .nw:not(.is-off) .hero-grid { grid-template-rows: auto minmax(1.5rem, 1fr) auto auto; }
   body[data-page="home"] .nw:not(.is-off) .hv-media { width: 5.5rem; }
+}
+
+/* A print request can arrive at any point on the camera path. Undo the live inline poses. */
+@media print {
+  body[data-page="home"] .nw-view { display: none; }
+  body[data-page="home"] :is(.nw-first, .nw-intro, .nw-beats > li, .nw-more) { opacity: 1 !important; transform: none !important; }
+  body[data-page="home"] .nw .hero-grid { min-height: 0; padding-block: 1rem; }
+  body[data-page="home"] .nw-beats > li { break-inside: avoid; }
 }

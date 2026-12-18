@@ -28,7 +28,7 @@ The checks (the item each one guards in brackets):
   cls_latency          / at 390 with 700 ms of network latency: layout shift (no recent input) sums to < 0.1   [OV9]
   offscreen_work       at the footer of /, /lifecycles.html, /platform.html: no running animation with an off-screen target,
                        and 0 requestAnimationFrame callbacks in 3 s; round 2: landing on /#lifecycles, the drawing above it and
-                       off screen (boundary.js, Home's security drawing; story.js, the overture, until 15 Dec 2026) runs
+                       off screen (world.js, the hall, since 18 Dec 2026; boundary.js, the security drawing, and story.js, the overture, before) runs
                        0 rAF in 3 s (1440 and 390@3); /evidence.html with the chart's band on screen and the chart off it: no running
                        off-screen animation; the explorer (arch.js, on /platform.html since hc5) runs 0 rAF after 8 s idle   [NV6, SW4, LG1, LC6; OV-R2-3b, PF-R2-3, AR-R2-4]
   desk_reduced_raf     reduced motion, the desk in view: gap.js runs 0 requestAnimationFrame callbacks in 3 s   [LC2b, LC6]
@@ -219,20 +219,24 @@ async def offscreen_work(b):
         ok = ok and not anims and raf["n"] == 0
         out.append(f"{path} at the footer: {len(anims)} off-screen animations {sorted(set(anims))[:4]}, {raf['n']} rAF callbacks {raf['by']}")
     # round 2 (OV-R2-3b): landing on #lifecycles, the drawing above it draws nothing. Until 15 Dec 2026 that was the overture
-    # (story.js, under the opaque bar); it is the security drawing now (boundary.js), a screen and more above the view:
-    # it has started (OXA.boundary exists, or nothing was tested), it is not running, and it asks for no frame
+    # (story.js, under the opaque bar); then the security drawing (boundary.js, #security .sec-plate).
+    # 18 Dec 2026 (rooms, integrate): the security drawing left the Home with the brass hall (live since 16 Dec, 87adadd: the
+    # Home loads no boundary.js and has no .sec-plate, so this clause could no longer pass there or here). The drawing above
+    # #lifecycles is the hall now (world.js, the room in #world). The same rule: it has started (window.__nw, its host
+    # live), it stands above the view, it draws no frame in the 3 s (its frame count does not move) and asks for none.
     for w, h, dpr in ((1440, 900, 1), (390, 844, 3)):
         ctx = await b.new_context(viewport={"width": w, "height": h}, device_scale_factor=dpr)
         await ctx.add_init_script(RAF_COUNTER)
         pg = await ctx.new_page(); pg.set_default_timeout(45000)
         await pg.goto(f"{V.BASE}/index.html#lifecycles", wait_until="load"); await V.until(pg, V.LOADED, 15000); await pg.wait_for_timeout(1500)
+        HALL = "(() => { const W = window.__nw, h = document.querySelector('#world[data-world]'); return { started: !!W && !!h && h.classList.contains('is-live'), f: W ? W.frames : null, above: !!h && h.getBoundingClientRect().bottom < 0 }; })()"
+        h0 = await pg.evaluate(HALL)
         await pg.evaluate(RAF_ZERO); await pg.wait_for_timeout(3000)
-        raf = await pg.evaluate("window.__raf"); y = await pg.evaluate("scrollY")
-        bd = await pg.evaluate("(() => { const B = window.OXA && window.OXA.boundary, p = document.querySelector('#security .sec-plate'); return { started: !!B, running: !!(B && B.running), above: !!p && p.getBoundingClientRect().bottom < 0 }; })()")
+        raf = await pg.evaluate("window.__raf"); y = await pg.evaluate("scrollY"); bd = await pg.evaluate(HALL)
         await ctx.close()
-        drawn = raf["by"].get("boundary.js", 0)
-        ok = ok and drawn == 0 and bd["started"] and not bd["running"] and bd["above"]
-        out.append(f"/#lifecycles at {w}x{h}@{dpr} (scrollY {y}): boundary.js {drawn} rAF in 3 s (started {bd['started']}, running {bd['running']}, its plate above the view {bd['above']})")
+        drawn, moved = raf["by"].get("world.js", 0), (bd["f"] or 0) - (h0["f"] or 0)
+        ok = ok and drawn == 0 and bd["started"] and moved == 0 and bd["above"]
+        out.append(f"/#lifecycles at {w}x{h}@{dpr} (scrollY {y}): world.js {drawn} rAF in 3 s (started {bd['started']}, {moved} frames drawn, the hall above the view {bd['above']})")
     # round 2 (PF-R2-3c): Proof's chart seen (its entrance and idle loops start), then scrolled just above the view while
     # its band stays on screen: no animation runs on it
     ctx, pg = await V.open_page(b, "evidence.html", 1440, 900)
@@ -489,6 +493,18 @@ async def land_ctx(b, w, h, touch):
     return ctx, pg
 
 
+# 18 Dec 2026 (rooms, integrate): Chromium's touch emulation leaves the page being left as the next page commits. At its
+# pagehide its (pointer: coarse) rules stop matching (the 44 px touch targets of the swarm lab and the motion buttons go
+# back to 28-36 px), the layout above the reader shrinks, scroll anchoring moves the page to keep the reader's place, and
+# the browser saves that moved place: a reload then landed 32 px off on Security Architecture §03 at 390 and 8 px off on
+# Trust §04+500, whichever page script ran (measured with a probe on 18 Dec 2026: pointer fine and scrollY 7982
+# at pagehide, coarse and 8014 at beforeunload). A phone keeps its pointer, so with touch the page being left keeps its
+# scroll offset through that last relayout: overflow-anchor: none on it, set the moment before it is left. The page that
+# loads is untouched: its own anchoring and every late change of its layout still count.
+async def leave(pg, touch):
+    if touch: await pg.evaluate("document.documentElement.style.overflowAnchor = 'none'")
+
+
 @check
 @frames
 async def home_landing(b):
@@ -508,7 +524,17 @@ async def home_landing(b):
             # html scrolls smoothly: a scrollTo takes ~1.5 s to arrive, so the place is read 2.5 s after it
             await pg.evaluate("(() => { const p = document.getElementById('economics'); scrollTo(0, p.getBoundingClientRect().top + scrollY - 80); })()")
             await pg.wait_for_timeout(2500)
+            # 18 Dec 2026 (rooms, integrate): the smooth scroll travels to the offset it was given when it started; sections
+            # drawn on the way (content-visibility's stand-in heights giving way to their own) grew 4 px above the chapter
+            # at 390, so it stood at 84, and the reload kept that place exactly ("at 84 (was 84)" failed the 80). The place
+            # is set again at once until the chapter stands at 80 (the reader's place home.js keeps is read 300 ms after a
+            # scroll)
+            for _ in range(3):
+                if (await pg.evaluate(LAND_AT, "economics"))["top"] == 80: break
+                await pg.evaluate("(() => { const p = document.getElementById('economics'); scrollTo({ top: p.getBoundingClientRect().top + scrollY - 80, behavior: 'instant' }); })()")
+                await pg.wait_for_timeout(600)
             before = (await pg.evaluate(LAND_AT, "economics"))["top"]
+            await leave(pg, touch)
             if case == "reload": await pg.reload(wait_until="load")
             else:
                 await pg.goto(f"{V.BASE}/evidence.html", wait_until="load"); await pg.wait_for_timeout(1500)
@@ -583,6 +609,7 @@ async def trust_landing(b):
             await pg.evaluate("([k, off]) => { const el = document.querySelector('main > section:nth-of-type(' + k + ')'); if (el) window.scrollTo({top: el.getBoundingClientRect().top + scrollY - off, behavior: 'instant'}); }", [k, off])
             await pg.wait_for_timeout(1200)
             before = await pg.evaluate(TRUST_TOP, k)
+            await leave(pg, touch)
             if case == "reload": await pg.reload(wait_until="load")
             else:
                 await pg.goto(f"{V.BASE}/access.html", wait_until="load"); await pg.wait_for_timeout(600)

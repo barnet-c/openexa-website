@@ -541,7 +541,8 @@ def chrome():
 # award a2 (system's request, ~23:30): build_og.py now draws the blog index's card with its open book (svg.lib-art) and
 # each post's with its own plate (the post's first svg.bp-art), not the globe. The book has one leaf per post, filed in
 # its three collections (library_svg), so the alt says "one leaf for each post" (system's draft: "each collection")
-CARD_PIC = {"index": "Beside it, the blog’s open book, one leaf for each post.", "post": "Beside it, the post’s engraved plate."}
+# rooms run (17 Dec 2026): the index's card is cut from the reading room's still at the head of the page (build_og.py)
+CARD_PIC = {"index": "Beside it, a picture of the reading room: the last plates on their brass stands and the lit green door at the end of the hall. Schematic, illustrative.", "post": "Beside it, the post’s engraved plate."}
 def card_alt(h1, pic):
     t = re.sub(r"\s+", " ", h1.replace(" ", " ")).strip()
     return t + ("" if t[-1:] in ".?!" else ".") + " " + CARD_PIC[pic]  # a title without closing punctuation still ends its sentence
@@ -557,8 +558,19 @@ def sets_italic(article):
 # award budgets: the scripts start after the first paint (system's afterpaint.js: site.js at the paint, then the rest on
 # oxa:loaded), as Lifecycles, Trust and Research do. As defer tags their download and evaluation were counted into
 # Lighthouse's simulated first paint. Without JavaScript nothing changes; with it the first screen is the same
+# rooms (17 Dec 2026): the head of the index and of a post carries a still of the Research room (the same building):
+# the picture's layer, the line that says what it is, and the control for the little motion room-research-load.js
+# gives it where WebGL runs. A still is placed only if its file exists (tools/room_research_stills.py makes them)
+def rr_art(big="plate-1600", small="plate-780", size=(1600, 800), cls=""):
+    d = ROOT / "assets" / "room-research"
+    if not (d / (big + ".webp")).exists(): return ""
+    return (f'<div class="rr-art{cls}" data-rr data-rr-root="{PFX}" aria-hidden="true"><picture><source media="(max-width: 960px)" srcset="{PFX}assets/room-research/{small}.webp" width="780" height="{1280 if small.startswith("door") else 1688}">'
+            f'<img src="{PFX}assets/room-research/{big}.webp" alt="" width="{size[0]}" height="{size[1]}" decoding="async" fetchpriority="low"></picture><canvas class="rr-air"></canvas></div>'
+            f'<div class="rr-foot rr-foot--art"><span class="rr-sch">Schematic · Illustrative</span><button class="rr-motion" type="button" hidden>Pause motion</button></div>')
 def after_paint(scripts):
+    scripts = tuple(scripts) + ("room-research-load.js",)
     return f'  <script src="{PFX}assets/js/afterpaint.js" defer data-after-paint="{" ".join(PFX + "assets/js/" + n for n in scripts)}"></script>'
+# turn.js (18 Dec 2026), the first deferred script, render-blocking: the page turn's opt-in is in force before the first frame
 def head(url, title, desc, kind="article", extra="", h1="", links="", pic="post", italic=False):
     alt = esc(card_alt(h1 or title, pic))
     return f'''<!DOCTYPE html>
@@ -596,6 +608,8 @@ def head(url, title, desc, kind="article", extra="", h1="", links="", pic="post"
   <link rel="preload" href="{PFX}assets/fonts/instrument-serif-400-latin.woff2" as="font" type="font/woff2" crossorigin>
 {ITALIC_PRE if italic else ""}  <link rel="stylesheet" href="{PFX}assets/css/site.css">
   <link rel="stylesheet" href="{PFX}assets/css/blog.css">
+  <link rel="stylesheet" href="{PFX}assets/css/room-research.css">
+  <script src="{PFX}assets/js/turn.js" defer blocking="render"></script>
 {extra}</head>'''
 span = lambda a, b: f"{a}" if a == b else f"{a}–{b}"
 fmt = lambda d: d.strftime("%b %-d, %Y") if os.name != "nt" else d.strftime("%b %#d, %Y")
@@ -905,13 +919,15 @@ page = head(BASE, "Blog — OpenEXA", desc, "website", f"  {blog_ld}\n", h1=" ".
 
 {nav}
   <main id="main">
-    <section class="page-hero page-hero--dark is-dark grain blog-hero">
+    <!-- rooms (17 Dec 2026): the hero stands in the Research room's far end (a still; the book the hero carried gave
+         its place to it, as on Research); the collections' links under the H1 are the way in, as before -->
+    <section class="page-hero page-hero--dark is-dark grain blog-hero blog-hero--room">
+      {rr_art("door-1600", "door-780", cls=" rr-art--door")}
       <div class="container blog-hero-grid">
         <div class="blog-hero-copy">
           <h1 class="display-1 blog-h1" data-reveal>{esc(bind(INDEX_H1[0].replace(" ", chr(0xA0)) + " " + INDEX_H1[1]))}</h1>
           {HERO_INDEX}
         </div>
-        {LIBRARY}
       </div>
     </section>
 
@@ -939,8 +955,18 @@ assert page.count(' vt-src"') == page.count('class="blog-thumb blog-plate"') > 0
 if OUT.exists(): shutil.rmtree(OUT)
 if (ROOT / "research" / "blog").exists(): shutil.rmtree(ROOT / "research" / "blog")  # the blog lived here until 2026-09-30
 write(OUT / "index.html", page)
+# rooms (17 Dec 2026): a hand-written post gets the head every post has (the room's still, its sheet and its loader)
+# as it is written out; its source in data/blog_2026 stays as its author wrote it
+def hand_room(html):
+    for old, new in (
+        ('  <link rel="stylesheet" href="../assets/css/blog.css">\n', '  <link rel="stylesheet" href="../assets/css/blog.css">\n  <link rel="stylesheet" href="../assets/css/room-research.css">\n  <script src="../assets/js/turn.js" defer blocking="render"></script>\n'),
+        ('<section class="page-hero page-hero--dark is-dark grain article-hero blog-post-hero">\n', '<section class="page-hero page-hero--dark is-dark grain article-hero blog-post-hero">\n      ' + rr_art("post-1600", "plate-780", (1600, 600)) + '\n'),
+        ('data-after-paint="../assets/js/site.js"', 'data-after-paint="../assets/js/site.js ../assets/js/room-research-load.js"')):
+        assert html.count(old) == 1, old
+        html = html.replace(old, new)
+    return html
 for h in HAND:  # the hand-written 2026 posts, as written (their pager's count is the blog's)
-    write(OUT / f'{h["slug"]}.html', re.sub(r"All \d+ posts", f"All {TOTAL} posts", read(HAND_DIR / f'{h["slug"]}.html')))
+    write(OUT / f'{h["slug"]}.html', hand_room(re.sub(r"All \d+ posts", f"All {TOTAL} posts", read(HAND_DIR / f'{h["slug"]}.html'))))
 
 # ---------------- posts ----------------
 # v2x: the dark hero carries the post's plate and a sentence from the post that it draws (no WebGL formation: v2 paired
@@ -1086,6 +1112,7 @@ for p in order:
 {nav}
   <main id="main">
     <section class="page-hero page-hero--dark is-dark grain article-hero blog-post-hero">
+      {rr_art("post-1600", "plate-780", (1600, 600))}
       <div class="container post-hero">
         <div class="post-hero-copy">
           <p class="post-crumb" data-reveal><a href="index.html">Blog</a>{crumb}</p>

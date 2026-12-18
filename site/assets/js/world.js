@@ -50,16 +50,27 @@ const HASH = /* glsl */`float h11(float n){ return fract(sin(n * 127.1 + 311.7) 
 const QUIET = /* glsl */`uniform vec4 uQuiet, uQT; uniform vec2 uView; uniform float uQS; float quiet(){ vec2 n = gl_FragCoord.xy / uView * 2.0 - 1.0; return 1.0 - max(uQuiet.z * (1.0 - smoothstep(uQuiet.x, uQuiet.y, n.x * uQS)) * mix(1.0, smoothstep(-0.3, 0.05, n.y), step(uQS, 0.0)), uQT.y * (1.0 - smoothstep(uQT.x, uQT.x + 0.18, n.x)) * smoothstep(uQT.z - 0.1, uQT.z + 0.03, n.y) * (1.0 - smoothstep(uQT.w - 0.03, uQT.w + 0.1, n.y))) - uQuiet.w * (1.0 - smoothstep(-0.62, -0.05, n.y)); }`;
 
 // the library's evaluation is one task; the room is then built in short slices, so the page stays responsive throughout
-if (host) setTimeout(() => { boot().catch(() => { host.classList.add('is-off'); host.classList.remove('is-live', 'is-on'); document.documentElement.classList.remove('nw-over'); }); }, 0);
+function off() {
+  host.classList.add('is-off');
+  host.classList.remove('is-live', 'is-on');
+  document.documentElement.classList.remove('nw-over');
+  // A context can be lost partway through the story. Release the camera's poses and the hidden links.
+  host.querySelectorAll('.nw-first, .nw-intro, .nw-beats > li, .nw-more').forEach(el => {
+    el.style.opacity = el.style.transform = ''; el.inert = false;
+  });
+}
+if (host && !host.classList.contains('is-off')) setTimeout(() => boot().catch(off), 0);
 
 async function boot() {
   let sliceT = performance.now();
   const slice = async () => { if (performance.now() - sliceT > 5) { await new Promise((r) => setTimeout(r, 0)); sliceT = performance.now(); } };
   const stage = host.querySelector('.nw-stage'), canvas = host.querySelector('.nw-cv');
-  const off = () => { host.classList.add('is-off'); host.classList.remove('is-live', 'is-on'); root.classList.remove('nw-over'); };
   if (!stage || !canvas) return off();
   let renderer;
-  try { renderer = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: false, powerPreference: 'high-performance', stencil: false }); } catch (e) { return off(); }
+  const options = { antialias: false, alpha: false, powerPreference: 'high-performance', stencil: false };
+  const context = canvas.getContext('webgl2', options);
+  if (!context) return off();
+  renderer = new THREE.WebGLRenderer({ canvas, context, ...options });
   renderer.debug.checkShaderErrors = !!window.__nwDebug;        // no synchronous link-status queries in production
   await slice();
   const mqReduce = matchMedia('(prefers-reduced-motion: reduce)');
@@ -82,7 +93,12 @@ async function boot() {
   };
   const GREEN = lin(C.green), HOT = lin(C.hot), AGENT = lin(C.agent), PAPER = lin(C.paper);
   const u = (o) => Object.assign({}, G, o);
-  let dirty = true;
+  // Stills sleep until a scroll, asset or layout change needs a new view.
+  let dirty = true, ready = false, pending = false;
+  function wake() {
+    if (ready && !pending && !host.classList.contains('is-off')) { pending = true; requestAnimationFrame(loop); }
+  }
+  function invalidate() { dirty = true; wake(); }
 
   // ---------------------------------------------------------------- the floor: wet black, a grid that shows only where light falls
   const floorU = u({
@@ -272,10 +288,10 @@ async function boot() {
     for (let i = 0; i < n; i++) { pos.set([f[1 + i * 5], f[2 + i * 5], f[3 + i * 5]], i * 3); uv.set([f[4 + i * 5], f[5 + i * 5]], i * 2); }
     const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); geo.computeVertexNormals();
     const a = new THREE.Mesh(geo, hallMat(false)), b = new THREE.Mesh(geo, hallMat(true)); b.scale.y = -1;
-    a.frustumCulled = b.frustumCulled = false; hallGroup.add(a, b); dirty = true;
+    a.frustumCulled = b.frustumCulled = false; hallGroup.add(a, b); invalidate();
   }).catch(() => {});
   const texLoader = new THREE.TextureLoader();
-  const loadTex = (name, done) => texLoader.load(new URL('../world/' + name, import.meta.url).href, (t) => { t.colorSpace = THREE.SRGBColorSpace; done(t); dirty = true; });
+  const loadTex = (name, done) => texLoader.load(new URL('../world/' + name, import.meta.url).href, (t) => { t.colorSpace = THREE.SRGBColorSpace; done(t); invalidate(); });
   loadTex(phone ? 'hall-lm-1k.webp' : 'hall-lm.webp', (t) => { t.anisotropy = 4; hallU.tLM.value = t; hallU.uHas.value = 1; });
   loadTex('hall-floor.webp', (t) => { t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; floorU.tHall.value = t; floorU.uHall.value = 1.25; });
 
@@ -347,7 +363,7 @@ async function boot() {
     const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); geo.setAttribute('aMat', new THREE.BufferAttribute(mt, 1)); geo.computeVertexNormals();
     geo.setAttribute('aCol', col || new THREE.InstancedBufferAttribute(new Float32Array(mats.length * 4), 4));
     const a = new THREE.InstancedMesh(geo, worksMat(1, gain, lampK), mats.length), b = new THREE.InstancedMesh(geo, worksMat(-1, gain, lampK), mats.length);
-    mats.forEach((m, i) => a.setMatrixAt(i, m)); b.instanceMatrix = a.instanceMatrix; b.scale.y = -1; a.frustumCulled = b.frustumCulled = false; scene.add(a, b); dirty = true;
+    mats.forEach((m, i) => a.setMatrixAt(i, m)); b.instanceMatrix = a.instanceMatrix; b.scale.y = -1; a.frustumCulled = b.frustumCulled = false; scene.add(a, b); invalidate();
   }).catch(() => {});
   await slice();
   const units = [];                                              // the pieces are small files: the first frame waits for them (a moment at most), so their program is compiled with the rest, off the main thread
@@ -397,7 +413,7 @@ async function boot() {
     print('06  EXECUTION LAYER', Object.assign({ at: [0, 0.006, -29.4] }, band));
     print('07  MCP SERVER', Object.assign({ at: [0, 0.006, -40.4] }, band));
     print('08  AUTHENTICATION LAYER', Object.assign({ at: [0, 0.006, -51.4] }, band));
-    dirty = true;
+    invalidate();
   });
 
   await slice();
@@ -643,7 +659,7 @@ async function boot() {
     sceneRT = rt(W, H, true); bd = []; bu = [];
     for (let i = 0; i < NB; i++) { const k = 2 ** (i + 1); bd.push(rt(W / k, H / k)); bu.push(rt(W / k, H / k)); }
     sk = [rt(W / 4, H / 4), rt(W / 4, H / 4)];
-    devU.uRes.value.set(W, H); camera.aspect = W / H; dirty = true;
+    devU.uRes.value.set(W, H); camera.aspect = W / H; invalidate();
     const nav = document.querySelector('.nav'); devU.uTop.value = nav && innerHeight ? Math.min(0.14, nav.getBoundingClientRect().height / innerHeight) : 0.08;
   }
 
@@ -669,7 +685,10 @@ async function boot() {
   let ptrX = 0, ptrY = 0, ptrSX = 0, ptrSY = 0, ptrOn = 0, frames = 0, slow = 0, lastAct = -2;
   const ray = new THREE.Raycaster(), ndc = new THREE.Vector2(), ground = new THREE.Plane(new THREE.Vector3(0, 1, 0), -0.34), hit = new THREE.Vector3();
   let winRect = [0.55, 0.3, 0.95, 0.7];                          // the film frame on the stage: left, top, right, bottom (0-1)
+  let textTop = [];
   function measure() {
+    // On small screens even a centred tag can sit over the words. Measure once per layout, outside the render loop.
+    textTop = beats.map(li => li.offsetTop);
     const el = filmFig && filmFig.querySelector('.hv-media, video'); if (!el || !first) return;
     const st = first.style.transform; first.style.transform = 'none';
     const a = stage.getBoundingClientRect(), b = el.getBoundingClientRect(); first.style.transform = st;
@@ -693,11 +712,18 @@ async function boot() {
       // boundary's stands on the wall and grows as the camera walks at it, the machines' comes in from the right
       let tf = `translate3d(0,${(-dd * lift).toFixed(1)}px,0)`;
       if (!portrait) { if (i === 1) tf = `translate3d(${(-dd * 170).toFixed(1)}px,0,0)`; else if (i === 2) tf = `translate3d(0,${(-dd * 36).toFixed(1)}px,0) scale(${(1 + dd * 0.14).toFixed(4)})`; else if (i === 3) tf = `translate3d(${(dd * 190).toFixed(1)}px,0,0)`; }
-      li.style.opacity = o.toFixed(3); li.style.transform = reduced ? 'none' : tf;
+      li.style.opacity = o.toFixed(3); li.style.transform = reduced || !o ? 'none' : tf;   // off-stage words stay inside the viewport
       if (o > 0.5) act = i;
     });
     if (more) { const o = sstep(4.6, 4.75, sv); more.style.opacity = o.toFixed(3); more.inert = o < 0.5; }
-    if (act !== lastAct) { lastAct = act; rail.forEach((li, i) => li.classList.toggle('is-on', i === act)); }
+    if (act !== lastAct) {
+      lastAct = act;
+      rail.forEach((li, i) => {
+        li.classList.toggle('is-on', i === act);
+        const b = li.querySelector('button');
+        if (i === act) b.setAttribute('aria-current', 'step'); else b.removeAttribute('aria-current');
+      });
+    }
     host.classList.toggle('in-story', sv > 0.5); host.classList.toggle('at-top', sv < 0.2); host.classList.toggle('is-out', sv > 5.38);
     const q0 = 1 - sstep(0.05, 0.3, sv);                                             // the first screen: the words' column and the foot stand quiet
     const k3 = sstep(2.47, 2.6, sv) * (1 - sstep(3.4, 3.52, sv)), k5 = sstep(4.5, 4.7, sv);
@@ -746,6 +772,7 @@ async function boot() {
           const fitR = px + 20 + w <= lim, fitL = px - 20 - w >= minL, left = i === 1 ? fitL : !fitR && fitL;       // the stopped one reads to the left of the door, the followed one to its right
           let x = left ? px - 20 - w : px + 20, y = py - 15, side = left ? 'is-l' : '';
           if (!left && (i === 1 || !fitR) && !(i === 1 && narrow && fitR)) { x = clamp(px - w / 2, minL, Math.max(minL, CW - pad - w)); y = i === 1 ? py - 54 : py + 22; side = 'is-c'; }
+          if (narrow && lastAct >= 0 && y + 32 > textTop[lastAct]) o = 0;
           if (el._side !== side) { el.classList.remove('is-l', 'is-c'); if (side) el.classList.add(side); el._side = side; }
           el.style.transform = `translate3d(${x.toFixed(1)}px,${y.toFixed(1)}px,0)`;
         }
@@ -805,28 +832,40 @@ async function boot() {
   }
 
   function scrollS() { const r = host.getBoundingClientRect(), span = r.height - CH; return span > 0 ? clamp(-r.top / span) * SMAX : 0; }
-  let born = 0;
+  let born = 0, fence = null;
   function begin() { if (started) return; started = true; born = performance.now(); host.classList.add('is-on'); }
   function loop(now) {
-    requestAnimationFrame(loop);
+    pending = false;
     if (!visible || !onScreen || api.frozen || host.classList.contains('is-off')) { last = 0; return; }
+    // Don't queue a chain of expensive frames ahead of the compositor. Under software GL
+    // that queue can outlive the browser's capture window for a navigation transition.
+    if (fence) {
+      if (!paused && !reduced && context.clientWaitSync(fence, 0, 0) === context.TIMEOUT_EXPIRED) { wake(); return; }
+      context.deleteSync(fence); fence = null;
+    }
     const dt = last ? Math.min((now - last) / 1000, 0.1) : 0.016; last = now;
     sTarget = api.hold != null ? api.hold : scrollS();
-    ptrSX += (ptrX * ptrOn - ptrSX) * (1 - Math.exp(-dt * 3)); ptrSY += (ptrY * ptrOn - ptrSY) * (1 - Math.exp(-dt * 3));
+    if (!paused && !reduced) {
+      ptrSX += (ptrX * ptrOn - ptrSX) * (1 - Math.exp(-dt * 3)); ptrSY += (ptrY * ptrOn - ptrSY) * (1 - Math.exp(-dt * 3));
+    }
     if (reduced) {
       // one still per station, crossfaded; no travel, no clock
       const want = Math.min(Math.round(sTarget), 5); s = sTarget; updateDom(sTarget);
-      if (want !== shown && !swapping) { swapping = true; canvas.style.opacity = '0'; setTimeout(() => { shown = want; dirty = true; swapping = false; canvas.style.opacity = ''; }, 260); }
+      if (want !== shown && !swapping) { swapping = true; canvas.style.opacity = '0'; setTimeout(() => { shown = want; invalidate(); swapping = false; canvas.style.opacity = ''; }, 260); }
       if (dirty && !swapping) { render(time, shown); dirty = false; begin(); }
       return;
     }
-    const before = s; s += (sTarget - s) * (1 - Math.exp(-dt * 6.5)); if (Math.abs(sTarget - s) < 0.0004) s = sTarget;
-    const moving = Math.abs(s - before) > 1e-5 || Math.abs(ptrSX - ptrX * ptrOn) > 0.002;
-    if (paused && !moving && !dirty) return;
+    const before = s;
+    if (paused) s = sTarget;
+    else s += (sTarget - s) * (1 - Math.exp(-dt * 6.5));
+    if (Math.abs(sTarget - s) < 0.0004) s = sTarget;
+    if (paused && s === before && !dirty) return;
     if (playing() && s < 0.02 && !dirty) return;                                       // the film is on: the room waits
-    if (!paused) time += dt;
+    if (!paused) { time += dt; wake(); }
     updateDom(s); render(time, s); dirty = false; begin();
     // hold the frame rate: give up resolution before smoothness
+    if (paused) return;
+    fence = context.fenceSync(context.SYNC_GPU_COMMANDS_COMPLETE, 0);
     if (dt > 0.024) slow++; else slow = Math.max(0, slow - 1);
     if (slow > 45 && quality > 0.6 && api.hold == null) { quality *= 0.85; slow = 0; resize(); }
   }
@@ -835,36 +874,39 @@ async function boot() {
   // ---------------------------------------------------------------- wiring
   const api = window.__nw = {
     hold: null, frozen: false, nowin: false, agents: NA, get frames() { return frames; }, get s() { return s; }, get quality() { return quality; }, get size() { return [W, H]; },
-    at(v, t) { api.hold = v; s = v; if (t != null) time = t; dirty = true; },
+    at(v, t) { api.hold = v; s = v; if (t != null) time = t; invalidate(); },
     snap(v, t, q) { if (v != null) { s = v; api.hold = v; } if (t != null) time = t; updateDom(s); render(time, s); return canvas.toDataURL('image/jpeg', q || 0.9); },
     tick(t) { api.frozen = true; s = scrollS(); time = t; updateDom(s); render(time, s); begin(); },     // one exact frame (for recording)
     fps(n = 120) { return new Promise((res) => { const t0 = performance.now(); let k = 0; const f = () => { if (++k >= n) res(Math.round(n * 1000 / (performance.now() - t0))); else requestAnimationFrame(f); }; requestAnimationFrame(f); }); },
   };
-  host.classList.add('is-live'); host.classList.remove('is-off');
+  if (host.classList.contains('is-off')) return;   // the loading deadline already released the page
   resize(); measure();
-  if (window.ResizeObserver) new ResizeObserver(() => { resize(); measure(); dirty = true; }).observe(stage); else addEventListener('resize', () => { resize(); measure(); dirty = true; });
-  if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { measure(); dirty = true; });
-  new IntersectionObserver((es) => { onScreen = es[es.length - 1].isIntersecting; if (!onScreen) root.classList.remove('nw-over'); dirty = true; }, { rootMargin: '80px' }).observe(host);
-  document.addEventListener('visibilitychange', () => { visible = !document.hidden; last = 0; });
-  addEventListener('scroll', () => { dirty = true; }, { passive: true });
+  if (window.ResizeObserver) new ResizeObserver(() => { resize(); measure(); invalidate(); }).observe(stage); else addEventListener('resize', () => { resize(); measure(); invalidate(); });
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { measure(); invalidate(); });
+  new IntersectionObserver((es) => { onScreen = es[es.length - 1].isIntersecting; if (!onScreen) root.classList.remove('nw-over'); invalidate(); }, { rootMargin: '80px' }).observe(host);
+  document.addEventListener('visibilitychange', () => { visible = !document.hidden; last = 0; wake(); });
+  addEventListener('scroll', wake, { passive: true });
   if (matchMedia('(hover: hover) and (pointer: fine)').matches) {
     stage.addEventListener('pointermove', (ev) => { const r = stage.getBoundingClientRect(); ptrX = ((ev.clientX - r.left) / r.width) * 2 - 1; ptrY = -(((ev.clientY - r.top) / r.height) * 2 - 1); ptrOn = 1; }, { passive: true });
     stage.addEventListener('pointerleave', () => { ptrOn = 0; });
   }
-  if (filmFig) for (const ev of ['play', 'playing', 'pause', 'ended']) filmFig.addEventListener(ev, () => { dirty = true; }, true);
-  const setReduced = () => { reduced = mqReduce.matches; host.classList.toggle('is-calm', reduced); if (motionBtn) motionBtn.hidden = reduced; dirty = true; if (reduced) { time = 32.1; shown = Math.min(Math.round(scrollS()), 5); } };
+  if (filmFig) for (const ev of ['play', 'playing', 'pause', 'ended']) filmFig.addEventListener(ev, () => { invalidate(); }, true);
+  const setReduced = () => { reduced = mqReduce.matches; host.classList.toggle('is-calm', reduced); if (motionBtn) motionBtn.hidden = reduced; invalidate(); if (reduced) { time = 32.1; shown = Math.min(Math.round(scrollS()), 5); } };
   mqReduce.addEventListener('change', setReduced); setReduced();
-  mqNarrow.addEventListener('change', () => { measure(); dirty = true; });
+  mqNarrow.addEventListener('change', () => { measure(); invalidate(); });
   mqTall.addEventListener('change', () => { if (!mqTall.matches) off(); });
-  if (motionBtn) motionBtn.addEventListener('click', () => { paused = !paused; motionBtn.textContent = paused ? 'Play motion' : 'Pause motion'; motionBtn.setAttribute('aria-pressed', String(paused)); host.classList.toggle('is-paused', paused); });
+  if (motionBtn) motionBtn.addEventListener('click', () => { paused = !paused; motionBtn.textContent = paused ? 'Play motion' : 'Pause motion'; motionBtn.setAttribute('aria-pressed', String(paused)); host.classList.toggle('is-paused', paused); wake(); });
   canvas.addEventListener('webglcontextlost', (ev) => { ev.preventDefault(); off(); });
   rail.forEach((li, i) => { const b = li.querySelector('button'); if (b) b.addEventListener('click', () => { const r = host.getBoundingClientRect(), span = r.height - CH; scrollTo({ top: scrollY + r.top + span * (i + 1) / SMAX, behavior: reduced ? 'auto' : 'smooth' }); }); });
   // keyboard focus that comes back into the room from below: the next section covers the room's lower part at the end, so the room returns to station five
   host.addEventListener('focusin', (e) => { if (!host.classList.contains('is-out') || host.classList.contains('is-off') || !e.target.matches(':focus-visible')) return; const r = host.getBoundingClientRect(), span = r.height - CH; scrollTo({ top: scrollY + r.top + span * 5 / SMAX, behavior: 'auto' }); });
-  if (filmFig) new MutationObserver(() => { measure(); dirty = true; }).observe(filmFig, { childList: true, subtree: true });
+  if (filmFig) new MutationObserver(() => { measure(); invalidate(); }).observe(filmFig, { childList: true, subtree: true });
   // every program is compiled before the first frame is asked for, without holding the main thread
   const pre = new THREE.Scene(); for (const m of [brightMat, downMat, upMat, blurMat, developMat]) { const q = new THREE.Mesh(tri, m); q.frustumCulled = false; pre.add(q); }
-  const go = () => requestAnimationFrame(loop);
+  const go = () => {
+    if (host.classList.contains('is-off')) return;
+    host.classList.add('is-live'); ready = true; wake();
+  };
   await Promise.race([Promise.all(units), new Promise((r) => setTimeout(r, 1500))]);
   try {
     for (const k of scene.children.slice()) { renderer.compile(k, camera, scene); await slice(); }

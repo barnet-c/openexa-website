@@ -205,6 +205,23 @@
 .np-stage .fs-keys { display: block; }
 .fs-keys .fl { left: calc(var(--x) * var(--k)); top: calc(var(--y) * var(--k)); }
 
+/* ---------- research index: the paper (18 Dec 2026) ----------
+   The hero names it in one line under the lede; "03 The blog" opens with it, a spread as the collections under it are:
+   the title at the left (its head at the display step, its subtitle a step down), and at the right, under one rule,
+   one sentence of the abstract, the byline and the two actions. Every size is one the page already sets */
+.rs-paper-line { display: flex; flex-wrap: wrap; align-items: baseline; gap: .5rem 1.125rem; margin-top: 1.75rem; font-size: var(--fs-small); line-height: 1.5; color: var(--fg-2); }
+.rs-paper-line a { color: var(--fg); }
+.rs-paper { align-items: start; margin-bottom: clamp(2.75rem, 5vw, 4.5rem); padding-bottom: clamp(2.75rem, 5vw, 4.5rem); border-bottom: var(--hair) solid var(--line); scroll-margin-top: calc(var(--nav-h) + 2rem); }
+.rs-paper-k { margin-bottom: 1rem; font-size: var(--fs-small); line-height: 1.5; color: var(--fg-3); }
+.rs-paper-h { display: block; }
+.rs-paper-s { display: block; margin-top: 1rem; font-size: var(--fs-heading); line-height: 1.15; letter-spacing: var(--track-heading); color: var(--fg-2); }
+.rs-paper-side { padding-top: 1.375rem; border-top: var(--hair) solid var(--line-strong); }
+.rs-paper-d { max-width: 44ch; font-size: var(--fs-body); line-height: 1.5; color: var(--fg-2); }
+.rs-paper-m { margin-top: .75rem; font-size: var(--fs-small); line-height: 1.6; color: var(--fg-3); }
+.rs-paper-act { display: flex; flex-wrap: wrap; gap: .75rem; margin-top: 1.75rem; }
+@media (max-width: 960px) { .rs-paper { row-gap: 1.75rem; } }
+@media (max-width: 600px) { .rs-paper-act .btn { flex: 1 1 100%; min-height: 3rem; justify-content: center; } }
+
 /* ---------- research index: the blog's three collections ----------
    a2 (a2-design): a spread, the heading left, three ruled rows right (title, size and years on its baseline, arrow), as
    the notes' rows; in rem, so above 1920 it is the 1920 spread at the root's step */

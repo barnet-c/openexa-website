@@ -1,7 +1,7 @@
-/* OpenEXA — the Company page (company.html; loaded after site.js and company-hero.js).
+/* OpenEXA — the Company page (company.html; loaded after site.js and room-company.js).
    1. (cut, 1 Nov) The manifesto left the page with its section; its writer went with it (v2x r5 in git history).
-   2. (cut, hc30r) The hero's three modes, their caption and Pause left with figure.js: the hero is one act, drawn by
-      company-hero.js.
+   2. (cut, hc30r) The hero's three modes, their caption and Pause left with figure.js. 17 Dec 2026: the hero is a
+      live room, drawn by room-company.js (company-hero.js, the 2D act, left the site).
    3. §02 (was §04), the constants plate (lab, 31 Oct; head since hc22: "Four constants hold in every lifecycle."), drawn. A proposal walks the
       loop of gates: above the boundary (agents decide), across it (constant 1), below it (code executes), and is
       written to the ledger when the counterparty confirms (4); one pass in four is rejected at the Council and written

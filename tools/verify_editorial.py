@@ -79,43 +79,45 @@ async def main():
         assert not lit["the-setup"]["has"] and lit["the-setup"]["n"] == 0, ("note 09 at 'The setup': nothing lit", lit)
         print(f"note 09: the margin plate lights its rule at 'The result' ({lit['the-result']['n']} parts) and nothing at 'The setup'")
         # company: the hero figure + timeline (1 Nov cut: the manifesto and #mission left the page, see .shots/v2x/TESTS.md
-        # section 16). hc30r (COMP-1; integrate, standing in for tests, on company's request; TESTS.md section 53): the hero
-        # is one act now, drawn by company-hero.js on a 2D canvas (no figure.js stage, no modes, no live readout). The walk
-        # holds what it held, for the new figure: the figure is drawn (live, its bitmap the box in device pixels, marks in
-        # paper and signal green only, nothing blended), it comes to rest, its caption names and hedges it, and its one
-        # control changes the picture and brings the same picture back (it was: each mode switches the formation and caption)
+        # section 16). hc30r (COMP-1): the hero was one act on a 2D canvas (company-hero.js), with Replay.
+        # 17 Dec 2026 (rooms run, company): the hero is a live room now (room-company.js: the building from outside, WebGL
+        # on canvas.rc-cv; the scroll is the camera). The walk holds what it held, for the room: the picture is drawn (the
+        # room is live and has drawn frames, its bitmap the box at the room's ratio), its caption names and hedges it
+        # ("Schematic . Illustrative" on screen), nothing of the old stages is left, and its one control changes what the
+        # picture does and brings it back (Pause motion holds the frame; pressed again, frames come again; it was Replay).
+        # On the software renderer a room may give way to its still: then the walk holds the still and the caption, and
+        # says so; with --gpu the room must be live.
         await pg.goto(f"{BASE}/company.html", wait_until="load")
-        CO = r"""() => { const st = document.getElementById('company-figure'), c = st && st.querySelector('canvas'); if (!c || !c.width) return null;
-          const rgba = v => { const g = document.createElement('canvas').getContext('2d'); g.fillStyle = v; g.fillRect(0, 0, 1, 1); return [...g.getImageData(0, 0, 1, 1).data].join(','); };
-          const cs = getComputedStyle(document.documentElement), paper = rgba(cs.getPropertyValue('--paper').trim()), green = rgba(cs.getPropertyValue('--signal-bright').trim());
-          const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data, n = { paper: 0, green: 0, clear: 0, other: 0 }; let h = 0;
-          for (let i = 0; i < d.length; i += 4) { const k = d[i] + ',' + d[i + 1] + ',' + d[i + 2] + ',' + d[i + 3];
-            n[k === paper ? 'paper' : k === green ? 'green' : d[i + 3] === 0 ? 'clear' : 'other']++; h = (h * 31 + d[i] * 65536 + d[i + 1] * 256 + d[i + 2] + d[i + 3]) | 0; }
-          const r = c.getBoundingClientRect(), t = s => { const e = document.querySelector(s); return e ? e.textContent.replace(/\s+/g, ' ').trim() : null; }, b = document.querySelector('[data-co-replay]');
-          return { live: st.classList.contains('is-live'), w: c.width, h: c.height, bw: r.width * devicePixelRatio, bh: r.height * devicePixelRatio, n, hash: h,
-                   label: t('.company-readout .fc-t'), hedge: t('.company-readout .fc-h'), replay: !!b && !b.hidden && !!b.getClientRects().length,
-                   old: document.querySelectorAll('[data-figure], .company-modes, [data-plate-label], script[src$="figure.js"]').length }; }"""
-        async def co_rest(why, first=None):
-            """the figure once two readings 600 ms apart are the same picture (the act has ended), within 12 s"""
-            last, t0 = None, time.monotonic()
-            while time.monotonic() - t0 < 12 * max(1.0, V.MODE["throttle"]):
-                now = await pg.evaluate(CO)
-                if now and last and now["hash"] == last["hash"] and (first is None or now["hash"] == first): return now
-                last = now; await pg.wait_for_timeout(600)
-            raise AssertionError((why, last))
-        co = await co_rest("company's hero figure never came to rest")
-        assert co["live"] and co["old"] == 0, ("company's hero: the canvas is live and nothing of the old stage is left", co)
-        assert abs(co["w"] - co["bw"]) <= 1 and abs(co["h"] - co["bh"]) <= 1, ("company's hero canvas is not its box in device pixels", co)
-        assert co["n"]["paper"] > 0 and co["n"]["green"] > 0 and co["n"]["other"] == 0, ("company's hero: marks in paper and signal green only, nothing blended", co["n"])
-        assert co["label"] == "Narrow agents, one job each" and co["hedge"] == "Illustrative", ("company's hero caption", co["label"], co["hedge"])
+        CO = r"""() => { const h = document.querySelector('[data-room="company"]'); if (!h) return null;
+          const c = h.querySelector('canvas.rc-cv'), im = h.querySelector('img.rc-poster'), r = c.getBoundingClientRect(), b = h.querySelector('.rc-motion');
+          const t = s => { const e = h.querySelector(s); return e ? e.textContent.replace(/\s+/g, ' ').trim() : null; };
+          const off = h.classList.contains('is-off'), on = h.classList.contains('is-on') && !!window.__rc, k = on ? Math.min(devicePixelRatio, 1.5) * __rc.quality : 0;
+          return { off, on, frames: on ? __rc.frames : 0, w: c.width, h: c.height, bw: r.width * k, bh: r.height * k,
+                   still: !!im && im.complete && im.naturalWidth > 0 && !!im.getClientRects().length,
+                   label: t('.rc-cap .fc-t'), hedge: t('.rc-cap .fc-h'), motion: !!b && !b.hidden && !!b.getClientRects().length, pressed: b ? b.getAttribute('aria-pressed') : null,
+                   old: document.querySelectorAll('[data-figure], .company-modes, [data-plate-label], script[src$="figure.js"], #company-figure, [data-co-replay], script[src$="company-hero.js"]').length }; }"""
+        co, t0 = None, time.monotonic()
+        while time.monotonic() - t0 < 25 * max(1.0, V.MODE["throttle"]):
+            co = await pg.evaluate(CO)
+            if co and (co["off"] or (co["on"] and co["frames"] > 2)): break
+            await pg.wait_for_timeout(300)
+        assert co and co["old"] == 0 and (co["off"] or co["frames"] > 2), ("company's room neither drew a frame nor gave way to its still, or part of an old stage is left", co)
+        assert co["label"] == "Narrow agents, one job each" and co["hedge"] == "Schematic · Illustrative", ("company's room caption", co["label"], co["hedge"])
         await pg.screenshot(path=shot(f"company-hero.png"))
-        assert co["replay"], ("company's hero: Replay is offered with motion", co)
-        await pg.locator("[data-co-replay]").click(); await pg.wait_for_timeout(450)
-        mid = await pg.evaluate(CO)
-        assert mid["hash"] != co["hash"] and mid["n"]["other"] == 0, ("Replay did not gather the sheet, or a frame of it is blended", mid["n"])
-        await pg.screenshot(path=shot(f"company-act.png"))
-        back = await co_rest("after Replay the sheet did not come back to the same picture", first=co["hash"])
-        assert back["n"] == co["n"], ("after Replay the sheet holds other marks", co["n"], back["n"])
+        if co["off"]:
+            assert V.MODE["gl"] == "swiftshader" and co["still"] and not co["motion"], ("company's room is off: allowed only on the software renderer, with its still shown and no motion control", co)
+            print("company: the room gave way to its still (software renderer); caption and still hold")
+        else:
+            assert abs(co["w"] - co["bw"]) <= 1 and abs(co["h"] - co["bh"]) <= 1, ("company's room canvas is not its box at the room's ratio", co)
+            assert co["motion"] and co["pressed"] == "false", ("company's room: Pause motion is offered with motion", co)
+            await pg.locator('[data-room="company"] .rc-motion').click(); await pg.wait_for_timeout(700)
+            held = await pg.evaluate(CO); await pg.wait_for_timeout(900); held2 = await pg.evaluate(CO)
+            assert held["pressed"] == "true" and held2["frames"] == held["frames"], ("Pause motion did not hold the room's picture", held["frames"], held2["frames"])
+            await pg.screenshot(path=shot(f"company-act.png"))
+            await pg.locator('[data-room="company"] .rc-motion').click(); await pg.wait_for_timeout(900)
+            back = await pg.evaluate(CO)
+            assert back["pressed"] == "false" and back["frames"] > held2["frames"], ("after Play motion the room draws no new frames", held2["frames"], back["frames"])
+            print(f"company: the room is live ({co['w']} x {co['h']} px), Pause motion holds it at frame {held['frames']} and gives it back")
         # (hc14) the walk visits every chapter the page lists, whatever their number (§04 #lifecycles left with its heading;
         # its line is §01's): the three chapters, in order. (hc15) "How we build" comes before the team (why, how, who)
         cids = await pg.evaluate("[...document.querySelectorAll('main section[data-chapter]')].map(s => s.id)")
@@ -136,7 +138,8 @@ async def main():
         await pg.goto(f"{BASE}/insights.html", wait_until="load"); await pg.wait_for_timeout(800)
         assert pg.url.endswith("/research.html"), pg.url
         assert not errs, errs
-        print(f"desktop: research index morphs on hover, 10 articles render with TOC + figure, company's hero is live, rests on its sheet ({co['n']['paper']} paper and {co['n']['green']} green pixels, none blended) and Replay brings the same sheet back, the timeline reveals, {nch} chapters, insights redirects")
+        # 17 Dec 2026 (rooms run, company, r3): the summary named the old 2D hero's sheet (co["n"]), which the room has not
+        print(f"desktop: research index morphs on hover, 10 articles render with TOC + figure, company's room {'gave way to its still (software renderer)' if co['off'] else 'is live and Pause motion holds it'}, the timeline reveals, {nch} chapters, insights redirects")
         await ctx.close()
         # mobile
         ctx = await b.new_context(viewport={"width": 390, "height": 844})

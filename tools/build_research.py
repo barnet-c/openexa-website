@@ -763,6 +763,21 @@ FOOTER = re.search(r'  <footer class="footer">.*?</footer>\n', index_html, re.S)
 # NAV regime (Proof's step line says that), so the note's stage carries no regimes (was data-regimes, since r1)
 SESSIONS = json.loads(re.search(r'<script type="application/json" id="oxa-sessions">(.*?)</script>', index_html, re.S).group(1))["sessions"]
 assert len(SESSIONS) == 10, f"#oxa-sessions: note 09's figure draws ten sessions; the record gives {len(SESSIONS)}"
+# rooms: the room's poster (tools/room_research_stills.py snaps it from the live room), placed only if its file exists
+def rr_poster(prefix, name="poster"):
+    d = os.path.join(ROOT, "assets", "room-research")
+    if not os.path.exists(os.path.join(d, name + "-1440.webp")): return ""
+    return (f'<picture><source media="(max-width: 760px), (orientation: portrait) and (max-width: 1100px)" srcset="{prefix}assets/room-research/{name}-780.webp" width="780" height="1688">'
+            f'<img class="rr-poster" src="{prefix}assets/room-research/{name}-1440.webp" alt="" width="1440" height="900" decoding="async" fetchpriority="low"></picture>')
+# the head of a note: a still of the room (a bare plate under its lamp; the note's own figure stands on it), the line
+# that says what the picture is, and the control for the little motion room-research-load.js gives it
+def rr_art(prefix, big="plate-1600", small="plate-780", size=(1600, 800), cls=""):
+    d = os.path.join(ROOT, "assets", "room-research")
+    if not os.path.exists(os.path.join(d, big + ".webp")): return ""
+    return (f'<div class="rr-art{cls}" data-rr data-rr-root="{prefix}" aria-hidden="true"><picture><source media="(max-width: 960px)" srcset="{prefix}assets/room-research/{small}.webp" width="780" height="{1280 if small.startswith("door") else 1688}">'
+            f'<img src="{prefix}assets/room-research/{big}.webp" alt="" width="{size[0]}" height="{size[1]}" decoding="async" fetchpriority="low"></picture><canvas class="rr-air"></canvas></div>'
+            f'<div class="rr-foot rr-foot--art"><span class="rr-sch">Schematic · Illustrative</span><button class="rr-motion" type="button" hidden>Pause motion</button></div>')
+# turn.js (18 Dec 2026), the first deferred script, render-blocking: the page turn's opt-in is in force before the first frame
 HEAD_LINKS = '''  <link rel="apple-touch-icon" href="{p}assets/img/apple-touch-icon.png">
   <link rel="manifest" href="{p}site.webmanifest">
   <link rel="icon" type="image/svg+xml" href="{p}assets/img/favicon.svg">
@@ -770,7 +785,9 @@ HEAD_LINKS = '''  <link rel="apple-touch-icon" href="{p}assets/img/apple-touch-i
   <link rel="preload" href="{p}assets/fonts/ibm-plex-sans-var-latin.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="{p}assets/fonts/instrument-serif-400-latin.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="{p}assets/css/site.css">
-  <link rel="stylesheet" href="{p}assets/css/research.css">'''
+  <link rel="stylesheet" href="{p}assets/css/research.css">
+  <link rel="stylesheet" href="{p}assets/css/room-research.css">
+  <script src="{p}assets/js/turn.js" defer blocking="render"></script>'''
 ARROW = '<svg class="arr" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true" focusable="false"><path d="M2 8h11M9 4l4 4-4 4"/></svg>'
 OUTB = '<svg class="arr" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true" focusable="false"><path d="M5 11L11 5M6 5h5v5"/></svg>'
 SCHOLAR = "https://scholar.google.com/citations?user=P40aOHIAAAAJ"
@@ -782,7 +799,8 @@ BLOG = json.load(open(os.path.join(str(DATA), "blog_summary.json"), encoding="ut
 # their download and their evaluation at 4x (mobile 97, 98-99 before the award pass). Without JavaScript nothing changes;
 # with it, the page paints from its HTML and CSS (the hero's still, the words), and the drawing starts as it did, a moment
 # later. Shared-engine tags are chrome: system signs this off (CHANGE_REQUESTS, award budgets)
-AFTER_PAINT = ("assets/js/figure.js", "assets/js/site.js", "assets/js/research.js")
+# rooms (17 Dec 2026): room-research-load.js asks for the reading room last (the index's live room; a note's still)
+AFTER_PAINT = ("assets/js/figure.js", "assets/js/site.js", "assets/js/research.js", "assets/js/room-research-load.js")
 def after_paint(prefix):
     return f'  <script src="{prefix}assets/js/afterpaint.js" defer data-after-paint="{" ".join(prefix + s for s in AFTER_PAINT)}"></script>'
 
@@ -798,7 +816,7 @@ def chrome(prefix, current):
 # globe, and the index's card its library still; the index's alt is launch_meta_v9.py's STILL_PIC, word for word, so the
 # head this build writes is the head the chain leaves
 CARD_ALT = " Beside it, the note’s figure, drawn as a still."
-INDEX_CARD_ALT = " Beside it, the page’s open book: ten engraved leaves, one for each note."  # hc29 (HC29 12): the engraved book, its card re-rendered
+INDEX_CARD_ALT = " Beside it, a picture of the page’s room: a hall at night with the notes’ dark plates on brass stands in a row, the first showing note 01, and a lit green door at the far end. Schematic, illustrative."  # rooms run (17 Dec 2026): the card is cut from the reading room's poster; launch_meta_v9.STILL_PIC, word for word
 def og(prefix, url, title, desc, h1=None, pic=CARD_ALT, links=""):
     alt = (h1 or title).rstrip(); alt = (alt if alt[-1] in ".!?" else alt + ".") + pic  # a title without its own stop gets one
     return f'''  <meta name="description" content="{H.escape(desc, quote=True)}">
@@ -891,6 +909,7 @@ for i, post in enumerate(ordered):
 {nav}
   <main id="main">
     <section class="page-hero page-hero--dark is-dark grain article-hero">
+      {rr_art("../")}
       <div class="container">
         <div class="article-hero-grid">
           <div>
@@ -974,7 +993,50 @@ assert len(desc) <= 160, len(desc)
 # notes' rows above (title, read time, arrow), then the two links. A list of three links, not three cards
 def years(c): return str(c["years"][0]) if c["years"][0] == c["years"][1] else f'{c["years"][0]}–{c["years"][1]}'
 collections = "\n".join(f'              <li><a href="blog/index.html#{c["key"]}"><h3>{H.escape(c["label"])}</h3><span class="rs-coll-m"><span>{c["count"]}{NB}posts · {years(c)}</span>{ARROW}</span></a></li>' for c in BLOG['collections'])
-BOOK = library_svg()
+# the paper (18 Dec 2026). The blog's post "Agents Decide, Code Executes" is the abstract of the company's paper, with the
+# paper to download; until now the index reached it only through "AI & agents" in the last section. The hero names it
+# in one line and "03 The blog" opens with it. Every word shown is the post's own, read from its hand-written source, so
+# the two cannot drift apart: the title, the byline as the post sets it, the date, "Paper, 19 pages", the file its
+# "Download the paper" button gives, and one sentence of its abstract. The build stops where the post has lost a part.
+PAPER = "agents-decide-code-executes"
+PAPER_BYLINE = True   # the post's own byline in the block (tools/rules.py FEATURED lets this page repeat it); False leaves it out
+def paper():
+    src = read(os.path.join(str(DATA), "blog_2026", PAPER + ".html"))
+    def part(pat, what):
+        m = re.search(pat, src, re.S)
+        assert m, f"blog_2026/{PAPER}.html: the post has no {what} to read"
+        return m
+    title = H.unescape(part(r'<h1 class="[^"]*\bblog-title\b[^"]*"[^>]*>(.*?)</h1>', "title").group(1))
+    assert title.count(": ") == 1, f"{PAPER}: the title is set as a head and a subtitle at its one colon: {title!r}"
+    by, iso, date, what = part(r'<p class="post-byline"[^>]*><a href="#paper">(.*?)</a><span><time datetime="([\d-]+)">(.*?)</time></span><span>(.*?)</span></p>', "byline (authors, date, kind)").groups()
+    pdf, name = part(r'<a class="btn" href="\.\./(assets/papers/[^"]+\.pdf)" download="([^"]+)">Download the paper', '"Download the paper" button').groups()
+    assert os.path.exists(os.path.join(ROOT, pdf.replace("/", os.sep))), f"{PAPER}: {pdf} is not in the site"
+    abstract = part(r'<h2 class="post-abs-h">Abstract</h2>(.*?)<section class="post-paper"', "abstract").group(1)
+    line = re.search(r"On the boundary,[^.<]+\.", abstract)   # one whole sentence of the abstract, no figure in it
+    assert line, f"{PAPER}: the abstract no longer has its sentence 'On the boundary, …'"
+    head, sub = title.split(": ")
+    return {"href": f"blog/{PAPER}.html", "head": head, "sub": sub, "by": by, "iso": iso, "date": date, "what": what, "pdf": pdf, "name": name, "line": line.group(0)}
+P = paper()
+DOWN = '<svg class="arr" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true" focusable="false"><path d="M8 2v9M4 7l4 4 4-4M2.5 14h11"/></svg>'   # the post's own download mark
+paper_when = f'The paper · <time datetime="{P["iso"]}">{P["date"]}</time>'
+# the hero's line: what it is, when, and its short name (the title's head, as the post's own series rail names it)
+paper_line = f'<p class="rs-paper-line" data-reveal style="--d:200ms"><span>{paper_when}</span><a class="link-arrow" href="{P["href"]}">{H.escape(P["head"])} {ARROW}</a></p>'
+# the block: a spread, as the collections under it are: the title at the left (its head at the display step, its
+# subtitle a step down, as a note's is), and at the right, under one rule, the sentence, the byline and the two actions
+paper_block = f'''<div class="grid rs-paper" id="paper">
+          <div class="col-6" data-reveal>
+            <p class="rs-paper-k">{paper_when}</p>
+            <h2 class="display-2 rs-paper-t"><span class="rs-paper-h">{disp(P["head"] + ":")}</span> <span class="rs-paper-s">{disp(P["sub"])}</span></h2>
+          </div>
+          <div class="col-6 rs-paper-side" data-reveal style="--d:80ms">
+            <p class="rs-paper-d">{inline(bind(P["line"]))}</p>
+            <p class="rs-paper-m">{P["by"] + NB + "· " if PAPER_BYLINE else ""}{P["what"]}</p>
+            <div class="rs-paper-act"><a class="btn" href="{P["href"]}">Read the abstract {ARROW}</a><a class="btn btn--ghost" href="{P["pdf"]}" download="{P["name"]}">Download the paper {DOWN}</a></div>
+          </div>
+        </div>'''
+BOOK = library_svg()   # rooms (17 Dec 2026): the hero's book is no longer placed (the room took its place); kept for its checks
+# rooms: each note's drawing as paths, for the plate that carries it in the room (room-research.js draws them on its face)
+rr_stills = "".join(f'<svg data-fig="{p["fig"]}" data-w="{FORM[p["fig"]].w:g}" data-h="{FORM[p["fig"]].h:g}">{_paths(FORM[p["fig"]].marks())}</svg>' for p in ordered)
 index_page = f'''<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -983,7 +1045,7 @@ index_page = f'''<!DOCTYPE html>
   <title>{INDEX_TITLE}</title>
 {og("", url, INDEX_TITLE, desc, "The thinking behind the swarm.", INDEX_CARD_ALT).replace('content="article"', 'content="website"')}
   {ld({"@type": "CollectionPage", "@id": url + "#webpage", "url": url, "name": "Research — OpenEXA", "description": desc,
-       "isPartOf": WEBSITE, "primaryImageOfPage": og_image(url), "inLanguage": "en",
+       "isPartOf": WEBSITE, "primaryImageOfPage": og_image(url), "inLanguage": "en", "significantLink": HOME + P["href"],
        "mainEntity": {"@type": "ItemList", "itemListElement": [
            {"@type": "ListItem", "position": p["order"], "url": HOME + p["file"], "name": p["title"]} for p in ordered]}},
       crumbs(("Research", url)), id="ld-research")}
@@ -993,13 +1055,22 @@ index_page = f'''<!DOCTYPE html>
 
 {nav}
   <main id="main">
-    <section class="page-hero page-hero--dark is-dark grain research-hero" style="--bk-r:{BOOK[2]}">
-      <div class="figure-stage research-figure" id="research-library" aria-hidden="true"><div class="rs-bk">{BOOK[0]}{BOOK[1]}</div></div>
+    <!-- rooms (17 Dec 2026): the reading room. One room of the Home's hall stands behind the first screen and the list:
+         ten plates on brass stands, one for each note, each under its reading lamp. The stage is a picture (the poster,
+         then the live room: assets/js/room-research.js, asked for after the first paint); every word is in the page.
+         The book the hero carried until now gave its place to the room: the list is the contents page -->
+    <div class="rr is-dark" data-rr data-rr-root="">
+    <div class="rr-stage" aria-hidden="true">{rr_poster("")}<canvas class="rr-cv"></canvas></div>
+    <div class="rr-ui"><div class="rr-foot"><span class="rr-sch">Schematic · Illustrative</span><button class="rr-motion" type="button" hidden>Pause motion</button></div></div>
+    <template id="rr-stills">{rr_stills}</template>
+    <section class="page-hero page-hero--dark is-dark research-hero">
       <div class="container">
         <div class="grid">
           <div class="col-7">
             <h1 class="display-1" data-reveal data-split>The thinking behind the swarm.</h1>
             <p class="lede mt-3" data-reveal style="--d:120ms">Ten notes on why high-stakes work should be run by thousands of narrow agents behind one deterministic boundary.</p>
+            {paper_line}
+            <p class="sr-only">The picture behind this page is a room: ten plates on brass stands, one for each note in the list below, in reading order. Schematic.</p>
           </div>
         </div>
       </div>
@@ -1010,7 +1081,7 @@ index_page = f'''<!DOCTYPE html>
          and the list takes the full width (research.css, @media (scripting: none)). Cut (1 Nov): no chapter heads; the
          two research notes and the eight-part series read as one contents page, a wider gap between 02 and 03 -->
     <div class="rs-shelf">
-      <section class="section" id="notes" data-chapter="Research notes" data-chapter-short="Notes" data-n="01">
+      <section class="section is-dark" id="notes" data-chapter="Research notes" data-chapter-short="Notes" data-n="01">
         <div class="container">
           <div class="rs-col">
             <div class="ch-head" data-reveal><h2 class="display-2 ch-title">Research notes.</h2></div>
@@ -1021,7 +1092,7 @@ index_page = f'''<!DOCTYPE html>
         </div>
       </section>
 
-      <section class="section" id="series" data-chapter="The series" data-n="02">
+      <section class="section is-dark" id="series" data-chapter="The series" data-n="02">
         <div class="container">
           <div class="rs-col">
             <div class="ch-head" data-reveal><h2 class="display-2 ch-title">The series.</h2></div>
@@ -1041,9 +1112,11 @@ index_page = f'''<!DOCTYPE html>
         </div>
       </div>
     </div>
+    </div>
 
     <section class="section is-paper-2" id="blog" data-chapter="The blog" data-n="03">
       <div class="container">
+        {paper_block}
         <div class="grid rs-blog">
           <h2 class="display-2 col-6" data-reveal data-split>{PH("Three collections,", "from market structure", "to AI agents.")}</h2>
           <div class="col-6 rs-blog-side">

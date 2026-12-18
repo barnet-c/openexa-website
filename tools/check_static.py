@@ -32,7 +32,7 @@
 import sys as _sys, os as _os
 _sys.path.insert(0, _os.path.dirname(_os.path.abspath(__file__)))
 from paths import REPO, SITE, DATA, SHOTS, DIST, ARCHIVE
-from rules import FORBIDDEN, PEOPLE, TEAM_NAMES, GONE
+from rules import FORBIDDEN, PEOPLE, TEAM_NAMES, GONE, featured_bylines, names_outside
 import html as H, json, re, sys, xml.etree.ElementTree as ET
 from pathlib import Path
 
@@ -53,7 +53,7 @@ for rel in pages:
     s = (ROOT / rel).read_text(encoding="utf-8"); text = visible(s)
     if FORBIDDEN.search(text): fail(rel, "forbidden strings:", sorted(set(FORBIDDEN.findall(text))))
     if GONE.search(text): fail(rel, "the removed person:", sorted(set(GONE.findall(text))))
-    people = sorted(set(m.lower() for m in PEOPLE.findall(text)))
+    people = names_outside(text, featured_bylines(rel, ROOT))  # a page that features a post may repeat its byline (rules.FEATURED)
     if rel == "company.html":
         missing = [n for n in TEAM_NAMES if n not in text]
         if missing: fail(rel, "team names missing:", missing)
@@ -443,6 +443,12 @@ WEIGHT = {"assets/css/site.css": SITE_CSS_BUDGET, "index.html scripts": 80000}  
 # only) and keeps page-only behaviour in its own assets/js/<name>.js; each file has its own budget, and so does every page.
 GROUPS = ("home", "proof", "platform", "research", "company", "blog")
 GROUP_CSS = [f"assets/css/{g}.css" for g in GROUPS]
+# 17 Dec 2026 (rooms run, company): Company, Request access and the 404 each open in a live room of the hall
+# (room-company.js). The words beside those rooms are laid out by one more sheet, loaded last on those pages only; it is
+# held to every rule a group's sheet is held to (tokens, hover guard, the off-screen pause, the same weight budget), and
+# chrome_sync wants it after the group's sheet on the two pages of the company group (the 404 has no group).
+# (its two pages are named in ROOM_CSS, below, with the other rooms)
+GROUP_CSS += ["assets/css/room-company.css"]
 GROUP_CSS_BUDGET = 12000   # gzip -9 bytes per group stylesheet
 # v2x r2 (system, perf): the five instrument regions left site.css for their own sheets, linked after site.css and before
 # the group's sheet only on the pages that draw them, so the other pages no longer wait for ~29 KB they never use.
@@ -455,6 +461,14 @@ INSTRUMENT_CSS = {"swarm": "swarm.css", "ledger": "ledger.css", "arch": "arch.cs
 # 15 Dec 2026: the overture's sheet left with the overture (the security section is styled in home.css)
 INSTRUMENT_PAGES = {"index.html": ["swarm", "ledger", "arch", "proof"], "platform.html": ["swarm", "arch"],
                     "evidence.html": ["proof"], "trust.html": ["ledger"]}
+# a page's room (17 Dec 2026): one more sheet of its own, linked last, after the group's (its rules are scoped to that page)
+ROOM_CSS = {}
+ROOM_CSS["platform.html"] = ["room-arch.css"]
+ROOM_CSS["lifecycles.html"] = ["room-lifecycles.css"]
+ROOM_CSS["trust.html"] = ["room-trust.css"]   # the Council chamber (assets/js/room-trust.js)
+ROOM_CSS["evidence.html"] = ["room-proof.css"]   # the evidence room (assets/js/room-proof.js)
+ROOM_CSS["company.html"] = ["room-company.css"]   # the building from outside (assets/js/room-company.js)
+ROOM_CSS["access.html"] = ["room-company.css"]    # the door beside the form (the 404 has no group: its sheet is checked on its own)
 INSTRUMENT_BUDGET = 8500   # gzip -9 bytes per instrument sheet (the largest, arch.css, is 7,558 at the split)
 REGION_CSS = ["assets/css/site.css"] + [f"assets/css/{f}" for f in INSTRUMENT_CSS.values()]
 def region_text():
@@ -467,6 +481,32 @@ PAGE_JS_BUDGET = 8000      # gzip -9 bytes per page-only script (access.js, comp
 # world.js is Home's night room (16 Dec 2026): the whole three.js scene, its camera path and the words it places, asked
 # for by home.js only after the page's load; 26,259 B as the page went out. No other page loads it.
 PAGE_JS_OWN = {"boundary.js": 10100, "world.js": 28900}
+# The rooms of 17 Dec 2026, one line each (the integrator's form: a new room adds its own line and nothing else).
+# room-arch.js is Security Architecture's room: the building in section, a three.js scene with its camera line and its
+# link to the explorer, asked for by room-arch-load.js only after the page's load; 21,1xx B at its first measure.
+# Round 2 (17 Dec, afternoon) added the named index, Replay and the per-station light: 24,081 B; the room's whole
+# payload fell by 124 KB in the same round (the finer light map is 416 KB, was 540 KB).
+PAGE_JS_OWN["room-arch.js"] = 24600
+# room-lifecycles.js is the Lifecycles room (17 Dec 2026): the whole three.js scene of the works, its camera path and the
+# words it places, asked for by room-lifecycles-load.js only after the page's load; 23,100 B at round 1's hand-in. No other page loads it.
+# Round 2 (17 Dec, afternoon): 25,200 B. What was added is the one-story logic (the words, the lit gate, the rail and the
+# label follow one number), six actions on the line in place of three, and the hand-over to the desk; still under the Home's.
+PAGE_JS_OWN["room-lifecycles.js"] = 26000
+# room-trust.js is Trust's Council chamber: the whole three.js scene (the room, the record's slabs that read the ledger
+# instrument's state, the develop pass), asked for by trust.js only after the page's load; 21,145 B when it was let in.
+PAGE_JS_OWN["room-trust.js"] = 23300
+# room-proof.js is Proof's evidence room (17 Dec 2026): its whole three.js scene (the hall's own look, kept in step with
+# world.js), the camera's line and the page parts it shows by station; it asks for the library only after the page's
+# load. 22,773 B as round 1 handed it in; 25,365 B in round 2 (17 Dec, afternoon: the camera square to each exhibit, the
+# cost station's rows); the budget is its size + ~10%, the rule world.js's entry follows. No other page loads it.
+PAGE_JS_OWN["room-proof.js"] = 27900
+# room-company.js is the same kind of thing for Company, Request access and the 404 (17 Dec 2026): three rooms of the hall
+# in one script (the building from outside, the door beside the form, a corridor), asked for after each page's load;
+# 21,827 B as the pages were handed in. No other page loads it.
+PAGE_JS_OWN["room-company.js"] = 24000
+# room-research.js is the Research index's reading room (17 Dec 2026): the whole three.js scene, its camera and the plates'
+# prints, asked for by room-research-load.js only after the page's load; no other page loads it (its size + ~10%).
+PAGE_JS_OWN["room-research.js"] = 20400
 SHARED_JS = {"site.js", "swarm.js", "ledger.js", "chain.js", "arch.js", "lane.js", "proof.js", "gap.js", "figure.js", "blog.js",
              "afterpaint.js"}  # v2x r3 (system): the after-paint starter, a shared module (Lifecycles now; any page may use it)
 PAGE_SCRIPTS_BUDGET = 80000   # gzip -9 bytes: the scripts any one page loads (index.html's budget, for every page; Platform loads 71,451)
@@ -698,6 +738,10 @@ def chrome_norm(s, rel):
     return s
 
 
+# 17 Dec 2026: a page whose first chapters are a live room (as Home's night room) keeps that room's rules in a sheet of its
+# own, named room-<page>.css and scoped to body[data-page]; it is linked after the page group's sheet (ROOM_CSS, above).
+
+
 def check_chrome_sync():
     """Every page carries index.html's chrome (v2x, 30 Oct): the bar, the menu sheet and the footer, identical apart
     from the current-page marks, the paper pages' 'nav--solid' start and the link prefix. The six other hand-written
@@ -728,7 +772,11 @@ def check_chrome_sync():
         if g:
             names = [Path(x).name for x in re.findall(r'<link rel="stylesheet" href="([^"]+)">', s)]
             inst = [INSTRUMENT_CSS[k] for k in INSTRUMENT_PAGES.get(rel, [])]
-            if names != ["site.css", *inst, f"{g}.css"]: fail(rel, f"chrome_sync: stylesheets {names}; want site.css, " + "".join(x + ", " for x in inst) + f"then {g}.css")
+            room = ROOM_CSS.get(rel, [])   # a page that is a room of its own links that room's sheet last, after its group's
+            # rooms (17 Dec 2026): the Research and Blog pages link the reading room's sheet last (room-research.css: the
+            # index's live room, the still at the head of a note, a post and the blog index); the rule is the same, one sheet longer
+            if not room and g in ("research", "blog") and (rel == "research.html" or rel.startswith(("research/", "blog/"))): room = ["room-research.css"]
+            if names != ["site.css", *inst, f"{g}.css", *room]: fail(rel, f"chrome_sync: stylesheets {names}; want site.css, " + "".join(x + ", " for x in inst) + f"then {g}.css" + "".join(", then " + x for x in room))
 
 
 # ---- v2x tests pass (30 Oct): contracts that had no check at all (STUDY 7.3.23, contracts §1.32), bought back where cheap
@@ -886,6 +934,14 @@ HEAD_INDEXED = ['<link rel="alternate" type="application/atom+xml" title="OpenEX
 
 # owner, 16 Nov: the serif italic left the site (no display italics), so no page preloads a face of its own
 ITALIC_PRELOAD = []
+# 17 Dec 2026: Trust's first screen is its room's still, an image the size of the window, and the room has a sheet of its
+# own: seven requests ahead of the page's small start-up script (four sheets, three fonts) where the browser opens six at
+# once, so the first paint could win against the script (verify_v9 disclosures: the footer's fold must exist at the
+# first paint; measured 2 of 8 loads late). The page preloads the start-up script first in its head, ahead of the fonts,
+# so it goes out with the first six; build_deploy gives the preload its versioned address.
+ROOM_PRELOAD = {}
+ROOM_PRELOAD["trust.html"] = ['<link rel="preload" href="assets/js/afterpaint.js" as="script">']
+
 def own_preloads(rel, s):
     """the faces a page preloads beside the shared two: Home and Company the italic serif (a3: their first screen sets it),
     and since hc24 Proof, whose H1's second beat is in em ("The broker confirmed it.", the LCP text on phones; Proof
@@ -931,7 +987,7 @@ def check_heads():
         missing = [l for l in need if l not in lines]
         if missing: fail(rel, "heads: missing or changed:", missing)
         preloads = [l for l in lines if l.startswith('<link rel="preload"')]
-        if not want_pre or preloads != want_pre + own_preloads(rel, s): fail(rel, "heads: preloads differ from the shared fonts (and the page's own):", preloads)
+        if not want_pre or preloads != ROOM_PRELOAD.get(rel, []) + want_pre + own_preloads(rel, s): fail(rel, "heads: preloads differ from the shared fonts (and the page's own):", preloads)
         tc = re.findall(r'<meta name="theme-color" content="([^"]*)">', head)
         dark = bool(re.search(r'<body\b[^>]*\sdata-nav="dark-start"', s))
         if tc != ["#0E1512" if dark else "#F5F2EC"]: fail(rel, f"heads: theme-color {tc}; want {'#0E1512 (opens dark)' if dark else '#F5F2EC (opens on paper)'}")
