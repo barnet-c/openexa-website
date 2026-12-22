@@ -7384,7 +7384,9 @@ async def room_first_frame(b):
     nothing on the first screen shifts (layout shift under 0.01). 22 Dec 2026: and once more with the fonts held back until
     that first frame stands, up to the room's own first picture: the lines keep their places when the letters come (Company's
     headline took a line more in the stand-in face at 390, 0.046, but only when the fonts lost the race to the first frame),
-    at 1024 x 768 as well (there one sentence of Company's took three lines for two: 0.157).
+    at 1024 x 768 as well (there one sentence of Company's took three lines for two: 0.157). The limit for that is 0.02: a line
+    more or less was 0.034 at the least, and on CI, where letters stand on whole pixels, a word or two may land elsewhere in its
+    own line (Proof at 1024: 0.014; 0.0005 where they do not).
     Security Architecture asks in a worker whether this machine can draw its room. Where it cannot, the answer may come
     before the first frame (on CI it did, 49 ms after the room was armed): then the page is the ordinary one from its first
     frame on, which is the best such a reader can get, and it has to stay so. On a renderer that can draw the room there is
@@ -7422,7 +7424,7 @@ async def room_first_frame(b):
             painted.set()
             assert await until(pg, "document.fonts.status === 'loaded' && [...document.fonts].some(f => f.status === 'loaded' && !/fallback/.test(f.family))", int(20000 * slow)), (tag, "the fonts did not come")
             assert await until(pg, f"({ROOM_UP})({json.dumps(room)})", int(30000 * slow)), (tag, "the room neither drew nor stood down")
-            await pg.wait_for_timeout(200); r = await pg.evaluate("window.__first"); assert r["shift"] < 0.01, (tag, "the first screen moved when its letters and its room came", r["shift"])
+            await pg.wait_for_timeout(200); r = await pg.evaluate("window.__first"); assert r["shift"] < 0.02, (tag, "the first screen moved when its letters and its room came", r["shift"])
         done.append(tag)
     for path, (room, _, _) in GUARDED.items():
         await side_by_side([lambda w=w, h=h, late=late: gathered(bad, name(path, w, late), lambda: load(path, room, w, h, late)) for w, h, lates in ((1440, 900, ("", "turn.js", "the fonts")), (390, 844, ("", "turn.js", "the fonts")), (1024, 768, ("the fonts",))) for late in lates])
