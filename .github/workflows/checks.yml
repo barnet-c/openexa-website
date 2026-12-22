@@ -80,7 +80,7 @@ jobs:
           - shard: pages
             only: pages,no_js,no_webgl,faux_bold,tables_phone,reflow_400,print_home,lede_line_ends,home_standins,ui_weight,cost_sum
           - shard: home
-            only: home,interior,resolution,phone,reduced_motion,home_first_paint,proof_entrance,room_network,wide_letters
+            only: home,interior,resolution,phone,reduced_motion,home_first_paint,proof_entrance,room_network,wide_letters,access_one_path
           - shard: drawing
             only: room_steps,room_order,room_controls,room_reduced,room_canvas,room_fit,home_no_hscroll
           - shard: swarm

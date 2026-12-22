@@ -1138,6 +1138,7 @@ async def access_whole(b, inbox, attest):
     return f"over 1,900 encoded characters ({len(cases)} letters) the page says so first, shows the letter whole and copies it; at 1,900 the link holds all of it"
 
 
+@check
 async def access_one_path(b):
     """22 Dec 2026: the path that is chosen, the letter and the prepared email never disagree, and nothing entered is lost. A
     link to another path while a draft is ready opens the form on that path, with its choice focused and on screen, and takes
@@ -1146,7 +1147,9 @@ async def access_one_path(b):
     changes nothing here. After Back from another page the letter is written from the entries. A reload, of the form or of a
     prepared letter, gives back every entry, the tick and the choice made by hand (it emptied the form), and the letter reads
     as before it. What comes back, by a reload or by the history, is the request as it was last left: never words since
-    deleted, a tick since taken back, or an older entry's request; and a visit through a link starts empty."""
+    deleted, a tick since taken back, or an older entry's request; and a visit through a link starts empty. The pages are
+    opened without WebGL: it is the form that is looked at, and on CI's software renderer the room behind it is most of the
+    work (with it this ran into the ten minutes a check has)."""
     def agree(what, g, path):
         ok = g["path"] == path and g["subject"].endswith("· " + path)
         if g["ready"]: ok = ok and urllib.parse.quote(path) in g["link"]
@@ -1156,7 +1159,7 @@ async def access_one_path(b):
     follow = "(id) => { document.querySelectorAll('footer details').forEach(d => { d.open = true; }); scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' }); document.querySelector(`footer a[href$='#${id}']`).click(); }"
     ENTRIES = "() => { const f = document.querySelector('form[data-access]'), v = k => f.elements.namedItem(k).value; return [...['interest', 'name', 'email', 'organization', 'role', 'assets', 'message'].map(v), f.elements.namedItem('accredited').checked]; }"
     async def visit(w, h):
-        errs = []; ctx, pg = await open_page(b, "access.html#lifecycles", w, h, touch=w < 500, errs=errs)
+        errs = []; ctx, pg = await open_page(b, "access.html#lifecycles", w, h, touch=w < 500, errs=errs, init=NO_GL)
         state = lambda: pg.evaluate(ACCESS_STATE)
         async def pick(v): await pg.evaluate("v => document.querySelector(`input[value='${v}']`).click()", v)
         async def shown(what, path):
@@ -1216,7 +1219,7 @@ async def access_one_path(b):
         await ctx.close()
     # the page is there before its script: what is typed by then stands, and the rest of the request comes back around it
     async def late():
-        ctx, pg = await open_page(b, "access.html#investors", 390, 844, touch=True); gate = asyncio.Event()
+        ctx, pg = await open_page(b, "access.html#investors", 390, 844, touch=True, init=NO_GL); gate = asyncio.Event()
         await pg.fill("#name", "Robin Example"); await pg.fill("#msg", "The first draft")
         async def hold(route, _request=None): await gate.wait(); await route.continue_()
         await pg.route("**/js/access.js*", hold); await pg.reload(wait_until="commit"); await pg.wait_for_selector("#msg", state="visible"); await pg.wait_for_timeout(patience(400))
@@ -1225,7 +1228,7 @@ async def access_one_path(b):
         assert "Typed before the script" in (await pg.evaluate(ACCESS_STATE))["letter"], "the letter is not written from the fields"
         await ctx.close()
         # and on a first visit, where only the box had been ticked by then, the kind the address names is chosen and stays so
-        ctx = await b.new_context(viewport={"width": 390, "height": 844}, has_touch=True, is_mobile=True); pg = await ctx.new_page(); gate = asyncio.Event()
+        ctx = await b.new_context(viewport={"width": 390, "height": 844}, has_touch=True, is_mobile=True); await ctx.add_init_script(NO_GL); pg = await ctx.new_page(); gate = asyncio.Event()
         await pg.route("**/js/access.js*", hold); await pg.goto(f"{BASE}/access.html#managers", wait_until="commit"); await pg.wait_for_selector("#msg", state="visible"); await pg.wait_for_timeout(patience(400))
         await pg.locator('input[name="accredited"]').click(); gate.set(); await pg.wait_for_load_state("load"); await pg.wait_for_timeout(patience(500))
         for what in ("on a first visit", "after a reload of it"):
@@ -1235,7 +1238,7 @@ async def access_one_path(b):
     # from the plain page, whose foot led to a path, Back returns to the foot, and the focus to the link there: on screen also when the
     # link had been followed from a prepared letter, and the form, open again, has made the page longer
     async def plain(reduced, ready):
-        ctx, pg = await open_page(b, "access.html", 390, 844, touch=True, reduced=reduced); await pg.fill("#msg", "A note")
+        ctx, pg = await open_page(b, "access.html", 390, 844, touch=True, reduced=reduced, init=NO_GL); await pg.fill("#msg", "A note")
         if ready:
             await pg.evaluate("document.querySelector(`input[value='Qualified investor']`).click()"); await pg.fill("#name", "Robin Example"); await pg.fill("#email", "robin@example.org"); await pg.locator('button[type="submit"]').click()
         await pg.evaluate(follow, "lifecycles"); await pg.wait_for_timeout(patience(500)); foot = await pg.evaluate("[scrollY, document.documentElement.scrollHeight]")
@@ -1244,7 +1247,7 @@ async def access_one_path(b):
         assert at[0] == "" and at[1].endswith("#lifecycles") and at[2] and at[4] == "A note", ("390" + (", reduced motion" if reduced else "") + (", from a prepared letter" if ready else ""), "Back to the plain page does not return to the link that was followed", at, foot)
         await ctx.close()
     await side_by_side([lambda w=w, h=h: visit(w, h) for w, h in ((390, 844), (1440, 900), (320, 520))] + [late] + [lambda r=r, y=y: plain(r, y) for r in (False, True) for y in (False, True)])
-    return "a followed path, Back and a link in another tab leave the choice, the letter and the email agreed, the choice on screen; a reload and a way back give the request as it was last left; a new visit starts empty"
+    print("access_one_path: a followed path, Back and a link in another tab leave the choice, the letter and the email agreed, the choice on screen; a reload and a way back give the request as it was last left; a new visit starts empty")
 
 
 @check
@@ -1316,7 +1319,6 @@ async def access(b):
     assert not errs, errs
     await ctx.close()
     long_said = await access_whole(b, inbox, attest)
-    path_said = await access_one_path(b)
     assert attest == ATTEST, ("the attestation is not worded as it was", attest)
     docs_said = await access_documents(b, inbox)
     await access_door(b)
@@ -1357,7 +1359,7 @@ async def access(b):
     assert not errs, errs
     await ctx.close()
     print(f"access: six paths preselect (load + hashchange); the draft to the data-contact inbox is a letter (attestation only when ticked), "
-          f"the panel shows it to 'OpenEXA', focus moves, no inbox on screen; {long_said}; {path_said}; {docs_said}; {phone_said}; "
+          f"the panel shows it to 'OpenEXA', focus moves, no inbox on screen; {long_said}; {docs_said}; {phone_said}; "
           f"edit restores; 390: the six choices by name, #investors lands on its choice and the letter says what it asks; 844x390: the letter fits the screen and keeps the typed line in view")
 
 
