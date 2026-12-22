@@ -114,7 +114,7 @@
   [data-page="company"] .rc { --t: 1.0625rem; }
   [data-page="company"] :is(.company-kicker, .co-lead, .co-live, .story-why) { font-size: var(--t); line-height: 1.42; }
   [data-page="company"] .co-lead { margin-top: .75rem; }
-  [data-page="company"] .co-live { margin-top: .375rem; }
+  [data-page="company"] .co-live { max-width: 30rem; margin-top: .375rem; }
   [data-page="company"] .co-team { min-height: 3rem; margin-top: .875rem; padding: .25rem 1rem .25rem .3125rem; font-size: var(--t); }
   [data-page="company"] .co-faces img { width: 2.375rem; height: 2.375rem; }
   [data-page="company"] .story-h { max-width: none; font-size: clamp(1.75rem, 8vw, 2.75rem); }
@@ -137,7 +137,7 @@
   [data-page="company"] .rc-first h1 { font-size: min((100vw - 3.4rem) / 10.1, 3.25rem); white-space: nowrap; }
   [data-page="company"] .rc-first h1 em { display: block; }
 }
-@media (min-width: 344px) and (max-width: 374.98px) { [data-page="company"] .co-live { max-width: 19rem; } }
+@media (min-width: 344px) and (max-width: 374.98px) { [data-page="company"] .co-live { max-width: 18.5rem; } }
 @media (max-width: 479.98px) { [data-page="company"] .rc-cap { flex-direction: column; } }
 @media (max-width: 379.98px) { [data-page="company"] .rc.is-off .rc-poster { top: 5.5rem; } }   /* the narrowest phones' words are longer than the still's own dark */
 @media (min-width: 760.02px) and (max-height: 679.98px) {   /* a short laptop: the same words, closer together */

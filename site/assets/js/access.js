@@ -13,9 +13,9 @@
    mail app or copied, text and address. It is never cut: a mail link holds LINK characters, counted as they are encoded
    (a Japanese letter takes nine); the note before the button says so while the visitor types, and a longer letter is
    copied, into an email with the address and the subject filled in. One path at a time: following a link to another path
-   opens the form again on it and takes the old email back. What has been entered outlives a reload: it is kept with this
-   page's own entry in the tab's history, as the browser keeps it for Back, and nowhere else. Where a browser will not
-   copy, what was asked for is selected on the page (the address too: written out only then). */
+   opens the form again on it and takes the old email back. What has been entered outlives a reload and a way back, as it
+   was last left (this visit's one request, kept for this tab alone). Where a browser will not copy, what was asked for is
+   selected on the page (the address too: written out only then). */
 (function () {
   'use strict';
   const $ = (s, r = document) => r.querySelector(s);
@@ -67,13 +67,23 @@
       if (col) col.hidden = true; // the letter is the mailto's body; an endpoint receives the fields instead
     }
 
-    // a reload gives nothing back by itself (Chrome, Safari): the entries are saved when the visitor pauses, and put back here
-    const FIELDS = ['interest', 'name', 'email', 'organization', 'role', 'assets', 'message'], entry = k => form.elements.namedItem(k);
-    let saving = 0;
-    const save = () => { clearTimeout(saving); try { history.replaceState({ ...history.state, request: FIELDS.map(k => entry(k).value).concat(tick.checked) }, ''); } catch (err) { /* asked too often (Safari): the next pause */ } };
-    const later = () => { clearTimeout(saving); saving = setTimeout(save, 300); };
-    const kept = (history.state || {}).request;
-    if (kept) { FIELDS.forEach((k, i) => { entry(k).value = kept[i]; }); tick.checked = kept[FIELDS.length]; }
+    // the request of this visit, as it was last left. A reload gives nothing back by itself (Chrome, Safari), and Back gives
+    // what stood here when that entry of the history was left: maybe a message since rewritten, a tick since taken back. So
+    // every change is saved as it is made, one request at a time, in sessionStorage: this tab's own, and gone with it. The
+    // visit's mark is on all its entries in the history; a visit through a link has none, and starts empty
+    const FIELDS = ['name', 'email', 'organization', 'role', 'assets', 'message'], entry = k => form.elements.namedItem(k), kinds = $$('[name="interest"]', form);
+    const visit = (history.state || {}).request || Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+    const stamp = () => { try { if ((history.state || {}).request !== visit) history.replaceState({ ...history.state, request: visit }, ''); } catch (err) { /* then nothing is kept */ } };
+    const save = () => { try { sessionStorage.setItem('oxa-request', JSON.stringify([visit, location.hash, entry('interest').value, tick.checked, ...FIELDS.map(k => entry(k).value)])); } catch (err) { /* nor here */ } };
+    const restore = () => {
+      let kept = null; try { kept = JSON.parse(sessionStorage.getItem('oxa-request')); } catch (err) { /* nor here */ }
+      if (!kept || kept[0] !== visit) return;
+      const [, at, kind, ticked, ...rest] = kept;
+      if (at === location.hash) kinds.forEach(r => { r.checked = r.value === kind; }); // the kind chosen by hand; another address names its own
+      tick.checked = ticked;
+      FIELDS.forEach((k, i) => { entry(k).value = rest[i]; });
+    };
+    stamp(); restore();
 
     /* the draft: a letter in a fixed order; an empty field leaves its part out; the attestation is the checkbox's own
        sentence, only when it is ticked. Whole, or not in the link at all */
@@ -179,9 +189,9 @@
       if (subject) subject.classList.toggle('is-here', key === 'ask');
       keep(); mark();
     };
-    form.addEventListener('input', () => { live(); keep(); mark(); later(); });
-    form.addEventListener('change', () => { live(); mark(); later(); });
-    window.addEventListener('pagehide', () => { save(); history.scrollRestoration = 'auto'; });
+    form.addEventListener('input', () => { save(); live(); keep(); mark(); });
+    form.addEventListener('change', () => { save(); live(); mark(); });
+    window.addEventListener('pagehide', () => { history.scrollRestoration = 'auto'; });
     form.addEventListener('focusin', e => here(KEYS[e.target.name]));
     form.addEventListener('focusout', () => here(''));
     // a target that is not drawn hands the landing to its choice. Measured after 'load': WebKit runs deferred scripts
@@ -190,7 +200,9 @@
     // the form again, after a draft: the letter is written from the fields, and the prepared email is taken back
     const mail = $('[data-mailto]', result), say = $('[data-result-body]', result);
     const copy = $$('[data-take]', form.closest('section') || document); // two buttons: the letter's text, the address
+    let taking = 0; // the copy under way: the answer to an earlier one, or one that comes when the form is open again, is not heard
     const reopen = () => {
+      taking++;
       result.classList.remove('show');
       form.hidden = false;
       if (mail) mail.removeAttribute('href');
@@ -227,18 +239,25 @@
       if (document.readyState === 'complete') land(to.at, to.radio); else window.addEventListener('load', () => land(to.at, to.radio), { once: true });
     };
     live();
-    window.addEventListener('hashchange', () => { choosePath(true); later(); }); // (a new address is a new entry in the history)
+    let via = null; // the link that led from the plain page to a path, and the address it was followed at
+    window.addEventListener('hashchange', () => {
+      stamp(); // a new address is a new entry in the history
+      if (named(location.hash)) choosePath(true);
+      else if (via && via.from === location.hash && via.link.isConnected) via.link.focus({ preventScroll: true }); // Back to the plain page: the browser goes to where the link is, and so does the focus
+    });
     // a link to the path the address already names changes no address: the choice may have been changed by hand since. And
     // Back from a path to the one before goes to its choice, not to where the link was (this entry's own setting; the next
-    // one takes it over; another page's Back is as it was: see pagehide)
+    // one takes it over; another page's Back is as it was: see pagehide). Heard on the way down, before site.js follows the link
     document.addEventListener('click', e => {
       const a = e.target.closest && e.target.closest('a[href*="#"]');
       if (!a || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || (a.target && a.target !== '_self')) return; // opened in another tab or window
       if (a.pathname !== location.pathname || !named(a.hash)) return;
-      if (a.hash === location.hash) { e.preventDefault(); choosePath(true); } else history.scrollRestoration = 'manual'; // (the browser's own jump would take the focus off the choice)
-    });
-    // Back, or a reload: the browser puts the visitor's own entries back after this script has run, without an event
-    window.addEventListener('pageshow', () => setTimeout(() => form.dispatchEvent(new Event('change')), 0));
+      if (a.hash === location.hash) { e.preventDefault(); choosePath(true); } // (the browser's own jump would take the focus off the choice)
+      else if (named(location.hash)) history.scrollRestoration = 'manual';
+      else via = { link: a, from: location.hash };
+    }, true);
+    // Back, or a reload: the browser puts entries back after this script has run, without an event. The newest stand
+    window.addEventListener('pageshow', () => setTimeout(() => { restore(); form.dispatchEvent(new Event('change')); }, 0));
     // keyboard focus on the choices: WebKit stops matching :focus-visible after an arrow key moves the radio, so the
     // group marks keyboard use itself and company.css rings the focused choice (qa-webkit, 31 Oct)
     if (seg) { seg.addEventListener('keydown', () => seg.classList.add('is-kbd')); seg.addEventListener('pointerdown', () => seg.classList.remove('is-kbd')); }
@@ -298,12 +317,13 @@
       (form.closest('section') || result).scrollIntoView({ block: 'start', behavior: 'instant' });
     };
     copy.forEach(b => b.addEventListener('click', async () => {
-      const to = b.dataset.take === 'address';
+      const to = b.dataset.take === 'address', mine = ++taking;
       say.style.minHeight = say.offsetHeight + 'px'; // the buttons under it stay where they are
       try {
         await navigator.clipboard.writeText(to ? CONTACT : letterBody.textContent);
-        say.textContent = to ? 'The address is copied.' : long ? 'Copied. Now open the email and paste it in. The address and the subject are filled in.' : 'Copied. Paste it into a new email, then copy the address beside “To”.';
+        if (mine === taking) say.textContent = to ? 'The address is copied.' : long ? 'Copied. Now open the email and paste it in. The address and the subject are filled in.' : 'Copied. Paste it into a new email, then copy the address beside “To”.';
       } catch (err) { // no clipboard: what was asked for is selected, for the visitor's own copy command
+        if (mine !== taking) return;
         const at = to ? $('[data-letter-to]', letter) : letterBody;
         if (to) at.textContent = CONTACT;
         getSelection().selectAllChildren(at);

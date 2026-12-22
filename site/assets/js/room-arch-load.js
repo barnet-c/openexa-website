@@ -26,7 +26,7 @@
   const probe = () => can || (can = new Promise((answer) => {
     const say = (ok, name) => {
       if (ok && /swiftshader|llvmpipe|softpipe|software|basic render/i.test(name) && !window.__raForce) ok = false;
-      if (!ok) quit(); else w.setAttribute('data-room-can', '');                    // the answer, for anything that waits for it
+      w.setAttribute('data-room-can', ok ? '' : 'no'); if (!ok) quit();              // the answer, for anything that waits for it
       answer(ok);
     };
     const here = () => requestAnimationFrame(() => setTimeout(() => {              // on the main thread it is a long job: after the first frame

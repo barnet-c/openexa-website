@@ -1143,9 +1143,10 @@ async def access_one_path(b):
     link to another path while a draft is ready opens the form on that path, with its choice focused and on screen, and takes
     the old email back; so does a link to the path the address already names, when another was chosen by hand. Back straight
     after such a link leaves the choice it has focused on screen (it was up to 1,700 px away). A link opened in another tab
-    changes nothing here. After Back from another page the letter is written from the entries the browser has put back. A
-    reload, of the form or of a prepared letter, gives back every entry, the tick and the choice made by hand (it emptied the
-    form, also on the live site), and the letter reads as before it."""
+    changes nothing here. After Back from another page the letter is written from the entries. A reload, of the form or of a
+    prepared letter, gives back every entry, the tick and the choice made by hand (it emptied the form), and the letter reads
+    as before it. What comes back, by a reload or by the history, is the request as it was last left: never words since
+    deleted, a tick since taken back, or an older entry's request; and a visit through a link starts empty."""
     def agree(what, g, path):
         ok = g["path"] == path and g["subject"].endswith("· " + path)
         if g["ready"]: ok = ok and urllib.parse.quote(path) in g["link"]
@@ -1154,7 +1155,7 @@ async def access_one_path(b):
     # from the page's foot, where the link is: Back returns there
     follow = "(id) => { document.querySelectorAll('footer details').forEach(d => { d.open = true; }); scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' }); document.querySelector(`footer a[href$='#${id}']`).click(); }"
     ENTRIES = "() => { const f = document.querySelector('form[data-access]'), v = k => f.elements.namedItem(k).value; return [...['interest', 'name', 'email', 'organization', 'role', 'assets', 'message'].map(v), f.elements.namedItem('accredited').checked]; }"
-    for w, h in ((390, 844), (1440, 900), (320, 520)):
+    async def visit(w, h):
         errs = []; ctx, pg = await open_page(b, "access.html#lifecycles", w, h, touch=w < 500, errs=errs)
         state = lambda: pg.evaluate(ACCESS_STATE)
         async def pick(v): await pg.evaluate("v => document.querySelector(`input[value='${v}']`).click()", v)
@@ -1181,15 +1182,38 @@ async def access_one_path(b):
         await pick("Platform partnership"); await pg.goto(f"{BASE}/company.html", wait_until="load"); await pg.go_back(wait_until="load"); await pg.wait_for_timeout(patience(500))
         g = await state(); agree(f"{w}: after Back", g, "Platform partnership")
         assert (await pg.evaluate(ENTRIES))[1:] == entered[1:] and "Robin Example" in g["letter"], (w, "after Back from another page an entry is gone", await pg.evaluate(ENTRIES))
-        await pick("Qualified investor"); await pg.wait_for_timeout(patience(500)); before = (await state())["letter"]
+        await pick("Qualified investor"); before = (await state())["letter"]
         for what, ready in (("a reload of the form", False), ("a reload of a prepared letter", True)):
             if ready: await pg.locator('button[type="submit"]').click(); assert (await state())["ready"], (w, "not prepared")
-            await pg.reload(wait_until="load"); await pg.wait_for_timeout(patience(500)); g = await state(); agree(f"{w}: after {what}", g, "Qualified investor")
+            await pg.reload(wait_until="load"); await pg.wait_for_timeout(patience(400)); g = await state(); agree(f"{w}: after {what}", g, "Qualified investor")
             got = await pg.evaluate(ENTRIES); assert got == entered, (w, f"{what} lost what was entered", got, entered)
             assert g["letter"] == before and g["open"], (w, f"after {what} the letter is another one", g["letter"][:200])
+        # as it was last left, however soon: words deleted, the tick taken back, and a reload at once (nothing awaited in between)
+        await pg.fill("#msg", "Shorter"); await pg.locator('input[name="accredited"]').set_checked(False); await pg.reload(wait_until="load"); await pg.wait_for_timeout(patience(400))
+        got = await pg.evaluate(ENTRIES); assert got[6:] == ["Shorter", False], (w, "a reload at once brought back words since deleted, or a tick since taken back", got)
+        # two entries of the history, an older note and tick on the first: from another page back past the newer one, then forward
+        tick = pg.locator('input[name="accredited"]')
+        await pg.fill("#msg", "An older note"); await tick.set_checked(True); await pg.evaluate(follow, "managers"); await pg.wait_for_timeout(patience(400))
+        await pg.fill("#msg", "The newer note"); await tick.set_checked(False); await pg.goto(f"{BASE}/company.html", wait_until="load")
+        await pg.evaluate("history.go(-2)"); await pg.wait_for_url("**/access.html#lifecycles", wait_until="load"); await pg.wait_for_timeout(patience(500))
+        got = await pg.evaluate(ENTRIES); assert got[6:] == ["The newer note", False] and got[0] == "Bring a lifecycle", (w, "Back past the newer entry brought back the older request", got)
+        await pg.evaluate("history.forward()"); await pg.wait_for_timeout(patience(600)); await pg.locator('button[type="submit"]').click(); g = await state(); agree(f"{w}: Forward, prepared", g, "Manager platform")
+        assert g["ready"] and "The newer note" in g["letter"] and "older" not in g["letter"] and "accredited" not in g["letter"] and "accredited" not in urllib.parse.unquote(g["link"]), (w, "Forward prepared the older request", g["letter"][-300:])
+        # a visit through a link starts empty
+        await pg.goto(f"{BASE}/company.html", wait_until="load"); await pg.evaluate('document.querySelector(`.nav a[href$="access.html"]`).click()'); await pg.wait_for_url("**/access.html", wait_until="load"); await pg.wait_for_timeout(patience(400))
+        got = await pg.evaluate(ENTRIES); assert not any(got), (w, "a new visit found the entries of an earlier one", got)
         assert not errs, errs
         await ctx.close()
-    return "a followed path, Back and a link in another tab leave the choice, the letter and the email agreed, the choice on screen; a reload loses nothing"
+    # from the plain page, whose foot led to a path, Back returns to the foot, and the focus to the link there
+    async def plain(reduced):
+        ctx, pg = await open_page(b, "access.html", 390, 844, touch=True, reduced=reduced); await pg.fill("#msg", "A note")
+        await pg.evaluate(follow, "lifecycles"); await pg.wait_for_timeout(patience(500)); foot = await pg.evaluate("[scrollY, document.documentElement.scrollHeight]")
+        await pg.evaluate("history.back()"); await pg.wait_for_timeout(patience(1600))
+        at = await pg.evaluate("(() => { const a = document.activeElement, r = a.getBoundingClientRect(); return [location.hash, a.getAttribute('href') || a.tagName, r.top >= 0 && r.bottom <= innerHeight, scrollY, document.querySelector('#msg').value]; })()")
+        assert at[0] == "" and at[1].endswith("#lifecycles") and at[2] and at[4] == "A note", ("390, reduced motion" if reduced else "390", "Back to the plain page does not return to the link that was followed", at, foot)
+        await ctx.close()
+    await side_by_side([lambda w=w, h=h: visit(w, h) for w, h in ((390, 844), (1440, 900), (320, 520))] + [lambda r=r: plain(r) for r in (False, True)])
+    return "a followed path, Back and a link in another tab leave the choice, the letter and the email agreed, the choice on screen; a reload and a way back give the request as it was last left; a new visit starts empty"
 
 
 @check
@@ -1351,6 +1375,10 @@ async def access_documents(b, inbox):
             by_hand = await pg.evaluate("(() => { const e = document.querySelector('[data-letter-to]'), r = e.getBoundingClientRect(); return [getSelection().toString().trim(), e.textContent, r.width > 0 && r.left >= 0 && r.right <= innerWidth, document.documentElement.scrollWidth - innerWidth]; })()")
             assert by_hand[:3] == [inbox, inbox, True] and by_hand[3] <= 1, (tag, "a refused copy leaves no way to the address", by_hand)
             await pg.locator("[data-form-edit]").click(); assert await pg.locator("[data-letter-to]").text_content() == "OpenEXA" and inbox not in await pg.evaluate("document.body.innerText"), (tag, "the form is open again and the address stays on the page")
+            # an answer that comes when the form is open again is not heard
+            await pg.locator('button[type="submit"]').click(); await pg.evaluate("Object.defineProperty(navigator, 'clipboard', { value: { writeText: () => new Promise((_, no) => { window.__no = no; }) }, configurable: true })")
+            await pg.locator('[data-take="address"]').click(); await pg.locator("[data-form-edit]").click(); await pg.evaluate("window.__no(new Error('late'))"); await pg.wait_for_timeout(patience(200))
+            late = await pg.evaluate("[document.querySelector('[data-letter-to]').textContent, document.activeElement.id]"); assert late == ["OpenEXA", "name"], (tag, "a late refusal put the address on the page after the form was open again", late)
             assert not errs, (tag, errs); await ctx.close()
     return "Proof's and Trust's invitations arrive chosen, with a subject and a sentence of their own, no question about assets, and the letter and the address to copy"
 
@@ -3921,6 +3949,20 @@ async def pipeline_once(b):
         img = await pg.screenshot(clip={"x": box[0], "y": box[1], "width": box[2], "height": box[3]}, animations="disabled", timeout=60000)
         return Image.open(io.BytesIO(img)).convert("RGB")
 
+    async def once_more():
+        """both pictures again, after the pass and without it; how many pixels differ. On CI's software renderer the drawing stood a
+        fraction of a pixel lower in one of the two loads now and then (18 and 22 Dec 2026, about 2,600 of 421,592 pixels, the
+        same version clean on its other runs); a drawing that does not come to rest as its still differs every time"""
+        pics = []
+        for cancel in (False, True):
+            ctx, pg = await open_page(b, "platform.html", 1440, 900); await pg.mouse.move(5, 450)
+            if cancel: await pg.evaluate("(s) => document.querySelector(s).dispatchEvent(new KeyboardEvent('keydown', {bubbles: true}))", PIPE)
+            await pg.evaluate(center, PIPE); await pg.wait_for_timeout(lim(4500))
+            await until(pg, "(() => document.querySelector('#pipeline .pipe-fig').getAnimations({ subtree: true }).every(a => a.playState !== 'running'))()", lim(8000), 100)
+            await pg.wait_for_timeout(300); pics.append(await still(pg)); await ctx.close()
+        if pics[0].size != pics[1].size: return pics[0].size[0] * pics[0].size[1]
+        return ImageChops.difference(*pics).convert("L").point(lambda v: 255 if v > 8 else 0).histogram()[255]
+
     # 1. the pass, once, to its rest
     ctx, pg = await open_page(b, "platform.html", 1440, 900)
     await pg.mouse.move(5, 450)
@@ -3960,7 +4002,10 @@ async def pipeline_once(b):
         else:
             d = ImageChops.difference(ran, rest).convert("L").point(lambda v: 255 if v > 8 else 0)
             off, total = d.histogram()[255], rest.size[0] * rest.size[1]
-            if off > total * 0.0005: bad.append(f"1440: after its pass the drawing is not the still: {off} of {total} pixels off by more than 8 levels")
+            if off > total * 0.0005:                                   # the two pictures come from two loads: taken again, from fresh ones, before it is called a fault
+                first, off = off, await once_more()
+                if off > total * 0.0005: bad.append(f"1440: after its pass the drawing is not the still: {off} of {total} pixels off by more than 8 levels (and {first} the first time)")
+                else: notes.append(f"the first two pictures differed by {first} px, two fresh ones do not")
             notes.append(f"rest = still ({off} of {total} px off)")
     await ctx.close()
     # 3. never under reduced motion; never on a phone (the drawing is not shown there)
@@ -7376,6 +7421,38 @@ async def room_scripts(b):
 
 
 @check
+async def fonts_late(b):
+    """The first screen stands still when the fonts come after the first frame: Company and the blog's index at eight sizes,
+    from 344 x 568 to 1440 x 900, layout shift under 0.02 (22 Dec 2026: a sentence or a headline that took a line more or less in
+    the stand-in face moved everything under it, 0.027 to 0.157, at sizes no check looked at). At two pixels a point, as on a
+    phone: there letters are not set on whole pixels, whatever the system. Only the words are looked at: the room's script is
+    replaced by one that holds the stage."""
+    bad, n = [], 0
+    init = "(() => { window.__moved = 0; new PerformanceObserver(l => l.getEntries().forEach(e => { window.__moved += e.value; })).observe({ type: 'layout-shift', buffered: true }); })()"
+    real = "[...document.fonts].some(f => f.status === 'loaded' && !/fallback/.test(f.family))"
+    async def one(path, w, h):
+        nonlocal n
+        ctx, painted = await b.new_context(viewport={"width": w, "height": h}, device_scale_factor=2, has_touch=w < 500, is_mobile=w < 500), asyncio.Event()
+        async def hold(route, _request=None):
+            try: await asyncio.wait_for(painted.wait(), 25)
+            except asyncio.TimeoutError: pass
+            await route.continue_()
+        try:
+            await ctx.add_init_script(init); pg = await ctx.new_page(); tag = f"{path}@{w}x{h}"
+            await pg.route("**/*.woff2", hold); await pg.route("**/js/room-load.js*", lambda r: r.fulfill(status=200, content_type="text/javascript", body="window.OXA && OXA.room && OXA.room.hold();"))
+            await pg.goto(f"{BASE}/{path}", wait_until="commit")
+            assert await until(pg, "performance.getEntriesByName('first-contentful-paint').length > 0", patience(20000)), (tag, "no first frame")
+            await pg.wait_for_timeout(patience(250)); assert not await pg.evaluate(real), (tag, "the fonts were not held back: nothing is measured here")
+            painted.set(); assert await until(pg, f"document.fonts.status === 'loaded' && {real}", patience(20000)), (tag, "the fonts did not come")
+            await pg.wait_for_timeout(patience(350)); moved = await pg.evaluate("window.__moved"); n += 1
+            if moved >= 0.02: bad.append(f"{tag}: the first screen moves by {moved:.3f} when the fonts come")
+        finally: painted.set(); await ctx.close()
+    await side_by_side([lambda path=path, w=w, h=h: one(path, w, h) for path in ("company.html", "blog/") for w, h in ((1440, 900), (1100, 700), (1024, 768), (800, 1000), (620, 680), (390, 844), (360, 640), (344, 568))])
+    assert not bad, "fonts_late:\n  " + "\n  ".join(bad)
+    print(f"fonts_late: Company and the blog, {n} first screens: none moves by 0.02 or more when the fonts come after the first frame")
+
+
+@check
 async def room_first_frame(b):
     """The pinned rooms are pinned from the first frame (the guard that arms them must not
     block the first frame with a request of its own, and must not come after it either). Security Architecture,
@@ -7395,7 +7472,7 @@ async def room_first_frame(b):
     name = lambda path, w, late: f"{path}@{w}{f', {late} late' if late else ''}"
     init = """((S) => { const F = window.__first = { frames: [], shift: 0 };
       new PerformanceObserver(l => l.getEntries().forEach(e => { F.shift += e.value; })).observe({ type: 'layout-shift', buffered: true });
-      const f = () => { const h = document.querySelector(S); if (h && F.frames.length < 3) F.frames.push([h.classList.contains('is-off') ? 'ordinary' : 'armed', getComputedStyle(h.firstElementChild).position]); if (F.frames.length < 3) requestAnimationFrame(f); }; requestAnimationFrame(f); })(%s);"""
+      const f = () => { const h = document.querySelector(S); if (h && F.frames.length < 3) F.frames.push([h.classList.contains('is-off') ? 'ordinary' : 'armed', getComputedStyle(h.firstElementChild).position, h.getAttribute('data-room-can')]); if (F.frames.length < 3) requestAnimationFrame(f); }; requestAnimationFrame(f); })(%s);"""
     async def load(path, room, w, h, late):
         ctx, painted = await b.new_context(viewport={"width": w, "height": h}, has_touch=w < 500, is_mobile=w < 500), asyncio.Event()
         try: await one(ctx, painted, path, room, w, late)
@@ -7413,11 +7490,11 @@ async def room_first_frame(b):
         await pg.goto(f"{BASE}/{path}", wait_until="commit")
         assert await until(pg, "!!window.__first && window.__first.frames.length > 0 && performance.getEntriesByName('first-contentful-paint').length > 0", int(20000 * slow)), (tag, "no first frame")
         r = await pg.evaluate("window.__first")
-        if room == "[data-room-arch]" and r["frames"][0][0] == "ordinary" and await pg.evaluate(ROOM_EXITED) and await pg.evaluate(ROOM_NO_GPU):
+        if room == "[data-room-arch]" and r["frames"][0] == ["ordinary", "relative", "no"] and await pg.evaluate(ROOM_EXITED) and await pg.evaluate(ROOM_NO_GPU):   # "no": its own question was answered by then
             assert await until(pg, "window.__first.frames.length > 2", int(8000 * slow)), (tag, "no third frame")
             r = await pg.evaluate("window.__first"); early.append(tag)
-            assert all(f == ["ordinary", "relative"] for f in r["frames"]), (tag, "the room was refused before the first frame, and the page does not stay the ordinary one", r["frames"])
-        else: assert r["frames"][0] == ["armed", "sticky"], (tag, "the first frame is not the pinned room", r["frames"], await pg.evaluate("window.__roomLog"))
+            assert all(f[:2] == ["ordinary", "relative"] for f in r["frames"]), (tag, "the room was refused before the first frame, and the page does not stay the ordinary one", r["frames"])
+        else: assert r["frames"][0][:2] == ["armed", "sticky"], (tag, "the first frame is not the pinned room", r["frames"], await pg.evaluate("window.__roomLog"))
         assert r["shift"] < 0.01, (tag, "the first screen shifted", r["shift"])
         if late == "the fonts":
             assert not await pg.evaluate("[...document.fonts].some(f => f.status === 'loaded' && !/fallback/.test(f.family))"), (tag, "the fonts were not held back: nothing is measured here")
