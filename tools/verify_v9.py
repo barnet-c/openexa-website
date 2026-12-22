@@ -7353,17 +7353,24 @@ async def room_first_frame(b):
     frame the room is armed and its stage is sticky, no frame shows the ordinary layout before it, and until the room answers
     nothing on the first screen shifts (layout shift under 0.01). 22 Dec 2026: and once more with the fonts held back until
     that first frame stands, up to the room's own first picture: the lines keep their places when the letters come (Company's
-    headline took a line more in the stand-in face at 390, 0.046, but only when the fonts lost the race to the first frame)."""
-    slow, done = max(1.0, MODE["throttle"]), []
+    headline took a line more in the stand-in face at 390, 0.046, but only when the fonts lost the race to the first frame).
+    Security Architecture asks in a worker whether this machine can draw its room. Where it cannot, the answer may come
+    before the first frame (on CI it did, 49 ms after the room was armed): then the page is the ordinary one from its first
+    frame on, which is the best such a reader can get, and it has to stay so. On a renderer that can draw the room there is
+    no such answer, and the first frame is the pinned room."""
+    slow, done, early, bad = max(1.0, MODE["throttle"]), [], [], []
+    name = lambda path, w, late: f"{path}@{w}{f', {late} late' if late else ''}"
     init = """((S) => { const F = window.__first = { frames: [], shift: 0 };
       new PerformanceObserver(l => l.getEntries().forEach(e => { F.shift += e.value; })).observe({ type: 'layout-shift', buffered: true });
       const f = () => { const h = document.querySelector(S); if (h && F.frames.length < 3) F.frames.push([h.classList.contains('is-off') ? 'ordinary' : 'armed', getComputedStyle(h.firstElementChild).position]); if (F.frames.length < 3) requestAnimationFrame(f); }; requestAnimationFrame(f); })(%s);"""
-    async def one(path, room, w, h, late):
-        ctx = await b.new_context(viewport={"width": w, "height": h}, has_touch=w < 500, is_mobile=w < 500)
+    async def load(path, room, w, h, late):
+        ctx, painted = await b.new_context(viewport={"width": w, "height": h}, has_touch=w < 500, is_mobile=w < 500), asyncio.Event()
+        try: await one(ctx, painted, path, room, w, late)
+        finally: painted.set(); await ctx.close()                       # a load that failed goes too: its room would slow the next ones
+    async def one(ctx, painted, path, room, w, late):
         await ctx.add_init_script(room_log(room) + init % json.dumps(room))
         pg = await ctx.new_page()
-        tag = f"{path}@{w}{f', {late} late' if late else ''}"
-        painted = asyncio.Event()
+        tag = name(path, w, late)
         async def wait(route, _request=None): await asyncio.sleep(0.7); await route.continue_()
         async def hold(route, _request=None):
             try: await asyncio.wait_for(painted.wait(), 25 * slow)
@@ -7373,7 +7380,11 @@ async def room_first_frame(b):
         await pg.goto(f"{BASE}/{path}", wait_until="commit")
         assert await until(pg, "!!window.__first && window.__first.frames.length > 0 && performance.getEntriesByName('first-contentful-paint').length > 0", int(20000 * slow)), (tag, "no first frame")
         r = await pg.evaluate("window.__first")
-        assert r["frames"][0] == ["armed", "sticky"], (tag, "the first frame is not the pinned room", r["frames"], await pg.evaluate("window.__roomLog"))
+        if room == "[data-room-arch]" and r["frames"][0][0] == "ordinary" and await pg.evaluate(ROOM_EXITED) and await pg.evaluate(ROOM_NO_GPU):
+            assert await until(pg, "window.__first.frames.length > 2", int(8000 * slow)), (tag, "no third frame")
+            r = await pg.evaluate("window.__first"); early.append(tag)
+            assert all(f == ["ordinary", "relative"] for f in r["frames"]), (tag, "the room was refused before the first frame, and the page does not stay the ordinary one", r["frames"])
+        else: assert r["frames"][0] == ["armed", "sticky"], (tag, "the first frame is not the pinned room", r["frames"], await pg.evaluate("window.__roomLog"))
         assert r["shift"] < 0.01, (tag, "the first screen shifted", r["shift"])
         if late == "the fonts":
             assert not await pg.evaluate("[...document.fonts].some(f => f.status === 'loaded' && !/fallback/.test(f.family))"), (tag, "the fonts were not held back: nothing is measured here")
@@ -7381,10 +7392,12 @@ async def room_first_frame(b):
             assert await until(pg, "document.fonts.status === 'loaded' && [...document.fonts].some(f => f.status === 'loaded' && !/fallback/.test(f.family))", int(20000 * slow)), (tag, "the fonts did not come")
             assert await until(pg, f"({ROOM_UP})({json.dumps(room)})", int(30000 * slow)), (tag, "the room neither drew nor stood down")
             await pg.wait_for_timeout(200); r = await pg.evaluate("window.__first"); assert r["shift"] < 0.01, (tag, "the first screen moved when its letters and its room came", r["shift"])
-        done.append(tag); await ctx.close()
+        done.append(tag)
     for path, (room, _, _) in GUARDED.items():
-        await side_by_side([lambda w=w, h=h, late=late: one(path, room, w, h, late) for w, h in ((1440, 900), (390, 844)) for late in ("", "turn.js", "the fonts")])
-    print(f"room_first_frame: {len(done)} loads of {len(GUARDED)} pages (two sizes; as served, turn.js 0.7 s late, the fonts after the first frame): the first frame is the pinned room, no shift")
+        await side_by_side([lambda w=w, h=h, late=late: gathered(bad, name(path, w, late), lambda: load(path, room, w, h, late)) for w, h in ((1440, 900), (390, 844)) for late in ("", "turn.js", "the fonts")])
+    assert not bad, f"{len(bad)} of {6 * len(GUARDED)} loads:\n  " + "\n  ".join(bad)
+    assert len(done) == 6 * len(GUARDED), done
+    print(f"room_first_frame: {len(done)} loads of {len(GUARDED)} pages (two sizes; as served, turn.js 0.7 s late, the fonts after the first frame): the first frame is the pinned room, no shift" + (f"; this renderer refused the room before the first frame, the ordinary page from then on: {', '.join(early)}" if early else ""))
 
 
 # what asks for animation frames, by script (the stack of the caller names its file): a room that has let go asks for none.
