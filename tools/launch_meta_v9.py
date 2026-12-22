@@ -39,10 +39,10 @@ def card_alt(s, name=""):
 # rooms run (17 Dec 2026): the pages that are rooms of the hall carry a cut of their room's poster on the card
 # (build_og.py PLATE_PAGES), so the words below say what that picture shows; Proof keeps its record strip
 STILL_PIC = {"platform.html": "Beside it, a picture of the page’s room: a building in section at night, eight lit floors numbered 01 to 08, green gates on the line between the fourth and the fifth, a tall engraved brass column at its side. Schematic, illustrative.",
-             "lifecycles.html": "Beside it, a picture of the page’s room: a brass gate marked 01 Signal over a lit track, an action on a sled under its lamp, a swarm of pale points inside it and the further gates beyond. Schematic, illustrative.",
-             "trust.html": "Beside it, a picture of the page’s room: the Council’s brass ring around a green door, a row of engraved record slabs before it on one line, mirrored in the dark floor. Schematic, illustrative.",
-             "research.html": "Beside it, a picture of the page’s room: a hall at night with the notes’ dark plates on brass stands in a row, the first showing note 01, and a lit green door at the far end. Schematic, illustrative.",
-             "company.html": "Beside it, a picture of the page’s room: the hall seen from outside at night, lines of small lit points on the ground running to it, one green door under its lamps. Schematic, illustrative.",
+             "lifecycles.html": "Beside it, a picture of the page’s room: a brass gate marked 01 Signal over a lit track, one order, P-47524, a create, on a sled under its lamp, a swarm of pale points inside it and the further gates beyond. Schematic, illustrative.",
+             "trust.html": "Beside it, a picture of the page’s room: the Execution Council’s bronze doors, open on green light, and before them the record as brass tablets; a red path leads to the entry Rejected, a green one to the entry Approved. Schematic, illustrative.",
+             "research.html": "Beside it, the paper of 18 November, Agents Decide, Code Executes, as a printed cover on a brass ledge under a lamp, the reading hall behind it. Schematic, illustrative.",
+             "company.html": "Beside it, a picture of the page’s room: the building at night, its front made of small lit rooms with a different pixel figure at work in each, a few of them lit green. Schematic, illustrative.",
              # hc4: Proof's hero is Fig. 1.1 (a chart, no plate); its card keeps the record strip (build_og OWN_PLATES)
              "evidence.html": "Beside it, ten sessions on one record line: one block per session, one tick per broker confirmation"}
 
@@ -116,9 +116,7 @@ urls = "".join(f"  <url><loc>{SITE if p == 'index.html' else SITE + p}</loc><las
 write(os.path.join(ROOT, "sitemap.xml"), '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' + urls + "</urlset>\n")
 save_lastmod(page_file(p) for p in pages)
 
-# 404 — header/footer from index.html; the plate (the lane carrying the address that was asked for): nf_plate.py
-from nf_plate import plate as nf_plate
-PLATE = nf_plate()
+# 404 — header/footer from index.html; its room (the route that stops in the fourth gate's ring): site/assets/js/room-notfound.js
 index = read(os.path.join(ROOT, "index.html"))
 head_common = re.search(r'  <link rel="icon".*?<link rel="stylesheet" href="assets/css/site.css">\n', index, re.S).group(0)
 NAV = re.search(r'  <header class="nav">.*?</header>\n  <div class="nav-menu">.*?</div>\n', index, re.S).group(0)  # this Home starts dark (16 Dec 2026), as these pages do
@@ -141,40 +139,33 @@ page404 = f'''<!DOCTYPE html>
 
 {NAV}
   <main id="main">
-    <section class="notfound is-dark grain rc" data-room="corridor" data-room-root="/">
-      <div class="rc-stage">
-        <div class="rc-view" aria-hidden="true">
-          <picture><source media="(max-width: 760px)" srcset="/assets/room-company/corridor-0-p.webp"><img class="rc-poster" src="assets/room-company/corridor-0.webp" alt="" width="1600" height="1000" fetchpriority="high" decoding="async"></picture>
-          <canvas class="rc-cv"></canvas>
+    <section class="notfound is-dark">
+      <!-- the room: the lifecycle's own gates, and the address that was asked for, stopped in the fourth one's ring -->
+      <div class="rc is-off" data-room="notfound" data-room-root="/" data-room-guard>
+        <div class="rc-stage">
+          <div class="rc-view" aria-hidden="true">
+            <picture><source media="(max-width: 760px), (orientation: portrait) and (max-width: 1100px)" srcset="/assets/room-company/notfound-0-p.webp" width="780" height="1688"><img class="rc-poster" src="assets/room-company/notfound-0.webp" alt="" width="1440" height="900" fetchpriority="high" decoding="async"></picture>
+            <canvas class="rc-cv"></canvas>
+          </div>
+          <p class="nf-tag" aria-hidden="true"><b data-nf-path>this address</b><span>Stopped at gate&nbsp;04.<br>Reason: unknown&nbsp;route.</span></p>
+          <div class="rc-foot"><p class="rc-cap"><span class="fc-h">Schematic&nbsp;· Illustrative</span></p></div>
         </div>
-        <p class="rc-tag rc-tag--r" aria-hidden="true"><b>Rejected</b><i data-nf-path>this address</i></p>
       </div>
       <div class="container">
         <div class="nf-copy">
-          <div class="nf-title">
-            <h1 class="display-1">Page not found.</h1>
-          </div>
-          <div class="nf-next">
-            <p class="lede">The address may be wrong, or&nbsp;the&nbsp;page may have&nbsp;moved.</p>
-            <div class="row mt-3">
-              <a class="btn" href="index.html">Go to the home page <svg class="arr" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true" focusable="false"><path d="M2 8h11M9 4l4 4-4 4"/></svg></a>
-              <a class="btn btn--ghost" href="platform.html">The security architecture</a>
-            </div>
-            <nav class="nf-more" aria-label="More of the site">
-              <ul>
-                <li><a href="evidence.html">Proof</a></li>
-                <li><a href="trust.html">Trust</a></li>
-                <li><a href="research.html">Research</a></li>
-                <li><a href="blog/index.html">Blog</a></li>
-              </ul>
-            </nav>
-          </div>
+          <h1 class="display-1">Page not found.</h1>
+          <p class="lede">The address may be wrong, or&nbsp;the&nbsp;page may have&nbsp;moved.</p>
+          <p class="nf-go"><a class="btn" href="index.html">Go to the home page <svg class="arr" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true" focusable="false"><path d="M2 8h11M9 4l4 4-4 4"/></svg></a></p>
+          <nav class="nf-more" aria-label="More of the site">
+            <ul>
+              <li><a href="evidence.html">Proof</a></li>
+              <li><a href="trust.html">Trust</a></li>
+              <li><a href="research.html">Research</a></li>
+              <li><a href="blog/index.html">Blog</a></li>
+            </ul>
+          </nav>
+          <p class="notfound-log">This address was stopped at gate&nbsp;04. Reason: unknown&nbsp;route.</p>
         </div>
-        <p class="notfound-log"><span>REJECTED</span>&nbsp;· gate&nbsp;04&nbsp;· reason:&nbsp;unknown&nbsp;route</p>
-      </div>
-      <div class="rc-foot">
-        <p class="rc-cap"><span class="fc-h">Schematic&nbsp;· Illustrative</span></p>
-        <button class="rc-motion" type="button" aria-pressed="false">Pause motion</button>
       </div>
     </section>
   </main>
@@ -182,7 +173,7 @@ page404 = f'''<!DOCTYPE html>
 {FOOTER}
   <script src="assets/js/site.js" defer></script>
   <script src="assets/js/notfound.js" defer></script>
-  <script src="assets/js/room-company.js" defer></script>
+  <script src="assets/js/room-load.js" defer></script>
 </body>
 </html>
 '''

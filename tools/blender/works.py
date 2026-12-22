@@ -6,13 +6,13 @@ joins without a seam:
     portal   one bay of the boundary: dark stone, a brass-cased opening lit green from inside its jambs
     solid    the same bay without an opening (the boundary runs on to both sides)
     wing     one bay of the side walls of the rooms behind the hall: brass wall, fin, frieze, warm washers
-    module   one machine of the execution hall: dark machined body, brass top plate, under its own lamp
+    module   one machine of the execution hall: a press on four brass columns, its lamp under the yoke
 
     <out>/<piece>.bin     non-indexed triangles, y-up (Float32: count, then x y z u v material each)
     <work>/<piece>.png    the piece's baked light (diffuse direct + indirect x colour), sRGB, normalised to itself
     <work>/works.blend, <piece>.npy
 
-    "C:/Program Files/Blender Foundation/Blender 5.2/blender.exe" -b -P tools/blender/works.py -- <out abs> <work abs> [res] [samples]
+    "C:/Program Files/Blender Foundation/Blender 5.2/blender.exe" -b -P tools/blender/works.py -- <out abs> <work abs> [res] [samples] [pieces]
 
 Then tools/blender/works_atlas.py tiles the four PNGs into assets/world/works-lm.webp (2 x 2). Materials: 0 brass,
 1 deep brass, 2 stone, 3 dark metal, 4 ink. World units 1 = 1 m; a piece's front looks to -y here, +z in three.js.
@@ -25,6 +25,7 @@ argv = sys.argv[sys.argv.index('--') + 1:]
 OUT, WORK = argv[0], argv[1]
 RES = int(argv[2]) if len(argv) > 2 else 1024
 SPP = int(argv[3]) if len(argv) > 3 else 64
+ONLY = argv[4].split(',') if len(argv) > 4 else None      # rebuild just these pieces
 os.makedirs(OUT, exist_ok=True); os.makedirs(WORK, exist_ok=True)
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -132,6 +133,7 @@ def export(ob, name, dx):
 
 def piece(name, cx, build, lights, n=1):
     """Build the piece at cx with n neighbours on each side, bake the middle one, export it at the origin."""
+    if ONLY and name not in ONLY: return
     mid = None
     for k in range(-n, n + 1):
         ob = join(build(k), name if k == 0 else name + '-nb')
@@ -188,16 +190,28 @@ def wing_lights(cx):
     for s in (-1, 1): spot((cx + s * WW / 2, -0.30, 4.84), (cx + s * WW / 2, 0.12, 0), 34, 96, 0.9)
 piece('wing', 400, lambda k: wing(400 + k * WW), lambda k: wing_lights(400 + k * WW))
 
-# ------------------------------------------------------------------ a machine of the execution hall, under its lamp
+# ------------------------------------------------------------------ a machine of the execution hall
+# 21 Dec 2026: a press. Four brass columns stand on the machine's bed and carry a yoke with the lamp under it. The head
+# that comes down between them, once for each action, moves, so the page draws it itself (world.js).
 def module(cx):
-    return [box('plinth', cx - 0.85, cx + 0.85, -0.6, 0.6, 0, 0.05, DARK),
-            box('body', cx - 0.75, cx + 0.75, -0.5, 0.5, 0.05, 0.5, DARK, 'z- z+'),
-            box('belt', cx - 0.762, cx + 0.762, -0.512, 0.512, 0.25, 0.29, BRASS2, ''),
-            box('plate', cx - 0.75, cx + 0.75, -0.5, 0.5, 0.5, 0.53, BRASS),
-            box('housing', cx - 0.5, cx + 0.5, -0.22, 0.36, 0.53, 0.66, DARK),
-            box('cap', cx - 0.42, cx - 0.30, -0.10, 0.24, 0.66, 0.672, BRASS),
-            box('cap', cx + 0.30, cx + 0.42, -0.10, 0.24, 0.66, 0.672, BRASS)]
-piece('module', 600, lambda k: module(600), lambda k: spot((600, -0.2, 2.7), (600, 0, 0.5), 60, 78, 0.85), n=0)
+    p = [box('plinth', cx - 0.88, cx + 0.88, -0.62, 0.62, 0, 0.05, DARK),
+         box('body', cx - 0.75, cx + 0.75, -0.5, 0.5, 0.05, 0.5, DARK, 'z- z+'),
+         box('belt', cx - 0.762, cx + 0.762, -0.512, 0.512, 0.25, 0.29, BRASS2, ''),
+         box('plate', cx - 0.75, cx + 0.75, -0.5, 0.5, 0.5, 0.53, BRASS),
+         box('anvil', cx - 0.36, cx + 0.36, -0.22, 0.22, 0.53, 0.60, DARK),
+         box('yoke', cx - 0.76, cx + 0.76, -0.46, 0.46, 1.62, 1.80, DARK, ''),
+         box('yoke-trim', cx - 0.768, cx + 0.768, -0.468, 0.468, 1.655, 1.685, BRASS, ''),
+         box('yoke-cap', cx - 0.46, cx + 0.46, -0.05, 0.05, 1.80, 1.812, BRASS)]
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            x, y = cx + sx * 0.645, sy * 0.37
+            p.append(box('column', x - 0.04, x + 0.04, y - 0.04, y + 0.04, 0.53, 1.62, BRASS, 'z- z+'))
+            p.append(box('foot', x - 0.065, x + 0.065, y - 0.065, y + 0.065, 0.53, 0.575, BRASS2))
+    return p
+def module_lights(cx):
+    for sx in (-0.42, 0.42): spot((cx + sx, -0.12, 1.60), (cx + sx * 0.8, 0, 0.5), 15, 120, 0.9, soft=0.09)     # the lamp under the yoke
+    spot((cx - 0.8, -3.4, 5.2), (cx, 0, 1.2), 46, 40, 1.0, soft=0.5)                                                # and what falls from the hall on its top and front
+piece('module', 600, lambda k: module(600), lambda k: module_lights(600), n=0)
 
 bpy.ops.wm.save_as_mainfile(filepath=os.path.join(WORK, 'works.blend'))
 print('DONE', flush=True)

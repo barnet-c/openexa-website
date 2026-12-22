@@ -3,10 +3,13 @@ machine (GPU, load), so they run locally on the real GPU and are NOT wired into 
 check_static, linkcheck_tree, verify_v9 in shards and verify_editorial; every deterministic invariant lives in verify_v9).
 
     python tools/serve.py 8125            (in another terminal; any port)
-    python tools/verify_budget.py [http://127.0.0.1:8125] [--only name1,name2] [--swiftshader] [--cal-ref MS] [--list]
+    python tools/verify_budget.py [http://127.0.0.1:8125] [--only name1,name2] [--swiftshader] [--cpu-throttle N]
+                                  [--cal-ref MS] [--list]
 
 Chromium runs with --use-angle=d3d11 --enable-gpu --ignore-gpu-blocklist (the real GPU); --swiftshader uses CI's software
-GL instead, to see what a runner would measure. Run it on an idle machine, once per change: one line per check, exit
+GL instead, to see what a runner would measure, and --cpu-throttle N slows every page's main thread N times as
+verify_v9 does (for the counting checks, to see that a count of none holds on a slow machine; the timing budgets are
+for an unthrottled page). Run it on an idle machine, once per change: one line per check, exit
 status 1 if any check failed, 2 if none failed but some were inconclusive. Start the PowerShell command with
 (Get-Process -Id $PID).PriorityClass = 'BelowNormal'.
 
@@ -204,14 +207,27 @@ OFFSCREEN = """(() => { const out = []; for (const a of document.getAnimations()
       out.push((a.animationName || a.transitionProperty || a.constructor.name) + ' on ' + t.tagName.toLowerCase() + '.' + String(t.className && t.className.baseVal !== undefined ? t.className.baseVal : t.className).trim().split(/\\s+/).slice(0, 2).join('.') + (a.effect.pseudoElement || '')); }
   return out; })()"""
 RAF_ZERO = "(() => { window.__raf.n = 0; window.__raf.by = {}; })()"
+# the page's room (the hall on Home, the works on Lifecycles, the building on Platform) has drawn its first frame or has
+# stood down; true at once on a page without one
+ROOM_UP = "(() => { const h = document.querySelector('[data-world], [data-room], [data-room-arch]'); return !h || h.classList.contains('is-off') || h.classList.contains('is-on'); })()"
 
 
 @check
 async def offscreen_work(b):
+    # 18 Dec 2026: both counts of this check began a fixed 1.5 s after the page was at its place, on the word that every
+    # loop had heard by then that it is off screen. A loop hears it from an IntersectionObserver, which is told after the
+    # frame that carries the scroll, and a room that is still starting asks for its first frame when it has started: on
+    # a slow renderer either can come later than 1.5 s (verify_v9 lc_hero_once failed on CI on the same wait). The
+    # counts wait for the events now: the page's room has started (ROOM_UP, up to 20 s x the throttle), the scroll's
+    # frame has been drawn and the observers told, and two more frames have been drawn in which a loop takes its last
+    # callback and parks (V.TOLD); then the 1.5 s as before, then the same count of none.
     out, ok = [], True
     for path in ("index.html", "lifecycles.html", "platform.html"):
         ctx, pg = await V.open_page(b, path, 1440, 900, init=RAF_COUNTER)
-        await pg.evaluate("window.scrollTo({top: document.documentElement.scrollHeight, behavior: 'instant'})"); await pg.wait_for_timeout(1500)
+        assert await V.until(pg, ROOM_UP, V.patience(20000)), (path, "room neither drew nor stood down before the footer scroll")
+        await pg.evaluate("window.scrollTo({top: document.documentElement.scrollHeight, behavior: 'instant'})")
+        await V.wait_frames(pg, f"{path} at the footer", notice=True)
+        await pg.wait_for_timeout(1500)
         anims = await pg.evaluate(OFFSCREEN)
         await pg.evaluate(RAF_ZERO); await pg.wait_for_timeout(3000)
         raf = await pg.evaluate("window.__raf")
@@ -228,14 +244,22 @@ async def offscreen_work(b):
         ctx = await b.new_context(viewport={"width": w, "height": h}, device_scale_factor=dpr)
         await ctx.add_init_script(RAF_COUNTER)
         pg = await ctx.new_page(); pg.set_default_timeout(45000)
-        await pg.goto(f"{V.BASE}/index.html#lifecycles", wait_until="load"); await V.until(pg, V.LOADED, 15000); await pg.wait_for_timeout(1500)
+        tag = f"/#lifecycles at {w}x{h}@{dpr}"
+        await pg.goto(f"{V.BASE}/index.html#lifecycles", wait_until="load")
+        assert await V.until(pg, V.LOADED, V.patience(15000)), (tag, "site.js did not start")
         HALL = "(() => { const W = window.__nw, h = document.querySelector('#world[data-world]'); return { started: !!W && !!h && h.classList.contains('is-live'), f: W ? W.frames : null, above: !!h && h.getBoundingClientRect().bottom < 0 }; })()"
+        # the hall starts some time after the load (its module is asked for after the first paint; in software its
+        # programs take seconds to compile) and asks for a frame as it starts: wait for the start (or for the room to
+        # stand down), then for the frames in which its loop learns that it is off screen, then the 1.5 s as before
+        assert await V.until(pg, "(() => { const h = document.querySelector('#world[data-world]'); return !!h && (h.classList.contains('is-live') || h.classList.contains('is-off')); })()", V.patience(20000)), (tag, "hall neither started nor stood down")
+        await V.wait_frames(pg, tag, notice=True)
+        await pg.wait_for_timeout(1500)
         h0 = await pg.evaluate(HALL)
         await pg.evaluate(RAF_ZERO); await pg.wait_for_timeout(3000)
         raf = await pg.evaluate("window.__raf"); y = await pg.evaluate("scrollY"); bd = await pg.evaluate(HALL)
         await ctx.close()
         drawn, moved = raf["by"].get("world.js", 0), (bd["f"] or 0) - (h0["f"] or 0)
-        ok = ok and drawn == 0 and bd["started"] and moved == 0 and bd["above"]
+        ok = ok and h0["started"] and h0["above"] and drawn == 0 and bd["started"] and moved == 0 and bd["above"]
         out.append(f"/#lifecycles at {w}x{h}@{dpr} (scrollY {y}): world.js {drawn} rAF in 3 s (started {bd['started']}, {moved} frames drawn, the hall above the view {bd['above']})")
     # round 2 (PF-R2-3c): Proof's chart seen (its entrance and idle loops start), then scrolled just above the view while
     # its band stays on screen: no animation runs on it
@@ -685,10 +709,14 @@ async def main():
     if unknown: print("unknown check(s):", unknown, "- known:", ", ".join(names)); return 2
     args = SWIFTSHADER if "--swiftshader" in sys.argv else GPU
     override = parse_cal(sys.argv[1:])
+    throttle = next((float(a.split("=", 1)[1] if "=" in a else sys.argv[i + 2]) for i, a in enumerate(sys.argv[1:]) if a.split("=", 1)[0] == "--cpu-throttle"), 1.0)
+    V.MODE["throttle"] = max(1.0, throttle)
     failed, vague = [], []
     async with async_playwright() as p:
         b = await p.chromium.launch(args=args)
-        print(f"verify_budget against {V.BASE} ({'SwiftShader' if args is SWIFTSHADER else 'GPU: ' + ' '.join(GPU)}) · Chromium {b.version}", flush=True)
+        print(f"verify_budget against {V.BASE} ({'SwiftShader' if args is SWIFTSHADER else 'GPU: ' + ' '.join(GPU)}) · Chromium {b.version}"
+              + (f" · CPU throttle {V.MODE['throttle']:g}x on every page (counting checks only: the timing budgets are for an unthrottled page)" if V.MODE["throttle"] > 1 else ""), flush=True)
+        b = V.TrackedBrowser(b)   # verify_v9's: its pages run at the throttle, and a context that a failed check leaves open is known
         for c in [c for c in CHECKS if only is None or c.__name__ in only]:
             t0 = time.monotonic()
             cal = await calibrate(b)
@@ -713,6 +741,7 @@ async def main():
             print(f"{verdict} {c.__name__}: {msg} ({time.monotonic() - t0:.0f}s)" + (f" [calibration {ratio:.1f}x idle: rerun on a quiet machine]" if verdict == "INCONCLUSIVE" else ""), flush=True)
             if verdict == "FAIL": failed.append(c.__name__)
             elif verdict == "INCONCLUSIVE": vague.append(c.__name__)
+            await V.close_leftovers()   # a page left running WebGL would slow every timing after it
         await b.close()
     if failed: print(f"BUDGET CHECKS FAILED: {', '.join(failed)}" + (f" (inconclusive under load: {', '.join(vague)})" if vague else "")); return 1
     if vague: print(f"BUDGET CHECKS INCONCLUSIVE under load: {', '.join(vague)} (the rest passed)"); return 2

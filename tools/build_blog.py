@@ -542,7 +542,7 @@ def chrome():
 # each post's with its own plate (the post's first svg.bp-art), not the globe. The book has one leaf per post, filed in
 # its three collections (library_svg), so the alt says "one leaf for each post" (system's draft: "each collection")
 # rooms run (17 Dec 2026): the index's card is cut from the reading room's still at the head of the page (build_og.py)
-CARD_PIC = {"index": "Beside it, a picture of the reading room: the last plates on their brass stands and the lit green door at the end of the hall. Schematic, illustrative.", "post": "Beside it, the post’s engraved plate."}
+CARD_PIC = {"index": "Beside it, the two posts of the Operational Boundary Series as printed covers on a brass ledge, the reading hall behind them. Schematic, illustrative.", "post": "Beside it, the post’s engraved plate."}
 def card_alt(h1, pic):
     t = re.sub(r"\s+", " ", h1.replace(" ", " ")).strip()
     return t + ("" if t[-1:] in ".?!" else ".") + " " + CARD_PIC[pic]  # a title without closing punctuation still ends its sentence
@@ -558,17 +558,15 @@ def sets_italic(article):
 # award budgets: the scripts start after the first paint (system's afterpaint.js: site.js at the paint, then the rest on
 # oxa:loaded), as Lifecycles, Trust and Research do. As defer tags their download and evaluation were counted into
 # Lighthouse's simulated first paint. Without JavaScript nothing changes; with it the first screen is the same
-# rooms (17 Dec 2026): the head of the index and of a post carries a still of the Research room (the same building):
-# the picture's layer, the line that says what it is, and the control for the little motion room-research-load.js
-# gives it where WebGL runs. A still is placed only if its file exists (tools/room_research_stills.py makes them)
-def rr_art(big="plate-1600", small="plate-780", size=(1600, 800), cls=""):
-    d = ROOT / "assets" / "room-research"
-    if not (d / (big + ".webp")).exists(): return ""
-    return (f'<div class="rr-art{cls}" data-rr data-rr-root="{PFX}" aria-hidden="true"><picture><source media="(max-width: 960px)" srcset="{PFX}assets/room-research/{small}.webp" width="780" height="{1280 if small.startswith("door") else 1688}">'
-            f'<img src="{PFX}assets/room-research/{big}.webp" alt="" width="{size[0]}" height="{size[1]}" decoding="async" fetchpriority="low"></picture><canvas class="rr-air"></canvas></div>'
-            f'<div class="rr-foot rr-foot--art"><span class="rr-sch">Schematic · Illustrative</span><button class="rr-motion" type="button" hidden>Pause motion</button></div>')
+# the head of the index and of a post: a still of the hall Research stands in (tools/room_research_stills.py makes it). It
+# carries no words, no figure and no motion of its own, so it needs no line and no control; it is placed if its file exists
+def rr_art():
+    if not (ROOT / "assets" / "room-research" / "hall-1600.webp").exists(): return ""
+    return (f'<div class="rr-art" aria-hidden="true"><picture><source media="(max-width: 960px)" srcset="{PFX}assets/room-research/hall-780.webp" width="780" height="1688">'
+            f'<img src="{PFX}assets/room-research/hall-1600.webp" alt="" width="1600" height="900" decoding="async" fetchpriority="low"></picture></div>')
+# the bar marks Research and the footer marks Blog: the crumb over the title says how the two belong together
+CRUMB = f'<a href="{PFX}research.html">Research</a><i aria-hidden="true">/</i><a href="index.html">Blog</a>'
 def after_paint(scripts):
-    scripts = tuple(scripts) + ("room-research-load.js",)
     return f'  <script src="{PFX}assets/js/afterpaint.js" defer data-after-paint="{" ".join(PFX + "assets/js/" + n for n in scripts)}"></script>'
 # turn.js (18 Dec 2026), the first deferred script, render-blocking: the page turn's opt-in is in force before the first frame
 def head(url, title, desc, kind="article", extra="", h1="", links="", pic="post", italic=False):
@@ -778,22 +776,26 @@ for n, (k, label, lede) in enumerate(COLLECTIONS, 1):
             ("agents-decide-code-executes.html", "2026-11-18", "Nov 18", "Agents Decide, Code Executes",
              '<svg class="bp-art vt-src" viewBox="0 0 800 450" fill="none" focusable="false" aria-hidden="true"><path class="pr" d="M80 250l640 0M80 266l640 0M80 250l0 16M720 250l0 16"/><path class="po" d="M146 120l76 0M254 120l76 0M362 120l76 0M470 120l76 0M578 120l76 0"/><circle class="po" cx="130" cy="120" r="16"/><circle class="po" cx="238" cy="120" r="16"/><circle class="po" cx="346" cy="120" r="16"/><circle class="po" cx="454" cy="120" r="16"/><circle class="po" cx="562" cy="120" r="16"/><circle class="po" cx="670" cy="120" r="16"/><path class="pd" d="M130 136l0 92M238 136l0 92M346 136l0 92M454 136l0 92"/><path class="pa" d="M116 316l28 0 0 28-28 0zM224 316l28 0 0 28-28 0zM332 316l28 0 0 28-28 0zM440 316l28 0 0 28-28 0zM548 316l28 0 0 28-28 0zM656 316l28 0 0 28-28 0z"/><path class="pc" d="M144 330l80 0M252 330l80 0M360 330l80 0M468 330l80 0M576 330l80 0"/><g class="pk"><circle cx="130" cy="120" r="4.4"/><circle cx="238" cy="120" r="4.4"/><circle cx="346" cy="120" r="4.4"/><circle cx="454" cy="120" r="4.4"/><circle cx="562" cy="120" r="4.4"/><circle cx="670" cy="120" r="4.4"/></g><path class="pg dm dm--line" d="M562 136l0 180" pathLength="1"/><g class="pq"><circle cx="562" cy="120" r="4.8"/><circle cx="562" cy="330" r="4.8"/></g></svg>'),
         ]
-        by = byline_link(by_col[k][0]["author"])
-        cards = "\n".join(f'''            <li><a class="series-card blog-card" href="{h}">
-              <span class="sr-date"><time datetime="{d}">{dd}</time></span><div class="blog-thumb blog-plate" data-draw aria-hidden="true">{svg}</div>
-              <h3>{t}</h3>
-            </a></li>''' for h, d, dd, t, svg in NEW_2026)
-        shead = f'''        <div class="blog-head ch-head" data-reveal><h2 class="display-2 ch-title">{serif("The Operational Boundary Series.")}</h2><p class="blog-by">{by}<span>2026</span></p></div>
-        <div class="blog-2026">
-          <div class="blog-ai">
-          <div class="blog-series">
-            <ol class="series-rail" role="list" aria-label="The Operational Boundary Series, 2026" data-reveal>
+        # quality round (22 Dec 2026): these two stood as two large, near-identical drawings under a first screen that
+        # named no post at all. They are the newest and the first to read, so they stand in the first screen (HERO_NEW,
+        # below) and the collection opens on the Gen-AI series. Kind, date and byline are each post's own, from its source
+        def sheet(h, d, t, svg):
+            m = re.search(r'<p class="post-byline"[^>]*><a[^>]*>(.*?)</a><span><time[^>]*>(.*?)</time></span><span>(.*?)</span></p>', read(HAND_DIR / h), re.S)
+            assert m, (h, "no byline to read")
+            by, when, what = m.groups(); by = by.replace("4&nbsp;co-authors", '<span class="nowrap">4&nbsp;co-authors</span>')
+            return f'''            <li><a class="rs-sheet blog-card" href="{h}">
+              <span class="rs-sheet-k"><span>{what[0].upper() + what[1:]}</span><time datetime="{d}">{when}</time></span>
+              <h3 class="rs-sheet-h">{t}</h3>
+              <span class="blog-thumb blog-plate" aria-hidden="true">{svg}</span>
+              <span class="rs-sheet-m"><span>{by}</span></span>
+            </a></li>'''
+        cards = "\n".join(sheet(h, d, t, svg) for h, d, _, t, svg in reversed(NEW_2026))
+        HERO_NEW = f'''<div class="blog-new" data-reveal style="--d:160ms">
+          <h2 class="blog-new-h">{serif("The Operational Boundary Series")}<span>Newest, November 2026</span></h2>
+          <ol class="blog-shelf" role="list">
 {cards}
-            </ol>
-          </div>
-          </div>
-        </div>
-''' + shead
+          </ol>
+        </div>'''
     if k == "economics":
         # v2x lab (blog-editorial): eight cards carried one mark eight times (r1-art M6, r1-mobile 9). The collection
         # is set as a register, the way Research lists its notes, beside its plate, shown once.
@@ -904,8 +906,12 @@ LIBRARY = f'''<figure class="lib-plate">
 # stops after the skip link and the bar. They replace the plate's lettering, so each name is on the page once there.
 # Under the H1, not the plate: the plate files Markets left, AI & agents at the spine, Economics right; a row in the
 # page's order under it would put each name under another bundle. Hovering or focusing a name lights its bundle (CSS)
+def idx_size(k):   # what stands behind each name: how many, and from when
+    if k == "videos": return f"{len(VIDEOS)} short films"
+    n = len(by_col[k]) + (len(HAND) if k == "ai" else 0)
+    return f'{n} posts, {span(by_col[k][-1]["dt"].year, max([by_col[k][0]["dt"].year] + (HAND_YEARS if k == "ai" else [])))}'
 HERO_INDEX = (f'<nav class="blog-idx" aria-label="Collections" data-reveal style="--d:120ms">'
-              + "".join(f'<a href="#{k}">{esc(SHORT[k])}{ARROW}</a>' for k in SECTION_KEYS) + "</nav>")
+              + "".join(f'<a href="#{k}"><b>{esc(SHORT[k])}{ARROW}</b><span>{idx_size(k)}</span></a>' for k in SECTION_KEYS) + "</nav>")
 desc = f"The OpenEXA blog: {TOTAL} posts from {years[0]} to {years[-1]} on AI agents in finance, financial markets research and market structure."
 blog_ld = ld(dict(BLOG_LD, description=desc, inLanguage="en", publisher=ORG, blogPost=[
     {"@type": "BlogPosting", "headline": h["title"], "url": BASE + h["slug"] + ".html", "datePublished": h["date"], "author": person(h["author"])}
@@ -919,15 +925,17 @@ page = head(BASE, "Blog — OpenEXA", desc, "website", f"  {blog_ld}\n", h1=" ".
 
 {nav}
   <main id="main">
-    <!-- rooms (17 Dec 2026): the hero stands in the Research room's far end (a still; the book the hero carried gave
-         its place to it, as on Research); the collections' links under the H1 are the way in, as before -->
-    <section class="page-hero page-hero--dark is-dark grain blog-hero blog-hero--room">
-      {rr_art("door-1600", "door-780", cls=" rr-art--door")}
+    <!-- the first screen helps a reader pick: the two newest posts, named, on a ledge in Research's hall, and the four
+         collections with their size and years -->
+    <section class="page-hero page-hero--dark is-dark blog-hero">
+      {rr_art()}
       <div class="container blog-hero-grid">
         <div class="blog-hero-copy">
+          <p class="post-crumb" data-reveal><a href="{PFX}research.html">Research</a><i aria-hidden="true">/</i><span>Blog</span></p>
           <h1 class="display-1 blog-h1" data-reveal>{esc(bind(INDEX_H1[0].replace(" ", chr(0xA0)) + " " + INDEX_H1[1]))}</h1>
           {HERO_INDEX}
         </div>
+        {HERO_NEW}
       </div>
     </section>
 
@@ -960,8 +968,8 @@ write(OUT / "index.html", page)
 def hand_room(html):
     for old, new in (
         ('  <link rel="stylesheet" href="../assets/css/blog.css">\n', '  <link rel="stylesheet" href="../assets/css/blog.css">\n  <link rel="stylesheet" href="../assets/css/room-research.css">\n  <script src="../assets/js/turn.js" defer blocking="render"></script>\n'),
-        ('<section class="page-hero page-hero--dark is-dark grain article-hero blog-post-hero">\n', '<section class="page-hero page-hero--dark is-dark grain article-hero blog-post-hero">\n      ' + rr_art("post-1600", "plate-780", (1600, 600)) + '\n'),
-        ('data-after-paint="../assets/js/site.js"', 'data-after-paint="../assets/js/site.js ../assets/js/room-research-load.js"')):
+        ('<section class="page-hero page-hero--dark is-dark grain article-hero blog-post-hero">\n', '<section class="page-hero page-hero--dark is-dark grain article-hero blog-post-hero">\n      ' + rr_art() + '\n'),
+        ('<p class="post-crumb" data-reveal><a href="index.html">Blog</a>', f'<p class="post-crumb" data-reveal>{CRUMB}')):
         assert html.count(old) == 1, old
         html = html.replace(old, new)
     return html
@@ -1027,7 +1035,13 @@ def drawn(article):
     keeps the post's own caption. data-draw: the figure's one green element draws as it arrives (site.js, site.css .dm)"""
     def one(m):
         inner = genai_figure(m.group(1), m.group(2))
-        return f'<figure class="bp-fig"{" data-draw" if " dm" in inner else ""}>{inner}{m.group(3) or ""}</figure>'
+        cap = m.group(3) or ""
+        # 18 Dec 2026: the two stage diagrams are drawings of an idea and say so; the two bar charts
+        # plot published figures and name their source, so they carry no stamp
+        if 'class="bpc' not in inner:
+            st = f' <span class="fc-h">{ILLUSTRATIVE}</span>'
+            cap = cap.replace("</figcaption>", st + "</figcaption>") if cap else f"<figcaption>{st.strip()}</figcaption>"
+        return f'<figure class="bp-fig"{" data-draw" if " dm" in inner else ""}>{inner}{cap}</figure>'
     return DRAWN_FIG.sub(one, article)
 for p in order:
     if p["stub"]: continue
@@ -1112,10 +1126,10 @@ for p in order:
 {nav}
   <main id="main">
     <section class="page-hero page-hero--dark is-dark grain article-hero blog-post-hero">
-      {rr_art("post-1600", "plate-780", (1600, 600))}
+      {rr_art()}
       <div class="container post-hero">
         <div class="post-hero-copy">
-          <p class="post-crumb" data-reveal><a href="index.html">Blog</a>{crumb}</p>
+          <p class="post-crumb" data-reveal>{CRUMB}{crumb}</p>
           <h1 class="display-2 article-title blog-title" data-reveal>{post_title(p["title"])}</h1>
           <p class="post-byline" data-reveal>{byline}<span><time datetime="{iso(p)}">{fmt(p["dt"])}</time></span><span>{p["minutes"]}&nbsp;min read</span></p>
         </div>

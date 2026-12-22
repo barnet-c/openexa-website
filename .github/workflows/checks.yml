@@ -10,6 +10,7 @@ name: Checks
 # (verify_v9.py --shards).
 # 17 Dec 2026: the Home room's scroll, controls, stills, rendering and fit share the drawing shard.
 # The home shard checks first paint and the fallback when the room module is unavailable.
+# 18 Dec 2026: it also reads every main page's phone first screen with letters as wide as this runner sets them (wide_letters).
 # v2x (30 Oct): the static job also runs the placeholder check and probes routes, redirects and the security headers
 # against tools/serve.py (Azure's config applied), so a header or redirect regression fails without a browser.
 # To reproduce a shard on a PC, under CI's conditions (software GL, a slow CPU):
@@ -65,7 +66,7 @@ jobs:
           for i in $(seq 1 20); do curl -fs http://127.0.0.1:8125/ > /dev/null && break; sleep 0.5; done
           python tools/probe_routes.py http://127.0.0.1:8125
           python tools/verify_redirects.py http://127.0.0.1:8125
-      - name: Every verify_v9 check sits in exactly one browser shard
+      - name: Every verify_v9 check sits in exactly one browser shard, and the check file defines no name twice
         run: python tools/verify_v9.py --shards .github/workflows/checks.yml
 
   browser:
@@ -77,23 +78,27 @@ jobs:
       matrix:
         include:
           - shard: pages
-            only: pages,no_js,no_webgl,faux_bold,tables_phone,reflow_400,print_home,lede_line_ends,home_standins,ui_weight
+            only: pages,no_js,no_webgl,faux_bold,tables_phone,reflow_400,print_home,lede_line_ends,home_standins,ui_weight,cost_sum
           - shard: home
-            only: home,interior,resolution,phone,reduced_motion,home_first_paint,proof_entrance,room_network
+            only: home,interior,resolution,phone,reduced_motion,home_first_paint,proof_entrance,room_network,wide_letters
           - shard: drawing
-            only: room_steps,room_controls,room_reduced,room_canvas,room_fit,home_no_hscroll
+            only: room_steps,room_order,room_controls,room_reduced,room_canvas,room_fit,home_no_hscroll
           - shard: swarm
             only: swarm_rate,swarm_trace_to_ledger,platform_trace,platform_lab,lab_hold,lab_act,pipeline_once,halt_toggle,lab_copy
           - shard: ledger
-            only: ledger_height,ledger_wheel,ledger_time,counters,nav_handoff,chain_keys,chain_contrast
+            only: ledger_height,ledger_keys,ledger_wheel,ledger_time,counters,nav_handoff,chain_keys,chain_contrast,note_parts
           - shard: nav
             only: nav_readout,jump_touch,label_in_name,forced_focus,lab_gate_labels,disclosures,deep_links,tab_walk,pill_focus,nav_h_px,readout_end,footer_end,close_step,footer_phone,close_loop
           - shard: plates
-            only: draw_rest,crisp_4k,zoom_wide,market_draw_once,first_screen_sizes,page_type_sizes,research_strip,section_links
+            only: draw_rest,crisp_4k,zoom_wide,market_draw_once,first_screen_sizes,page_type_sizes,research_rows,section_links
           - shard: scenes
-            only: scenes,vt_fig,scroll_scenes,stack_scene,plate_scenes,lc_hero_once,page_turn
+            only: scenes,vt_fig,scroll_scenes,stack_scene,plate_scenes,lc_hero_once,lc_settles,page_turn
           - shard: desk-pages
             only: desk,desk_warm_start,desk_phone_follow,desk_say,lifecycle_lane_home,lifecycle_lane_steps,access,company,blog,platform_spec,grid_slab,trust_tamper,desk_order
+          - shard: rooms
+            only: room_scripts,room_first_frame,room_models,room_probe,room_deadline,room_reading,room_says,session_limit,layers_by_name
+          - shard: room-exits
+            only: room_exit,room_turned_early,room_below,room_refusal,room_boundary,room_pause,room_compiling
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5

@@ -246,17 +246,38 @@
   const secs = () => [...document.querySelectorAll('main > section[id]')];
   const hold = (on) => { for (const c of secs()) { if (c.id === at[0]) break; c.style.overflowAnchor = on ? 'none' : ''; } };
   const land = () => { const e = document.getElementById(at[0]); if (e && !moved) scrollTo({ top: e.getBoundingClientRect().top + scrollY + at[1], behavior: 'instant' }); };
+  // The chapters named in data-late-for are laid out by the late style sheets (data-late-css: the chain, the cost index)
+  // and stand 166 to 210 px shorter without them. On a reload or Back those sheets come in a frame or more after the
+  // first paint: the chapter was drawn short, then grew, and everything under it moved (a layout shift of 0.05 to 0.25,
+  // measured 18 Dec 2026). So the place is kept together with the height of each such chapter near the reader, and on
+  // the way back the chapter keeps that height, its content out of the layout (display: none: content laid out and
+  // then moved counts as a shift even where it was never seen), until the sheets are in (two seconds at most): nothing
+  // moves when they land. The instruments' scripts start after that. A first visit is untouched.
+  const lateFor = ((me && me.getAttribute('data-late-for')) || '').split(/\s+/).filter(Boolean);
+  const near = () => { const o = {}; lateFor.forEach(id => { const e = document.getElementById(id), r = e && e.getBoundingClientRect(); if (r && r.bottom > -1.5 * innerHeight && r.top < 2.5 * innerHeight) o[id] = Math.round(r.height * 100) / 100; }); return o; };
+  let kept = null;                                                  // what waits for the late sheets, while chapters are kept
+  const keep = (hs) => {
+    const els = lateFor.map(id => document.getElementById(id)).filter(e => e && hs && hs[e.id] > 0);
+    const sheets = [...document.querySelectorAll('link[rel="stylesheet"]')].filter(l => !l.sheet);
+    if (!els.length || !sheets.length) return;                      // nothing to keep, or the sheets are in already
+    els.forEach(e => { e.style.height = hs[e.id] + 'px'; for (const c of e.children) c.style.setProperty('display', 'none', 'important'); });
+    kept = [];
+    let n = sheets.length;
+    const free = () => { if (!kept) return; const run = kept; kept = null; els.forEach(e => { e.style.height = ''; for (const c of e.children) c.style.removeProperty('display'); }); run.forEach(f => f()); };
+    sheets.forEach(l => { const one = () => { if (!--n) free(); }; l.addEventListener('load', one); l.addEventListener('error', one); });
+    setTimeout(free, 2000);
+  };
   try {
     at = back && JSON.parse(sessionStorage.getItem(K));
     let place = null, pt = 0;
     addEventListener('scroll', () => { clearTimeout(pt); pt = setTimeout(() => { const e = secs().filter(c => c.getBoundingClientRect().top < innerHeight / 3).pop(); place = e ? [e.id, -Math.round(e.getBoundingClientRect().top)] : null; }, 300); }, { passive: true });
     addEventListener('pagehide', () => {
-      sessionStorage.setItem(K, JSON.stringify(place));
+      sessionStorage.setItem(K, JSON.stringify(place && place.concat([near()])));
       if (place) H.scrollRestoration = 'manual';
     });
     addEventListener('pageshow', e => { if (e.persisted) H.scrollRestoration = 'auto'; });
   } catch (e) { }
-  if (at) { ['wheel', 'touchstart', 'keydown'].forEach(t => addEventListener(t, () => { moved = 1; }, { once: true, passive: true })); hold(1); requestAnimationFrame(land); }
+  if (at) { ['wheel', 'touchstart', 'keydown'].forEach(t => addEventListener(t, () => { moved = 1; }, { once: true, passive: true })); hold(1); keep(at[2]); requestAnimationFrame(land); }
   const rest = () => { if (later) return; later = true; spread(list.filter(src => !FIRST.test(src))); };
   const lifted = () => {
     const l = document.querySelector('.loader'), up = () => !l.isConnected || l.classList.contains('is-done');
@@ -267,7 +288,8 @@
   const start = () => {
     if (started) return;
     started = true;
-    add(list.filter(src => later || FIRST.test(src)), at ? () => requestAnimationFrame(() => { land(); hold(0); H.scrollRestoration = 'auto'; }) : null);
+    const go = () => add(list.filter(src => later || FIRST.test(src)), at ? () => requestAnimationFrame(() => { land(); hold(0); H.scrollRestoration = 'auto'; }) : null);
+    if (kept) kept.push(go); else go();
     if (root.classList.contains('is-loaded')) lifted();
     else document.addEventListener('oxa:loaded', lifted, { once: true });
     setTimeout(rest, 2500);

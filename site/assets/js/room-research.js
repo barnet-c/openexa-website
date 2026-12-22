@@ -28,8 +28,8 @@ const sT = Math.sin(TILT), cT = Math.cos(TILT), sH = Math.sin(TH), cH = Math.cos
 const RIGHT = new THREE.Vector3(cH, 0, -sH), UPP = new THREE.Vector3(-sT * sH, cT, -sT * cH), NRM = new THREE.Vector3(cT * sH, sT, cT * cH);
 const BAND = 0.27;                       // the top of a plate carries its number and title; the figure stands under it
 const VIEWS = {                          // fixed pictures: [position, target, field of view, where the lens looks (0-1)]
-  hero: [[4.2, 1.62, 16.0], [-1.3, 1.42, -13.5], 21, [0.7, 0.5]],
-  heroP: [[4.4, 1.7, 13.0], [0.3, 1.5, -12.0], 31, [0.5, 0.64]],     // phones lead with their words, as the Home does: the hall stands under them
+  hero: [[4.4, 1.9, 13.0], [-1.3, 1.5, -13.5], 25, [0.86, 0.5]],     // the paper's cover stands before the row (research.html): the boards run away behind it
+  heroP: [[4.4, 1.9, 13.0], [-1.3, 1.5, -13.5], 34, [0.98, 0.62]],     // phones lead with their words: the hall's lamps stand round the paper
   walk: [[3.3, 1.9, 6.6], [0.2, 1.45, -4.0], 34, [0.5, 0.4]],
   // the way out: past the last plates to the far end, the rail in the floor leading to the one green door (the
   // picture the page's next section rises over; the lens looks high, the section takes the frame from below)
@@ -37,25 +37,36 @@ const VIEWS = {                          // fixed pictures: [position, target, f
   leave: [[3.0, 1.5, -24.6], [1.1, 1.5, -40.0], 30, [0.66, 0.33]],
   leaveP: [[3.0, 1.4, -19.0], [1.3, 1.7, -40.0], 40, [0.84, 0.3]],     // the door at the right edge, clear of the list's words
 };
-const api0 = {};
 
 const FOG = /* glsl */`uniform vec3 uFogC; uniform vec2 uFogNF; float fogF(float d){ float u = clamp((d - uFogNF.x) / (uFogNF.y - uFogNF.x), 0.0, 1.0); return 1.0 - (1.0 - u) * (1.0 - u); }`;
 const HASH = /* glsl */`float h11(float n){ return fract(sin(n * 127.1 + 311.7) * 43758.5453); }`;
 // the quiet space the words stand in: light under the text column stands down (in the scene, before the lens)
 const QUIET = /* glsl */`uniform vec4 uQuiet; uniform vec2 uView; float quiet(){ vec2 n = gl_FragCoord.xy / uView * 2.0 - 1.0; return 1.0 - uQuiet.z * (1.0 - smoothstep(uQuiet.x, uQuiet.y, n.x)) - uQuiet.w; }`;
 
-const off = () => { if (!host) return; host.classList.add('is-off'); host.classList.remove('is-live', 'is-on', 'is-plate'); const p = host.querySelector('.rs-plate'); if (p) { p.style.transform = ''; p.style.opacity = ''; p.style.visibility = ''; } };
+// the one way out, and it is final: the page is the ordinary one again (the plate back in its place) and the room's
+// loop, listeners and graphics context end (stop)
+let gone = false, stop = null;
+const off = () => { if (!host || gone) return; gone = true; host.classList.add('is-off'); host.classList.remove('is-live', 'is-on', 'is-plate'); const p = host.querySelector('.rs-plate'); if (p) { p.style.transform = ''; p.style.opacity = ''; p.style.visibility = ''; } if (stop) stop(); stop = null; };
 if (host) setTimeout(() => { boot().catch(off); }, 0);
 
 async function boot() {
+  if (host.classList.contains('is-off')) return;   // the loader already gave the page back
+  const api0 = {};   // keep the hooks and the scene they close over local to the lifetime of this room
   let sliceT = performance.now();
   const slice = async () => { if (performance.now() - sliceT > 5) { await new Promise((r) => setTimeout(r, 0)); sliceT = performance.now(); } };
   const stage = host.querySelector('.rr-stage'), canvas = host.querySelector('.rr-cv');
   if (!stage || !canvas) return off();
   let renderer;
   try { renderer = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: false, powerPreference: 'high-performance', stencil: false }); } catch (e) { return off(); }
+  // The deadline can fall in a build slice, with the models on the wire, or while three.js waits for its programs (warm).
+  // Losing the context ends that wait; only then may the renderer forget the programs three.js asks about.
+  const ac = new AbortController();
+  let warm;
+  const dispose = () => { const end = () => renderer.dispose(); ac.abort(); renderer.forceContextLoss(); Promise.resolve(warm).then(end, end); };
+  stop = dispose;
+  host.addEventListener('room:off', off, { signal: ac.signal });
   renderer.debug.checkShaderErrors = !!window.__rrDebug;
-  await slice();
+  await slice(); if (gone) return;
   const mqReduce = matchMedia('(prefers-reduced-motion: reduce)');
   const mqWide = matchMedia('(min-width: 1024px) and (min-height: 600px) and (min-aspect-ratio: 5/4)');   // room-research.css: the figure lies on its plate
   const mqNarrow = matchMedia('(max-width: 760px), (orientation: portrait) and (max-width: 1100px)');
@@ -77,7 +88,8 @@ async function boot() {
   };
   const GREEN = lin(C.green), HOT = lin(C.hot), AGENT = lin(C.agent), PAPER = lin(C.paper), LAMPC = lin(C.lamp);
   const u = (o) => Object.assign({}, G, o);
-  let dirty = true;
+  let dirty = true, rouse = () => {};
+  const ask = () => { dirty = true; rouse(); };   // the picture has changed: a frame is owed
   const asset = (p) => new URL(p, import.meta.url);
 
   // ---------------------------------------------------------------- the floor: wet black, a grid that shows only where light falls
@@ -117,7 +129,7 @@ async function boot() {
         float ndv = clamp(normalize(uCam - vW).y, 0.0, 1.0);
         float a = mix(0.86, 0.5, pow(1.0 - ndv, 2.2));                                                       // what is under the floor is its mirror image
         float f = fogF(d);
-        gl_FragColor = vec4(mix(col, uFogC, f), mix(a, 1.0, f));
+        gl_FragColor = vec4(clamp(mix(col, uFogC, f), 0.0, 8.0), clamp(mix(a, 1.0, f), 0.0, 1.0));     // at the horizon the slopes run out of numbers: unheld, the bloom made a white flare of it in the far door
       }`,
   }));
   floor.rotation.x = -Math.PI / 2; floor.renderOrder = 1; scene.add(floor);
@@ -152,7 +164,7 @@ async function boot() {
   let dust = null;
   const pointsPair = (geo, body, uni, order, mirror = true) => (mirror ? [0, 1] : [0]).map((m) => {
     const mat = new THREE.ShaderMaterial({ uniforms: u(Object.assign({ uMirror: { value: m }, uK: { value: 1 } }, uni)), vertexShader: pointsVS(body), fragmentShader: pointsFS, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true });
-    const pts = new THREE.Points(geo, mat); pts.frustumCulled = false; pts.renderOrder = order; scene.add(pts); return pts;
+    const pts = new THREE.Points(geo, mat); pts.frustumCulled = false; pts.renderOrder = order; pts.userData.row = true; scene.add(pts); return pts;
   });
   {
     const rnd = rng(808), step = 0.6, NX = phone ? 34 : 56, NZ = 96, keep = phone ? 0.7 : 1, A = [];
@@ -177,7 +189,7 @@ async function boot() {
         float tw = 0.8 + 0.2 * sin(uTime * aSeed.z * 1.7 + aSeed.y * 3.1);
         float wave = exp(-pow((length(p.xz - vec2(${XD.toFixed(1)}, ${ZE.toFixed(1)})) - mod(uTime * 7.0, 150.0)) / 5.0, 2.0));   // a breath that leaves the door and crosses the ranks
         vec3 c = mix(uCol, vec3(1.0, 0.93, 0.8), step(0.93, aSeed.w) * 0.6);
-        finish(p, 0.19, aSeed.x * tw * 0.62 * (1.0 + wave * 0.8), c);
+        finish(p, 0.19, aSeed.x * tw * 0.3 * (1.0 + wave * 0.8), c);
       }`, { uCol: { value: AGENT } }, 4);
     api0.agents = NA;
   }
@@ -229,14 +241,15 @@ async function boot() {
       }`,
   });
   const PADT = 16 / 1024;                                         // tools/blender/works_atlas.py: each tile keeps a border
-  const bin = (url) => fetch(url).then((r) => r.ok ? r.arrayBuffer() : Promise.reject());
+  const bin = (url) => fetch(url, { signal: ac.signal }).then((r) => r.ok ? r.arrayBuffer() : Promise.reject());
   const unit = (name, tile, mats, gain) => bin(asset('../world/' + name + '.bin')).then((buf) => {
+    if (gone) return;
     const f = new Float32Array(buf), n = f[0], pos = new Float32Array(n * 3), uv = new Float32Array(n * 2), mt = new Float32Array(n);
     for (let i = 0; i < n; i++) { const o = 1 + i * 6; pos.set([f[o], f[o + 1], f[o + 2]], i * 3); uv.set([(tile[0] + PADT + f[o + 3] * (1 - 2 * PADT)) / 2, (tile[1] + PADT + f[o + 4] * (1 - 2 * PADT)) / 2], i * 2); mt[i] = f[o + 5]; }
     const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); geo.setAttribute('aMat', new THREE.BufferAttribute(mt, 1)); geo.computeVertexNormals();
     const a = new THREE.InstancedMesh(geo, worksMat(1, gain), mats.length), b = new THREE.InstancedMesh(geo, worksMat(-1, gain), mats.length);
-    mats.forEach((m, i) => a.setMatrixAt(i, m)); b.instanceMatrix = a.instanceMatrix; b.scale.y = -1; a.frustumCulled = b.frustumCulled = false; scene.add(a, b); dirty = true;
-  }).catch(() => {});
+    mats.forEach((m, i) => a.setMatrixAt(i, m)); b.instanceMatrix = a.instanceMatrix; b.scale.y = -1; a.frustumCulled = b.frustumCulled = false; scene.add(a, b); ask();
+  }).catch(off);                                                   // a part of the hall that does not arrive: no room, the page keeps its still
   const T4 = (x, z, ry = 0) => new THREE.Matrix4().makeRotationY(ry).setPosition(x, 0, z);
   const units = [];
   {
@@ -246,7 +259,7 @@ async function boot() {
     units.push(unit('portal', [0, 0], [T4(XD, ZE)], 2.991 * E), unit('solid', [1, 0], bays, 0.3094 * E), unit('wing', [0, 1], wings, 0.6952));
   }
   const texLoader = new THREE.TextureLoader();
-  const loadTex = (url, done) => texLoader.load(url.href, (t) => { t.colorSpace = THREE.SRGBColorSpace; done(t); dirty = true; });
+  const loadTex = (url, done) => texLoader.load(url.href, (t) => { t.colorSpace = THREE.SRGBColorSpace; done(t); ask(); });
   loadTex(asset(phone ? '../world/works-lm-1k.webp' : '../world/works-lm.webp'), (t) => { t.anisotropy = 4; worksU.tLM.value = t; worksU.uHas.value = 1; });
   await slice();
 
@@ -280,14 +293,15 @@ async function boot() {
   const standM = (i, sx = 1) => new THREE.Matrix4().makeRotationY(TH).multiply(new THREE.Matrix4().makeScale(sx, 1, 1)).setPosition(0, 0, -i * STEP);
   let standMesh = null;
   units.push(bin(asset('../room-research/stand.bin')).then((buf) => {
+    if (gone) return;
     const f = new Float32Array(buf), n = f[0], pos = new Float32Array(n * 3), uv = new Float32Array(n * 2), mt = new Float32Array(n);
     for (let i = 0; i < n; i++) { const o = 1 + i * 6; pos.set([f[o], f[o + 1], f[o + 2]], i * 3); uv.set([f[o + 3], f[o + 4]], i * 2); mt[i] = f[o + 5]; }
     const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); geo.setAttribute('aMat', new THREE.BufferAttribute(mt, 1)); geo.computeVertexNormals();
     geo.setAttribute('aOn', aOn);
     const a = new THREE.InstancedMesh(geo, standMat(1), N), b = new THREE.InstancedMesh(geo, standMat(-1), N);
     for (let i = 0; i < N; i++) a.setMatrixAt(i, standM(i));
-    b.instanceMatrix = a.instanceMatrix; b.scale.y = -1; a.frustumCulled = b.frustumCulled = false; scene.add(a, b); standMesh = a; dirty = true;
-  }));
+    b.instanceMatrix = a.instanceMatrix; b.scale.y = -1; a.frustumCulled = b.frustumCulled = false; a.userData.row = b.userData.row = true; scene.add(a, b); standMesh = a; ask();
+  }).catch(off));
   loadTex(asset(phone ? '../room-research/stand-lm-512.webp' : '../room-research/stand-lm.webp'), (t) => { t.anisotropy = 4; standU.tLM.value = t; standU.uHas.value = 1; });
   loadTex(asset('../room-research/pool.webp'), (t) => { t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; floorU.tPool.value = t; floorU.uPool.value = 1.5; });
   await slice();
@@ -300,7 +314,7 @@ async function boot() {
     const geo = new THREE.BoxGeometry(1, 1, 1), col = new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4); geo.setAttribute('aCol', col);
     const mk = (mir) => new THREE.ShaderMaterial({ uniforms: u({ uMir: { value: mir } }), vertexShader: boxVS, fragmentShader: boxFS, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, forceSinglePass: true });
     const a = new THREE.InstancedMesh(geo, mk(1), n), b = new THREE.InstancedMesh(geo, mk(-1), n);
-    b.instanceMatrix = a.instanceMatrix; b.scale.y = -1; a.frustumCulled = b.frustumCulled = false; a.renderOrder = b.renderOrder = 3; scene.add(a); if (mirror) scene.add(b);
+    b.instanceMatrix = a.instanceMatrix; b.scale.y = -1; a.frustumCulled = b.frustumCulled = false; a.renderOrder = b.renderOrder = 3; a.userData.row = b.userData.row = true; scene.add(a); if (mirror) scene.add(b);
     const tmpM = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), p = new THREE.Vector3(), s = new THREE.Vector3();
     return {
       put(i, x, y, z, sx, sy, sz, ry = 0) { e.set(0, ry, 0); q.setFromEuler(e); tmpM.compose(p.set(x, y, z), q, s.set(sx, sy, sz)); a.setMatrixAt(i, tmpM); },
@@ -311,12 +325,12 @@ async function boot() {
   const LX = 0.62 * sH, LZ = 0.62 * cH;                           // a lamp stands 62 cm in front of its plate
   const lamps = boxes(N * 2, false), marks = boxes(N, false), door = boxes(4);   // the lamps' mouths keep no image in the floor: small bright dashes among the words
   for (let i = 0; i < N; i++) { lamps.put(N + i, LX, 5.6, LZ - i * STEP, 0.008, 4.8, 0.008); lamps.tint(N + i, LAMPC, 0.06); }
-  { const jg = lin('#2FA873'); [-1, 1].forEach((sd, k) => { door.put(k, XD + sd * 0.372, 1.23, ZE, 0.012, 2.26, 0.84); door.tint(k, jg, 0.34); }); door.put(2, XD, 0.03, ZE + 0.62, 0.7, 0.02, 0.04); door.tint(2, HOT, 1.6); door.put(3, XD, 2.6, ZE + 0.6, 0.76, 0.02, 0.02); door.tint(3, GREEN, 1.2); door.done(); }
+  { const jg = lin('#2FA873'); [-1, 1].forEach((sd, k) => { door.put(k, XD + sd * 0.372, 1.23, ZE, 0.012, 2.26, 0.84); door.tint(k, jg, 0.34); }); door.put(2, XD, 0.03, ZE + 0.62, 0.7, 0.02, 0.04); door.tint(2, HOT, 0.7); door.put(3, XD, 2.6, ZE + 0.6, 0.76, 0.02, 0.02); door.tint(3, GREEN, 0.7); door.done(); }
   await slice();
 
   // ---------------------------------------------------------------- what each plate carries: its note's number, its published title, its drawing
   const rows = Array.from(document.querySelectorAll('.posts-list .post[data-figure-target]')).slice(0, N);
-  const stills = {}; { const t = document.getElementById('rr-stills'); if (t && t.content) t.content.querySelectorAll('svg[data-fig]').forEach((s) => { stills[s.dataset.fig] = s; }); }
+  const stills = {}; { const t = document.getElementById('rr-stills'); if (t) t.querySelectorAll('[data-fig]').forEach((s) => { stills[s.dataset.fig] = s; }); }
   const fontsReady = (document.fonts && document.fonts.load) ? Promise.all([document.fonts.load('500 40px "IBM Plex Mono"'), document.fonts.load('400 26px "Newsreader"'), document.fonts.load('400 17px "IBM Plex Sans"')]).catch(() => {}) : Promise.resolve();
   const TW = 512, THh = Math.round(TW * PH / PW);
   const drawStill = (c, svg, x, y, w, h) => {
@@ -382,9 +396,9 @@ async function boot() {
     for (let i = 0; i < N; i++) {
       const tex = plateTex(i), a = new THREE.Mesh(geo, printMat(tex, 1)), b = new THREE.Mesh(geo, printMat(tex, -1));
       a.matrixAutoUpdate = b.matrixAutoUpdate = false; a.matrix.copy(faceM(i)); b.matrix.copy(flip).multiply(faceM(i)); a.matrixWorldNeedsUpdate = b.matrixWorldNeedsUpdate = true;
-      a.frustumCulled = b.frustumCulled = false; a.renderOrder = b.renderOrder = 2; scene.add(a, b); prints[i] = [a, b];
+      a.frustumCulled = b.frustumCulled = false; a.renderOrder = b.renderOrder = 2; a.userData.row = b.userData.row = true; scene.add(a, b); prints[i] = [a, b];
     }
-    dirty = true;
+    ask();
   });
   await slice();
 
@@ -437,7 +451,7 @@ async function boot() {
         vec3 s = texture2D(tStreak, vUv).rgb; c += mix(s, vec3(dot(s, LW)) * vec3(0.86, 1.0, 0.95), 0.35) * uStreak;
         c += dot(b, LW) * vec3(1.0, 0.3, 0.1) * 0.035;                                   // halation
         float sc = (1.0 - smoothstep(uScrim.x, uScrim.y, vUv.x)) * uScrim.z + (1.0 - smoothstep(uScrim.w * 0.35, uScrim.w + 1e-4, 1.0 - vUv.y)) * step(1e-3, uScrim.w) * 0.88;
-        c *= 1.0 - clamp(max(sc, uAll), 0.0, 0.94);                                      // where the words stand, the room is quieter
+        c *= 1.0 - clamp(max(sc, uAll), 0.0, 0.985);                                      // where the words stand, the room is quieter
         c *= 1.0 - 0.78 * smoothstep(1.0 - uTop * 2.4, 1.0 - uTop * 0.7, vUv.y);            // and under the page's own bar
         c *= uExposure * 1.2;
         c *= mix(vec3(0.9, 1.0, 0.965), vec3(1.0), smoothstep(0.02, 0.5, dot(c, LW)));   // the darks lean to the brand's ink green
@@ -473,7 +487,7 @@ async function boot() {
   await slice();
 
   // ---------------------------------------------------------------- the page around the picture
-  const plate = host.querySelector('.rs-plate'), motionBtn = host.querySelector('.rr-motion');
+  const plate = host.querySelector('.rs-plate'), motionBtns = Array.from(host.querySelectorAll('.rr-motion'));
   const cp = new THREE.Vector3(), ct = new THREE.Vector3(), tmp = new THREE.Vector3(), cA = new THREE.Vector3();
   let time = 4.0, last = 0, e = 0, eT = 0, act = 0, actT = 0, paused = false, visible = !document.hidden, onScreen = true, started = false, swapping = false, born = 0;
   let ptrX = 0, ptrY = 0, ptrSX = 0, ptrSY = 0, ptrOn = 0, frames = 0, slow = 0, wide = false, pw = 440, ph = 440, pshow = -1, held = null, heldWords = false, bare = -1, figK = 0, hideK = 0;
@@ -486,7 +500,7 @@ async function boot() {
     host.style.setProperty('--rr-pw', pw + 'px');
     host.classList.toggle('is-plate', wide);
     if (!wide && plate && pshow !== -1) { plate.style.transform = ''; plate.style.opacity = ''; plate.style.visibility = ''; pshow = -1; }
-    dirty = true;
+    ask();
   }
   const Q = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()], S = [[0, 0], [0, 0], [0, 0], [0, 0]];
   function setCam(s) {
@@ -501,7 +515,7 @@ async function boot() {
       rp = tmp.copy(cA).addScaledVector(NRM, D); rt2 = cA; rx = sq.at[0]; ry = sq.at[1];
     } else if (wide && !held) {
       const ppm = pw / (PW * 0.9); rf = 30; const D = (CH / 2) / Math.tan(rf * Math.PI / 360) / ppm;
-      rp = tmp.copy(cA).addScaledVector(NRM, D); rt2 = cA; rx = (CW * 0.5 + Math.min(CW, 1440) * 0.18) / CW + (CW < 1200 ? 0.035 : 0); ry = clamp((CH * 0.5 + 34) / CH, 0.4, 0.6);
+      rp = tmp.copy(cA).addScaledVector(NRM, D); rt2 = cA; rx = (CW * 0.5 + Math.min(CW, 1440) * 0.19) / CW + (CW < 1200 ? 0.035 : 0); ry = clamp((CH * 0.5 + 34) / CH, 0.4, 0.6);
     } else {
       const wv = VIEWS.walk; rp = tmp.set(wv[0][0], wv[0][1], wv[0][2] - a * STEP); rt2 = cA.set(wv[1][0], wv[1][1], wv[1][2] - a * STEP); rf = wv[2] * (narrow ? 1.25 : 1); rx = wv[3][0]; ry = wv[3][1];
     }
@@ -544,7 +558,7 @@ async function boot() {
     const sq = held && held.on != null, ee = sq ? 1 : held ? 0 : s.e, narrow = mqNarrow.matches, words = held ? !!heldWords : true;
     G.uTime.value = time; G.uCam.value.copy(camera.position); G.uView.value.set(W, H);
     G.uPx.value = H / (2 * Math.tan((camera.fov * Math.PI) / 360));
-    const fd = camera.position.distanceTo(ct); G.uFocus.value = lerp(fd * 0.62, fd, ee); G.uAp.value = lerp(0.03, 0.012, ee);
+    const fd = camera.position.distanceTo(ct); G.uFocus.value = lerp(fd * 0.62, fd, ee); G.uAp.value = lerp(0.012, 0.012, ee);
     G.uAct.value.set(s.a, ee, 0, 0);
     // how far the page's live figure lies on the plate being read; as the room is left the plate takes its own print back
     // (the figure goes first, then the print comes: the two drawings are never seen one over the other)
@@ -555,11 +569,13 @@ async function boot() {
     if (!words) { devU.uScrim.value.set(0, 0, 0, 0); devU.uAll.value = 0; G.uQuiet.value.set(-0.3, 0.2, 0, 0); }
     else if (narrow) { devU.uScrim.value.set(0, 0, 0, lerp(0.56, 0, ee)); devU.uAll.value = 0.88 * sstep(0.2, 0.9, ee); G.uQuiet.value.set(-0.3, 0.2, 0, 0.85 * sstep(0.2, 0.9, ee)); }
     else {
-      devU.uScrim.value.set(lerp(0.1, wide ? 0.36 : 0.5, ee), lerp(0.6, wide ? 0.55 : 0.9, ee), lerp(0.72, wide ? 0.92 : 0.86, ee), 0);
+      const ko = sstep(0, 0.22, s.out);                                                                  // leaving, the edge opens into a slope: the last board and the door are not cut off
+      devU.uScrim.value.set(lerp(0.1, wide ? lerp(0.488, 0.36, ko) : 0.5, ee), lerp(0.6, wide ? lerp(0.501, 0.74, ko) : 0.9, ee), lerp(0.8, wide ? 1 : 0.86, ee), 0);      // beside the list the room begins where the board does: a board that leaves never crosses a row
       devU.uAll.value = wide ? 0 : 0.8 * ee;
       G.uQuiet.value.set(lerp(-0.42, -0.2, ee), lerp(0.1, 0.08, ee), lerp(0.84, 0.94, ee), 0);
     }
-    devU.uStreak.value = 0.16 * (1 - devU.uAll.value);           // the door's streak stands back with the room behind the list (it ran through a phone's rows)
+    devU.uStreak.value = 0.05 * (1 - devU.uAll.value);           // the door's streak stands back with the room behind the list (it ran through a phone's rows)
+    devU.uBloom.value = lerp(0.62, 0.3, sstep(0, 0.3, held ? 0 : s.out));                                    // the far door is a light, not a glare
     devU.uFade.value = held ? 0 : 0.3 * sstep(0.6, 1, s.out);
     // each lamp's mouth, lit; the one being read is turned up, the rest stand back a little while a plate is read
     for (let i = 0; i < N; i++) {
@@ -583,37 +599,42 @@ async function boot() {
   }
 
   // where the reader is: how far the list has come up (0 the first screen, 1 reading), which note is pointed at, how far the room has left
-  const sv = { e: 0, a: 0, out: 0 };
+  const sv = { e: 0, a: 0, out: 0 }, narrow0 = matchMedia('(max-width: 759.98px)');
   function where() {
     const r0 = rows[0] ? rows[0].getBoundingClientRect().top : 1e9, hb = host.getBoundingClientRect().bottom;
     eT = sstep(CH * 0.98, CH * 0.5, r0);
     const cur = rows.findIndex((li) => li.classList.contains('is-current')); if (cur >= 0) actT = cur;
     sv.out = 1 - sstep(CH * 0.3, CH * 0.98, hb);
+    if (narrow0.matches) onScreen = r0 > CH * 0.12;                 // a phone reads the list on plain ink (room-research.css): behind it nothing is drawn
     host.classList.toggle('is-out', hb < CH * 0.62); host.classList.toggle('at-top', eT < 0.1);
   }
-  function begin() { if (started) return; started = true; born = performance.now(); host.classList.add('is-on'); }
+  function controls() { motionBtns.forEach((b) => { b.hidden = !started || reduced; }); }
+  function begin() { if (started) return; started = true; born = performance.now(); host.classList.add('is-on'); controls(); }
   // integrate 18 Dec: off screen or hidden the loop asks for no frame at all (verify_budget offscreen_work: 0 rAF at the footer); what can bring the room back wakes it
-  let parked = false;
-  const rouse = () => { if (parked) { parked = false; requestAnimationFrame(loop); } };
+  let parked = false, raf = 0;
+  rouse = () => { if (parked && !gone) { parked = false; requestAnimationFrame(loop); } };
+  const nap = () => { cancelAnimationFrame(raf); parked = true; last = 0; };   // paused or calm, at rest: no frame is asked for until ask()
   function loop(now) {
-    if (!visible || !onScreen) { parked = true; last = 0; return; }
-    requestAnimationFrame(loop);
-    if (!visible || !onScreen || api.frozen || host.classList.contains('is-off')) { last = 0; return; }
+    if (gone) return;
+    if (!visible || (!onScreen && started)) { parked = true; last = 0; return; }   // the first frame is drawn wherever the reader is
+    raf = requestAnimationFrame(loop);
+    if (api.frozen) { last = 0; return; }
     const dt = last ? Math.min((now - last) / 1000, 0.1) : 0.016; last = now;
     where();
-    ptrSX += (ptrX * ptrOn - ptrSX) * (1 - Math.exp(-dt * 3)); ptrSY += (ptrY * ptrOn - ptrSY) * (1 - Math.exp(-dt * 3));
+    if (!paused && !reduced) { ptrSX += (ptrX * ptrOn - ptrSX) * (1 - Math.exp(-dt * 3)); ptrSY += (ptrY * ptrOn - ptrSY) * (1 - Math.exp(-dt * 3)); }   // paused or calm: the picture answers the reader's scroll and nothing else
     if (reduced) {
       // no travel and no clock: the picture is the first screen's or the plate's, and changes by a crossfade
       const we = eT > 0.5 ? 1 : 0, changed = we !== sv.e || actT !== sv.a;
       if (changed && !swapping) { swapping = true; canvas.style.opacity = '0'; if (plate && wide) plate.style.opacity = '0'; setTimeout(() => { sv.e = e = we; sv.a = act = actT; for (let i = 0; i < N; i++) on[i] = i === actT ? we : 0; dirty = true; swapping = false; canvas.style.opacity = ''; }, 260); }
       if (dirty && !swapping) { render(sv); render(sv); dirty = false; begin(); }
+      if (!dirty && !swapping) nap();
       return;
     }
     const be = e, ba = act;
     e += (eT - e) * (1 - Math.exp(-dt * 5.5)); if (Math.abs(eT - e) < 0.0004) e = eT;
     act += (actT - act) * (1 - Math.exp(-dt * 3.6)); if (Math.abs(actT - act) < 0.0006) act = actT;
-    const moving = Math.abs(e - be) > 1e-5 || Math.abs(act - ba) > 1e-5 || Math.abs(ptrSX - ptrX * ptrOn) > 0.002;
-    if (paused && !moving && !dirty) return;
+    const moving = Math.abs(e - be) > 1e-5 || Math.abs(act - ba) > 1e-5 || (!paused && Math.abs(ptrSX - ptrX * ptrOn) > 0.002);
+    if (paused && !moving && !dirty) return nap();
     if (!paused) time += dt;
     sv.e = e; sv.a = act; render(sv); dirty = false; begin();
     // hold the frame rate: give up resolution before smoothness
@@ -623,44 +644,51 @@ async function boot() {
   await slice();
 
   // ---------------------------------------------------------------- wiring
+  if (gone) return;
   const api = window.__rr = Object.defineProperties(api0, Object.getOwnPropertyDescriptors({
     frozen: false, get frames() { return frames; }, get quality() { return quality; }, get size() { return [W, H]; }, get state() { return { e, act, wide, pw, ph, prints: prints.length }; },
     // one exact picture of a named view (for the stills): a = the plate it is taken at, hide = that plate without its print
     // view: 'hero' | 'heroP' (the page's first screen, words' scrim and all), a view of VIEWS' form, or { on, w, at, fov }
-    snap(view, t, q, hide) { const named = typeof view === 'string'; held = named ? VIEWS[view] : view; heldWords = named; const a = held.on != null ? held.on : 0;
+    snap(view, t, q, hide) { const named = typeof view === 'string'; held = named ? VIEWS[view] : view.hall ? Object.assign(view.v, { hall: true }) : view; heldWords = named; const a = held.on != null ? held.on : 0;
       bare = hide ? a : -1; if (t != null) time = t; const s = { e: 0, a, out: 0 }; on.fill(0);
+      const kids = held.hall ? scene.children.filter((k) => k.visible && k.userData.row) : []; for (const k of kids) k.visible = false;   // the hall alone, without its row of boards and the ranks (the head of a note, a post, the blog)
       const wideP = held.sx && standMesh;                        // a still may ask for its plate wider (the head of a note or a post: the page's figure is wide)
       if (wideP) { standMesh.setMatrixAt(a, standM(a, held.sx)); standMesh.instanceMatrix.needsUpdate = true; }
       render(s); render(s); const d = canvas.toDataURL('image/webp', q || 0.86);
       if (wideP) { standMesh.setMatrixAt(a, standM(a)); standMesh.instanceMatrix.needsUpdate = true; }
-      held = null; heldWords = false; bare = -1; on.fill(0); dirty = true; return d; },
+      for (const k of kids) k.visible = true;
+      held = null; heldWords = false; bare = -1; on.fill(0); ask(); return d; },
     tick(t) { api.frozen = true; where(); e = eT; act += (actT - act) * 0.16; time = t; sv.e = e; sv.a = act; render(sv); begin(); },     // one exact frame (for recording)
-    fps(n = 120) { return new Promise((res) => { const t0 = performance.now(); let k = 0; const f = () => { if (++k >= n) res(Math.round(n * 1000 / (performance.now() - t0))); else requestAnimationFrame(f); }; requestAnimationFrame(f); }); },
   }));
-  host.classList.add('is-live'); host.classList.remove('is-off');
+  // every listener ends with the room (one signal), and so do the observers and the graphics context
+  const end = { signal: ac.signal }, endP = { passive: true, signal: ac.signal };
+  const ro = new ResizeObserver(() => { resize(); ask(); }), io = new IntersectionObserver((es) => { onScreen = es[es.length - 1].isIntersecting; ask(); }, { rootMargin: '80px' });
+  const noted = new MutationObserver(ask); rows.forEach((li) => noted.observe(li, { attributes: true, attributeFilter: ['class'] }));   // the list marks its current note (research.js): the room follows it
+  stop = () => { ro.disconnect(); io.disconnect(); noted.disconnect(); canvas.style.opacity = ''; host.style.removeProperty('--rr-pw'); motionBtns.forEach((b) => { b.hidden = true; }); dispose(); delete window.__rr; };
+  host.classList.add('is-live');
   resize();
-  if (window.ResizeObserver) new ResizeObserver(() => { resize(); dirty = true; }).observe(stage); else addEventListener('resize', () => { resize(); dirty = true; });
-  new IntersectionObserver((es) => { onScreen = es[es.length - 1].isIntersecting; dirty = true; rouse(); }, { rootMargin: '80px' }).observe(host);
-  document.addEventListener('visibilitychange', () => { visible = !document.hidden; last = 0; rouse(); });
-  addEventListener('scroll', () => { dirty = true; }, { passive: true });
+  ro.observe(stage); io.observe(host);
+  document.addEventListener('visibilitychange', () => { visible = !document.hidden; last = 0; rouse(); }, end);
+  addEventListener('scroll', () => { ask(); }, endP);
   if (matchMedia('(hover: hover) and (pointer: fine)').matches) {
-    addEventListener('pointermove', (ev) => { const r = stage.getBoundingClientRect(); ptrX = ((ev.clientX - r.left) / r.width) * 2 - 1; ptrY = -(((ev.clientY - r.top) / r.height) * 2 - 1); ptrOn = 1; }, { passive: true });
-    document.addEventListener('pointerleave', () => { ptrOn = 0; });
+    addEventListener('pointermove', (ev) => { const r = stage.getBoundingClientRect(); ptrX = ((ev.clientX - r.left) / r.width) * 2 - 1; ptrY = -(((ev.clientY - r.top) / r.height) * 2 - 1); ptrOn = 1; }, endP);
+    document.addEventListener('pointerleave', () => { ptrOn = 0; }, end);
   }
-  const setReduced = () => { reduced = mqReduce.matches; host.classList.toggle('is-calm', reduced); if (motionBtn) motionBtn.hidden = reduced; dirty = true; };
-  mqReduce.addEventListener('change', setReduced); setReduced();
-  mqWide.addEventListener('change', layout); mqNarrow.addEventListener('change', () => { dirty = true; });
-  document.addEventListener('figure:none', () => setTimeout(layout, 0));
-  if (motionBtn) motionBtn.addEventListener('click', () => { paused = !paused; motionBtn.textContent = paused ? 'Play motion' : 'Pause motion'; motionBtn.setAttribute('aria-pressed', String(paused)); host.classList.toggle('is-paused', paused); });
-  canvas.addEventListener('webglcontextlost', (ev) => { ev.preventDefault(); off(); });
+  const setReduced = () => { reduced = mqReduce.matches; host.classList.toggle('is-calm', reduced); controls(); ask(); };
+  mqReduce.addEventListener('change', setReduced, end); setReduced();
+  mqWide.addEventListener('change', layout, end); mqNarrow.addEventListener('change', () => { ask(); }, end);
+  document.addEventListener('figure:none', () => setTimeout(() => { if (!gone) layout(); }, 0), end);
+  motionBtns.forEach((b) => b.addEventListener('click', () => { paused = !paused; motionBtns.forEach((x) => { x.textContent = paused ? 'Play motion' : 'Pause motion'; x.setAttribute('aria-pressed', String(paused)); }); host.classList.toggle('is-paused', paused); ask(); }, end));
+  canvas.addEventListener('webglcontextlost', (ev) => { ev.preventDefault(); off(); }, end);
   // every program is compiled before the first frame is asked for, without holding the main thread
   const pre = new THREE.Scene(); for (const m of [brightMat, downMat, upMat, blurMat, developMat]) { const q = new THREE.Mesh(tri, m); q.frustumCulled = false; pre.add(q); }
-  await Promise.race([Promise.all(units), new Promise((r) => setTimeout(r, 1500))]);
+  await Promise.all(units); if (gone || host.classList.contains('is-off')) return off();   // no first frame without the hall's parts (the loader's deadline is the limit, and it is final)
   await Promise.race([fontsReady, new Promise((r) => setTimeout(r, 600))]);
+  if (gone) return;
   try {
-    for (const k of scene.children.slice()) { renderer.compile(k, camera, scene); await slice(); }
-    for (const k of pre.children) { renderer.compile(k, fsCam, pre); await slice(); }
-    await Promise.all([renderer.compileAsync(scene, camera), renderer.compileAsync(pre, fsCam)]);
+    for (const k of scene.children.slice()) { renderer.compile(k, camera, scene); await slice(); if (gone) return; }
+    for (const k of pre.children) { renderer.compile(k, fsCam, pre); await slice(); if (gone) return; }
+    await (warm = Promise.all([renderer.compileAsync(scene, camera), renderer.compileAsync(pre, fsCam)]));
   } catch (err) { /* the first frame compiles what is missing */ }
-  requestAnimationFrame(loop);
+  if (!gone) requestAnimationFrame(loop);
 }

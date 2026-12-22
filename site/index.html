@@ -75,10 +75,10 @@
 
     <!-- ============ THE NIGHT ROOM: the first screen and the security story on one pinned stage (assets/js/world.js) ============
          The film "Security & Authority." was drawn by a three.js world; this is that world in real time, with the reader's
-         scroll as the camera: the first screen, then five stations. The film's frame on the first screen is a window into
-         the same room; pressing play puts the film in it (home.js). Without JavaScript or WebGL (.is-off) the section is
-         an ordinary one: the first screen on its poster, then the five steps as a list with one still each. Every sentence
-         here is a claim the site already makes on Security Architecture, Trust and in the film's words. -->
+         scroll as the camera: the first screen, five steps, then the whole building from above, which is the picture
+         Security Architecture opens on. Without JavaScript or WebGL (.is-off) the section is an ordinary one: the first
+         screen on its poster, then the five steps as a list with one still each. Every sentence here is a claim the site
+         already makes on Security Architecture, Trust, Lifecycles and in the film's words. -->
     <section class="hero nw is-dark" id="world" data-world aria-label="OpenEXA">
       <div class="nw-stage">
         <div class="nw-view" aria-hidden="true">
@@ -92,7 +92,8 @@
             <div class="hero-grid">
               <div class="hero-copy">
                 <h1 class="display-1"><span class="nb">Security by design.</span><br><span class="nb">Agents decide.</span><br><span class="nb">Code executes.</span></h1>
-                <p class="lede hero-sub">End-to-end infrastructure for&nbsp;agentic lifecycles. Every&nbsp;proposal is checked against your&nbsp;policy before code executes, and&nbsp;every&nbsp;step goes on the&nbsp;record.</p>
+                <p class="lede hero-sub">AI agents propose financial transactions. Each&nbsp;one is checked against your&nbsp;policy before fixed code executes&nbsp;it, and&nbsp;every&nbsp;step goes on the&nbsp;record.</p>
+                <p class="hero-live">One lifecycle is live on&nbsp;real&nbsp;capital: ETF&nbsp;creation and&nbsp;redemption, in&nbsp;<a href="evidence.html">ten documented <span class="nowrap">proof-of-concept</span> sessions</a>.</p>
                 <div class="hero-cta">
                   <a class="btn" href="access.html">Request access <svg class="arr" aria-hidden="true" focusable="false" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M2 8h11M9 4l4 4-4 4"/></svg></a>
                   <a class="btn btn--ghost" href="platform.html">Security architecture</a>
@@ -110,7 +111,7 @@
               </figure>
               <div class="hero-stats" role="group" aria-label="Key figures">
                 <div><b>5–50K</b><span>Agents per lifecycle</span></div>
-                <div><b>90%</b><span>Cost &amp; risk eliminated</span></div>
+                <div><b>90%</b><span>Cost &amp; risk eliminated <a href="#economics">in&nbsp;an&nbsp;illustrative operating&nbsp;model</a></span></div>
                 <div><b>6</b><span>Lifecycle classes</span></div>
               </div>
             </div>
@@ -123,21 +124,26 @@
             <ol class="nw-beats">
               <li><p class="nw-n" aria-hidden="true"><b>01</b><i></i>05</p><h3>Thousands of agents propose.</h3><p class="nw-p">Each agent does one job. All of them estimate, so any of them can be wrong.</p><img class="nw-still" src="assets/img/world/beat-1.webp" width="960" height="600" alt="" loading="lazy" decoding="async"></li>
               <li><p class="nw-n" aria-hidden="true"><b>02</b><i></i>05</p><h3>The Council checks every proposal.</h3><p class="nw-p">The Execution Council checks each one against your policy. A rejection stops above the boundary and is logged.</p><img class="nw-still" src="assets/img/world/beat-2.webp" width="960" height="600" alt="" loading="lazy" decoding="async"></li>
-              <li><p class="nw-n" aria-hidden="true"><b>03</b><i></i>05</p><h3>One boundary.</h3><p class="nw-p">A typed schema stands between the four layers that decide and the four that execute. Nothing crosses it without a decision.</p><div class="nw-lay" aria-hidden="true"><ol><li class="nw-lay-h">Four decide</li><li><b>01</b>Signal intelligence</li><li><b>02</b>Model layer</li><li><b>03</b>Domain-specific agents</li><li><b>04</b>Execution Council</li></ol><ol><li class="nw-lay-h">Four execute</li><li><b>05</b>Routing layer</li><li><b>06</b>Execution layer</li><li><b>07</b>MCP server</li><li><b>08</b>Authentication layer</li></ol></div><img class="nw-still" src="assets/img/world/beat-3.webp" width="960" height="600" alt="" loading="lazy" decoding="async"></li>
+              <li><p class="nw-n" aria-hidden="true"><b>03</b><i></i>05</p><h3>One boundary.</h3><p class="nw-p">A typed schema stands between the four layers that decide and the four that execute. Nothing crosses it without a decision.</p><img class="nw-still" src="assets/img/world/beat-3.webp" width="960" height="600" alt="" loading="lazy" decoding="async"></li>
               <li><p class="nw-n" aria-hidden="true"><b>04</b><i></i>05</p><h3>Code executes.</h3><p class="nw-p">Below the boundary, deterministic code routes each approved action and runs it exactly once, inside permissions that are scoped and revocable.</p><img class="nw-still" src="assets/img/world/beat-4.webp" width="960" height="600" alt="" loading="lazy" decoding="async"></li>
-              <li><p class="nw-n" aria-hidden="true"><b>05</b><i></i>05</p><h3>Every step goes on the record.</h3><p class="nw-p">The record is append-only and hash-chained. Change one entry and every link after it fails.</p><img class="nw-still" src="assets/img/world/beat-5.webp" width="960" height="600" alt="" loading="lazy" decoding="async"><p class="nw-more"><a class="link-arrow" href="platform.html">The security architecture <svg class="arr" aria-hidden="true" focusable="false" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M2 8h11M9 4l4 4-4 4"/></svg></a></p></li>
+              <li><p class="nw-n" aria-hidden="true"><b>05</b><i></i>05</p><h3>Every step goes on the record.</h3><p class="nw-p">The record is append-only and hash-chained. Change one entry and every link after it fails.</p><img class="nw-still" src="assets/img/world/beat-5.webp" width="960" height="600" alt="" loading="lazy" decoding="async"></li>
             </ol>
+            <div class="nw-last">
+              <p class="nw-p">Four layers decide and four execute. The&nbsp;only way from one to the other is&nbsp;the&nbsp;boundary.</p>
+              <p class="nw-more"><a class="link-arrow" href="platform.html">See the security architecture <svg class="arr" aria-hidden="true" focusable="false" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M2 8h11M9 4l4 4-4 4"/></svg></a></p>
+            </div>
             <p class="nw-layers">The layers, in the order the camera meets them. Four decide: signal intelligence, the model layer, domain-specific agents, the Execution Council. Then the boundary. Four execute: the routing layer, the execution layer, the MCP server, the authentication layer. The record runs after them all. Schematic.</p>
           </div>
         </div>
 
-        <span class="nw-tag nw-tag--id" aria-hidden="true"><b>P-47524</b><i>Proposal</i></span><span class="nw-tag nw-tag--r" aria-hidden="true"><b>P-47523</b><i>Rejected, logged</i></span><span class="nw-tag nw-tag--r" aria-hidden="true"><i>Changed, links fail</i></span>
+        <div class="nw-lay" aria-hidden="true"><ol><li>Four decide</li><li>Signal intelligence</li><li>Model layer</li><li>Domain-specific agents</li><li>Execution Council</li></ol><ol><li>Four execute</li><li>Routing layer</li><li>Execution layer</li><li>MCP server</li><li>Authentication layer</li></ol></div>
+        <span class="nw-tag nw-tag--id" aria-hidden="true"><b>P-47524</b><i>Proposal</i></span><span class="nw-tag nw-tag--r" aria-hidden="true"><b>P-47523</b><i>Rejected: cap exceeded, logged</i></span><span class="nw-tag nw-tag--r" aria-hidden="true"><i>Entry changed: its links fail</i></span>
         <ol class="nw-rail" aria-label="The five steps">
-          <li><button type="button" aria-label="Step 1: Thousands of agents propose"><span>01</span></button></li>
-          <li><button type="button" aria-label="Step 2: The Council checks every proposal"><span>02</span></button></li>
-          <li><button type="button" aria-label="Step 3: One boundary"><span>03</span></button></li>
-          <li><button type="button" aria-label="Step 4: Code executes"><span>04</span></button></li>
-          <li><button type="button" aria-label="Step 5: Every step goes on the record"><span>05</span></button></li>
+          <li><button type="button" aria-label="Step 1: Thousands of agents propose"><span>Propose</span></button></li>
+          <li><button type="button" aria-label="Step 2: The Council checks every proposal"><span>Check</span></button></li>
+          <li><button type="button" aria-label="Step 3: One boundary"><span>Boundary</span></button></li>
+          <li><button type="button" aria-label="Step 4: Code executes"><span>Execute</span></button></li>
+          <li><button type="button" aria-label="Step 5: Every step goes on the record"><span>Record</span></button></li>
         </ol>
         <div class="nw-foot"><span class="nw-sch">Schematic · Illustrative</span><span class="nw-cue" aria-hidden="true">Scroll</span><button class="nw-motion" type="button" aria-pressed="false" hidden>Pause motion</button></div>
       </div>
@@ -149,7 +155,7 @@
       <p class="nw-carry" aria-hidden="true"><b>P-47524</b><i>Appended</i></p>
       <div class="container">
         <div class="ch-head">
-          <h2 class="display-2 ch-title" data-reveal data-split><span class="ph">Follow one proposal</span> <span class="ph">through every gate.</span></h2>
+          <h2 class="display-2 ch-title"><span class="ph">Follow one proposal</span> <span class="ph">through every gate.</span></h2>
           <p class="ch-line" data-reveal style="--d:80ms">A stricter Council rejects more proposals.</p>
           <a class="link-arrow ch-link" href="lifecycles.html#lc01" data-reveal style="--d:100ms">Lifecycle 01 in depth <svg class="arr" aria-hidden="true" focusable="false" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M2 8h11M9 4l4 4-4 4"/></svg></a>
         </div>
@@ -195,7 +201,7 @@
               <div class="sw-btns"><button class="halt" type="button" data-sw-halt>Emergency halt</button></div>
             </div>
           </div>
-          <div class="figure-cap"><span class="fc-h">Illustrative</span></div>
+          <div class="figure-cap"><span class="fc-h">Schematic · Illustrative</span></div>
         </div>
       </div>
     </section>
@@ -204,7 +210,7 @@
     <section class="section" id="lifecycles" data-chapter="The work" data-n="03">
       <div class="container">
         <div class="ch-head">
-          <h2 class="display-2 ch-title" data-reveal data-split><span class="ph">Whole lifecycles,</span> <span class="ph">not single tasks.</span></h2>
+          <h2 class="display-2 ch-title"><span class="ph">Whole lifecycles,</span> <span class="ph">not single tasks.</span></h2>
           <p class="ch-line" data-reveal>One of six lifecycles is live.</p>
         </div>
         <div class="lc-two">
@@ -263,7 +269,7 @@
         <!-- the chain: real SHA-256, editable, breaks visibly (chain.js) -->
         <div class="grid chain-row">
           <div class="col-4 ch-head">
-            <h2 class="display-2 ch-title" data-reveal data-split><span class="ph">Every record</span> <span class="ph">is chained</span> <span class="ph">to the last.</span></h2>
+            <h2 class="display-2 ch-title"><span class="ph">Every record</span> <span class="ph">is chained</span> <span class="ph">to the last.</span></h2>
             <a class="link-arrow ch-link" href="trust.html" data-reveal style="--d:60ms">The governance model <svg class="arr" aria-hidden="true" focusable="false" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M2 8h11M9 4l4 4-4 4"/></svg></a>
           </div>
           <div class="col-8">
@@ -288,7 +294,7 @@
                 <li><span class="i">#4f2a</span><span class="who">s-0412</span><b class="ev">SETTLED</b><span class="what">confirmed · appended · chained</span></li>
               </ol>
               <button class="chain-more" type="button" data-chain-more aria-controls="home-chain" aria-expanded="false" hidden></button>
-              <div class="chain-foot is-static"><span class="fc-h">Illustrative<span> · Real SHA-256, computed in your browser</span></span><span class="chain-fallback" data-chain-fallback>Turn on JavaScript to try it.</span></div>
+              <div class="chain-foot is-static"><span class="fc-h">Schematic · Illustrative<span> · Real SHA-256, computed in your browser</span></span><span class="chain-fallback" data-chain-fallback>Turn on JavaScript to try it.</span></div>
             </div>
           </div>
         </div>
@@ -299,7 +305,8 @@
     <section class="section" id="economics" data-chapter="Why agents" data-n="05">
       <div class="container">
         <div class="ch-head">
-          <h2 class="display-2 ch-title" data-reveal data-split><span class="ph">Where the 90%</span> <span class="ph">comes from.</span></h2>
+          <h2 class="display-2 ch-title"><span class="ph">Where the 90%</span> <span class="ph">comes from.</span></h2>
+          <p class="ch-line" data-reveal>One lifecycle’s cost and risk, indexed: the&nbsp;traditional way is&nbsp;100, one block a&nbsp;point. The&nbsp;weights are illustrative, from&nbsp;our operating model.</p>
         </div>
         <!-- Proof §02's figure, the same markup, weights and key (production's four definitions; check_static cost_definitions):
              proof.js draws each component's row from the two bars; without JS the two bars and the key -->
@@ -324,14 +331,15 @@
               </div>
               <div class="cost-val is-acc">&lt;10</div>
             </div>
+            <p class="cost-sum">In this illustrative model 100&nbsp;falls to&nbsp;7.3; our&nbsp;90% is&nbsp;that&nbsp;fall, rounded&nbsp;down.</p>
           </div>
           <dl class="pf-ck" data-reveal style="--d:160ms">
-            <div data-scene><dt><i style="--c:var(--ink)"></i>Cost of carry</dt><dd>Interest on working capital</dd></div>
-            <div data-scene><dt><i style="--c:var(--slate)"></i>Counterparty risk</dt><dd>Settlement &amp; credit exposure</dd></div>
-            <div data-scene><dt><i style="--c:var(--khaki-deep)"></i>Technology</dt><dd>Infrastructure, routing, reconciliation</dd></div>
-            <div data-scene><dt><i style="--c:var(--khaki)"></i>Management</dt><dd>Research, oversight, operations</dd></div>
+            <div data-scene><dt><i style="--c:var(--ink)"></i>Cost of carry</dt><dd>Interest on working capital<b>45 → 0</b></dd></div>
+            <div data-scene><dt><i style="--c:var(--slate)"></i>Counterparty risk</dt><dd>Settlement &amp; credit exposure<b>37 → 0</b></dd></div>
+            <div data-scene><dt><i style="--c:var(--khaki-deep)"></i>Technology</dt><dd>Infrastructure, routing, reconciliation<b>10 → 3.3</b></dd></div>
+            <div data-scene><dt><i style="--c:var(--khaki)"></i>Management</dt><dd>Research, oversight, operations<b>8 → 4</b></dd></div>
           </dl>
-          <figcaption class="figure-cap" data-reveal><span class="fc-h">Illustrative weights · <span class="nowrap">traditional = 100</span><span class="ph-dot"> · </span><span class="nowrap">OpenEXA operating model</span></span></figcaption>
+          <figcaption class="figure-cap" data-reveal><span class="fc-h">Schematic · Illustrative weights</span></figcaption>
         </figure>
       </div>
     </section>
@@ -340,7 +348,7 @@
     <section class="section" id="research" data-chapter="Research" data-n="06">
       <div class="container">
         <div class="ch-head">
-          <h2 class="display-2 ch-title" data-reveal data-split><span class="ph">Three notes</span> <span class="ph">to start with.</span></h2>
+          <h2 class="display-2 ch-title"><span class="ph">Three notes</span> <span class="ph">to start with.</span></h2>
           <a class="link-arrow ch-link" href="research.html" data-reveal style="--d:60ms">All ten notes <svg class="arr" aria-hidden="true" focusable="false" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M2 8h11M9 4l4 4-4 4"/></svg></a>
         </div>
         <div class="card-grid card-grid--3" data-reveal style="--d:120ms">
@@ -354,7 +362,7 @@
     <!-- ============ CTA ============ -->
     <section class="cta-band is-dark grain">
       <div class="container">
-        <h2 class="display-2" data-reveal data-split>Bring a lifecycle to OpenEXA.</h2>
+        <h2 class="display-2">Bring a lifecycle to OpenEXA.</h2>
         <div class="row" data-reveal style="--d:120ms">
           <a class="btn" href="access.html">Request access <svg class="arr" aria-hidden="true" focusable="false" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M2 8h11M9 4l4 4-4 4"/></svg></a>
           <a class="btn btn--ghost" href="trust.html">Trust &amp; governance</a>
@@ -384,6 +392,6 @@
     </div>
   </footer>
 
-  <script src="assets/js/home.js" defer data-late-css="assets/css/ledger.css assets/css/arch.css assets/css/proofchart.css" data-after-paint="assets/js/swarm.js assets/js/chain.js assets/js/proof.js assets/js/site.js"></script>
+  <script src="assets/js/home.js" defer data-late-css="assets/css/ledger.css assets/css/arch.css assets/css/proofchart.css" data-late-for="governance economics" data-after-paint="assets/js/swarm.js assets/js/chain.js assets/js/proof.js assets/js/site.js"></script>
 </body>
 </html>

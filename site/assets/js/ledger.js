@@ -209,7 +209,7 @@
       if (tag && onScreen() && (playing || !stream)) rollTo(tag, tag.textContent, 380, 420);
     }
     // columns are sized so a whole number of records fills the view: no record is ever cut in half at rest.
-    const MIN_COL = stream ? 146 : 122;
+    const MIN_COL = +root.dataset.ltMin || (stream ? 146 : 122);
     const G = { col: 148, padL: 28, padR: 28, w: 0 };
     let slotted = false;
     const SLOT = ['position', 'top', 'left', 'right', 'transform', 'transition'];
@@ -281,6 +281,13 @@
       else if (l < sl) to = l; else if (r > sl + G.w) to = r - G.w;
       if (to !== null) { to = Math.max(0, Math.min(m, to)); if (Math.abs(to - sl) > 1) view.scrollTo({ left: to, behavior: smooth && !reduced ? 'smooth' : 'auto' }); }
     }
+    // a record the keys reach is whole in the window, its focus ring too: the page moves by the least that does it, under
+    // the page's own bar (a scroll of 0 as well: it ends the glide the Tab before it may still be on)
+    function inWindow(li) {
+      const r = li.getBoundingClientRect(), cs = getComputedStyle(document.documentElement), rem = parseFloat(cs.fontSize) || 16, top = (parseFloat(cs.scrollPaddingTop) || 0) + .875 * rem, foot = window.innerHeight - .625 * rem;
+      const dy = r.top < top ? r.top - top : r.bottom > foot ? Math.min(r.bottom - foot, r.top - top) : 0;
+      window.scrollTo({ top: window.scrollY + dy, behavior: 'instant' });
+    }
     function follow(smooth = true) {
       sel = null; following = true;
       intentUntil = 0; // an explicit return outranks an earlier swipe
@@ -306,7 +313,7 @@
       while (on && !on.getClientRects().length) on = on.nextElementSibling; // a folded record is skipped (hc3)
       if (back) back = drawn(back);
       const go = { ArrowLeft: back, ArrowRight: on, Home: track.firstElementChild, End: track.lastElementChild && drawn(track.lastElementChild), ...(G.vert ? G.rev ? { ArrowUp: on, ArrowDown: back } : { ArrowUp: back, ArrowDown: on } : {}) }[e.key];
-      if (go !== undefined) { e.preventDefault(); if (go) select(go, true); return; }
+      if (go !== undefined) { e.preventDefault(); if (go) select(go, true); inWindow(go || cur); return; }
       if (e.key === 'Escape') { e.preventDefault(); follow(); const b = [ui.play, ui.replay, ui.latest].find(x => x && !x.hidden); if (b) b.focus(); }
     });
     // only a person's own sideways gesture decides that the view stops following the head
@@ -748,7 +755,7 @@
     } else mount();
     motionQuery.addEventListener('change', e => { reduced = e.matches; if (reduced && playing) { playing = false; clearTimeout(timer); timer = 0; state(); } });
     if (!stream) root.oxaTrace = { X, recs, els, track, view, ui, F, sha256, body, put, node, tone, init, build, landed, markHead, markSel,
-      stop, toEnd, edges, inspect, state, maxScroll, rebuild, bySeq, flag, select, follow, mount,
+      stop, toEnd, edges, inspect, state, maxScroll, rebuild, bySeq, flag, select, follow, mount, inWindow,
       get sel() { return sel; }, set sel(v) { sel = v; }, get following() { return following; }, set following(v) { following = v; },
       get rendered() { return rendered; }, set rendered(v) { rendered = v; }, get reduced() { return reduced; },
       get intent() { return intentUntil; }, get idle() { return stateIdle; }, set idle(t) { stateIdle = t; },

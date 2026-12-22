@@ -50,40 +50,33 @@
   </div>
 
   <main id="main">
-    <section class="notfound is-dark grain rc" data-room="corridor" data-room-root="/">
-      <div class="rc-stage">
-        <div class="rc-view" aria-hidden="true">
-          <picture><source media="(max-width: 760px)" srcset="/assets/room-company/corridor-0-p.webp"><img class="rc-poster" src="/assets/room-company/corridor-0.webp" alt="" width="1600" height="1000" fetchpriority="high" decoding="async"></picture>
-          <canvas class="rc-cv"></canvas>
+    <section class="notfound is-dark">
+      <!-- the room: the lifecycle's own gates, and the address that was asked for, stopped in the fourth one's ring -->
+      <div class="rc is-off" data-room="notfound" data-room-root="/" data-room-guard>
+        <div class="rc-stage">
+          <div class="rc-view" aria-hidden="true">
+            <picture><source media="(max-width: 760px), (orientation: portrait) and (max-width: 1100px)" srcset="/assets/room-company/notfound-0-p.webp" width="780" height="1688"><img class="rc-poster" src="/assets/room-company/notfound-0.webp" alt="" width="1440" height="900" fetchpriority="high" decoding="async"></picture>
+            <canvas class="rc-cv"></canvas>
+          </div>
+          <p class="nf-tag" aria-hidden="true"><b data-nf-path>this address</b><span>Stopped at gate&nbsp;04.<br>Reason: unknown&nbsp;route.</span></p>
+          <div class="rc-foot"><p class="rc-cap"><span class="fc-h">Schematic&nbsp;· Illustrative</span></p></div>
         </div>
-        <p class="rc-tag rc-tag--r" aria-hidden="true"><b>Rejected</b><i data-nf-path>this address</i></p>
       </div>
       <div class="container">
         <div class="nf-copy">
-          <div class="nf-title">
-            <h1 class="display-1">Page not found.</h1>
-          </div>
-          <div class="nf-next">
-            <p class="lede">The address may be wrong, or&nbsp;the&nbsp;page may have&nbsp;moved.</p>
-            <div class="row mt-3">
-              <a class="btn" href="/index.html">Go to the home page <svg class="arr" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true" focusable="false"><path d="M2 8h11M9 4l4 4-4 4"/></svg></a>
-              <a class="btn btn--ghost" href="/platform.html">The security architecture</a>
-            </div>
-            <nav class="nf-more" aria-label="More of the site">
-              <ul>
-                <li><a href="/evidence.html">Proof</a></li>
-                <li><a href="/trust.html">Trust</a></li>
-                <li><a href="/research.html">Research</a></li>
-                <li><a href="/blog/index.html">Blog</a></li>
-              </ul>
-            </nav>
-          </div>
+          <h1 class="display-1">Page not found.</h1>
+          <p class="lede">The address may be wrong, or&nbsp;the&nbsp;page may have&nbsp;moved.</p>
+          <p class="nf-go"><a class="btn" href="/index.html">Go to the home page <svg class="arr" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true" focusable="false"><path d="M2 8h11M9 4l4 4-4 4"/></svg></a></p>
+          <nav class="nf-more" aria-label="More of the site">
+            <ul>
+              <li><a href="/evidence.html">Proof</a></li>
+              <li><a href="/trust.html">Trust</a></li>
+              <li><a href="/research.html">Research</a></li>
+              <li><a href="/blog/index.html">Blog</a></li>
+            </ul>
+          </nav>
+          <p class="notfound-log">This address was stopped at gate&nbsp;04. Reason: unknown&nbsp;route.</p>
         </div>
-        <p class="notfound-log"><span>REJECTED</span>&nbsp;· gate&nbsp;04&nbsp;· reason:&nbsp;unknown&nbsp;route</p>
-      </div>
-      <div class="rc-foot">
-        <p class="rc-cap"><span class="fc-h">Schematic&nbsp;· Illustrative</span></p>
-        <button class="rc-motion" type="button" aria-pressed="false">Pause motion</button>
       </div>
     </section>
   </main>
@@ -111,6 +104,6 @@
 
   <script src="/assets/js/site.js" defer></script>
   <script src="/assets/js/notfound.js" defer></script>
-  <script src="/assets/js/room-company.js" defer></script>
+  <script src="/assets/js/room-load.js" defer></script>
 </body>
 </html>

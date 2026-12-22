@@ -718,6 +718,9 @@
     const d = layoutTop(anchor.el) - (navH + anchor.off);
     if (Math.abs(d) > 0.5) window.scrollBy({ top: d, behavior: 'instant' });
   }
+  // a room that lets go of its pinned stage (room-guard.js) names the part its reader was at: from here on that is the
+  // reading place held through a resize (a rotation would otherwise bring back the place read inside the pinned stage)
+  OXA.readAt = el => { anchor = { el, off: layoutTop(el) - navH }; };
   if (nav) {
     ['wheel', 'touchstart', 'touchmove', 'keydown', 'pointerdown'].forEach(t => window.addEventListener(t, () => { lastInput = performance.now(); settleUntil = 0; }, { passive: true, capture: true }));
     let pickT = 0;

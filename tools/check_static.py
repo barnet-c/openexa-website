@@ -444,7 +444,7 @@ WEIGHT = {"assets/css/site.css": SITE_CSS_BUDGET, "index.html scripts": 80000}  
 GROUPS = ("home", "proof", "platform", "research", "company", "blog")
 GROUP_CSS = [f"assets/css/{g}.css" for g in GROUPS]
 # 17 Dec 2026 (rooms run, company): Company, Request access and the 404 each open in a live room of the hall
-# (room-company.js). The words beside those rooms are laid out by one more sheet, loaded last on those pages only; it is
+# (room-load.js starts them). The words beside those rooms are laid out by one more sheet, loaded last on those pages only; it is
 # held to every rule a group's sheet is held to (tokens, hover guard, the off-screen pause, the same weight budget), and
 # chrome_sync wants it after the group's sheet on the two pages of the company group (the 404 has no group).
 # (its two pages are named in ROOM_CSS, below, with the other rooms)
@@ -465,7 +465,7 @@ INSTRUMENT_PAGES = {"index.html": ["swarm", "ledger", "arch", "proof"], "platfor
 ROOM_CSS = {}
 ROOM_CSS["platform.html"] = ["room-arch.css"]
 ROOM_CSS["lifecycles.html"] = ["room-lifecycles.css"]
-ROOM_CSS["trust.html"] = ["room-trust.css"]   # the Council chamber (assets/js/room-trust.js)
+ROOM_CSS["trust.html"] = ["room-trust.css"]   # at the Council's doors, and the ledger's tablets (assets/js/room-trust.js, trust.js)
 ROOM_CSS["evidence.html"] = ["room-proof.css"]   # the evidence room (assets/js/room-proof.js)
 ROOM_CSS["company.html"] = ["room-company.css"]   # the building from outside (assets/js/room-company.js)
 ROOM_CSS["access.html"] = ["room-company.css"]    # the door beside the form (the 404 has no group: its sheet is checked on its own)
@@ -480,30 +480,46 @@ PAGE_JS_BUDGET = 8000      # gzip -9 bytes per page-only script (access.js, comp
 # shared instrument (no other page loads it), so it is not in SHARED_JS.
 # world.js is Home's night room (16 Dec 2026): the whole three.js scene, its camera path and the words it places, asked
 # for by home.js only after the page's load; 26,259 B as the page went out. No other page loads it.
-PAGE_JS_OWN = {"boundary.js": 10100, "world.js": 28900}
+# 21 Dec 2026: 34,044 B. The agents became figures, the Council's doors open and shut, the record's tablets are written
+# from the page's own chain, and the story closes on the whole building; its light maps lost 127 KB on a desktop in the same change
+# (the bakes are clean now), so the room as a whole is lighter to load than before.
+PAGE_JS_OWN = {"boundary.js": 10100, "world.js": 35500}
 # The rooms of 17 Dec 2026, one line each (the integrator's form: a new room adds its own line and nothing else).
 # room-arch.js is Security Architecture's room: the building in section, a three.js scene with its camera line and its
 # link to the explorer, asked for by room-arch-load.js only after the page's load; 21,1xx B at its first measure.
 # Round 2 (17 Dec, afternoon) added the named index, Replay and the per-station light: 24,081 B; the room's whole
 # payload fell by 124 KB in the same round (the finer light map is 416 KB, was 540 KB).
-PAGE_JS_OWN["room-arch.js"] = 24600
+# 22 Dec: the first screen's names, its two drawn proposals and the fit to the page's box, less the record's shaft, Replay
+# and the big numbers: 26,270 B, and 51 KB less light map (365 KB, was 416).
+PAGE_JS_OWN["room-arch.js"] = 27900
 # room-lifecycles.js is the Lifecycles room (17 Dec 2026): the whole three.js scene of the works, its camera path and the
 # words it places, asked for by room-lifecycles-load.js only after the page's load; 23,100 B at round 1's hand-in. No other page loads it.
 # Round 2 (17 Dec, afternoon): 25,200 B. What was added is the one-story logic (the words, the lit gate, the rail and the
 # label follow one number), six actions on the line in place of three, and the hand-over to the desk; still under the Home's.
-PAGE_JS_OWN["room-lifecycles.js"] = 26000
-# room-trust.js is Trust's Council chamber: the whole three.js scene (the room, the record's slabs that read the ledger
-# instrument's state, the develop pass), asked for by trust.js only after the page's load; 21,145 B when it was let in.
-PAGE_JS_OWN["room-trust.js"] = 23300
+# 22 Dec 2026: 26,600 B. One order (its sheet, drawn and ticked gate by gate, its label, its entry in the ledger), the press
+# of the works, and the rest at the nearer station; the queue of actions and the stopped one left with it.
+PAGE_JS_OWN["room-lifecycles.js"] = 27500
+# room-trust.js is Trust's first screen, at the Council's doors (22 Dec 2026, in place of the chamber and its ring): the
+# scene, the two paths, the record's tablets, the develop pass; asked for by trust.js only after the page's load. 17,780 B
+# (the chamber: 21,145); its size + ~10%. The hall it stands in is the Home's own files.
+PAGE_JS_OWN["room-trust.js"] = 19600
 # room-proof.js is Proof's evidence room (17 Dec 2026): its whole three.js scene (the hall's own look, kept in step with
 # world.js), the camera's line and the page parts it shows by station; it asks for the library only after the page's
 # load. 22,773 B as round 1 handed it in; 25,365 B in round 2 (17 Dec, afternoon: the camera square to each exhibit, the
-# cost station's rows); the budget is its size + ~10%, the rule world.js's entry follows. No other page loads it.
-PAGE_JS_OWN["room-proof.js"] = 27900
-# room-company.js is the same kind of thing for Company, Request access and the 404 (17 Dec 2026): three rooms of the hall
-# in one script (the building from outside, the door beside the form, a corridor), asked for after each page's load;
-# 21,827 B as the pages were handed in. No other page loads it.
-PAGE_JS_OWN["room-company.js"] = 24000
+# cost station's rows); 22,599 B since 22 Dec (the wall is the chart), and the room's own files are 45 KB, were 237 KB; the
+# budget is its size + ~10%, the rule world.js's entry follows. No other page loads it.
+PAGE_JS_OWN["room-proof.js"] = 24900
+# room-kit.js is what the rooms of Company, Request access and the 404 share (22 Dec 2026: one script drew all three
+# before, 23,900 B, and each page loaded the other two's scenes): the renderer, the wet floor, lights, baked pieces, labels,
+# the film's development and the loop. Asked for after each page's load; each page's own scene (room-company.js,
+# room-access.js, room-notfound.js) keeps the common budget. Its size as the pages were handed in + ~10%.
+PAGE_JS_OWN["room-kit.js"] = 12000
+# room-company.js is the building itself: ninety-six rooms and agents, the action's way through six of them, the story told
+# in its windows, and the framing that hangs it from the words on every screen; 8,480 B as it was handed in.
+PAGE_JS_OWN["room-company.js"] = 9200
+# access.js is the request form and the letter it writes: 8,460 B on 22 Dec 2026 (7,862 before), when the letter stopped being
+# cut to fit a mail link (a long one is copied whole) and the path, the letter and the prepared email were tied together.
+PAGE_JS_OWN["access.js"] = 9200
 # room-research.js is the Research index's reading room (17 Dec 2026): the whole three.js scene, its camera and the plates'
 # prints, asked for by room-research-load.js only after the page's load; no other page loads it (its size + ~10%).
 PAGE_JS_OWN["room-research.js"] = 20400
@@ -632,11 +648,36 @@ def check_security_drawing():
 
 
 COST_DEFS = ["working capital", "credit exposure", "routing, reconciliation", "oversight, operations"]
+# each named cost: what it is, its weight the traditional way, what the agentic stack keeps (22 Dec 2026)
+COST_ROWS = [("Cost of carry", "Interest on working capital", 45, 0), ("Counterparty risk", "Settlement & credit exposure", 37, 0),
+             ("Technology", "Infrastructure, routing, reconciliation", 10, 3.3), ("Management", "Research, oversight, operations", 8, 4)]
+COST_SUM = "In this illustrative model 100 falls to 7.3; our 90% is that fall, rounded down."
 
 def check_cost_definitions():
     """Production's definitions of the four cost components are back on both pages that draw the cost figure (D1, PF-R2-1):
     the visible text (no JavaScript needed) of index.html and evidence.html each contains 'working capital', 'credit
-    exposure', 'routing, reconciliation' and 'oversight, operations' (case-insensitive)."""
+    exposure', 'routing, reconciliation' and 'oversight, operations' (case-insensitive).
+    22 Dec 2026: and each named row carries its own definition and its own two weights (COST_ROWS), the ones the two bars are
+    drawn from, matched by the row's swatch: two rows' pairs cannot trade places. Beside the totals one sentence adds them
+    up (COST_SUM), and it is what the weights add up to; Home's headline figure is that fall rounded down to a ten."""
+    plain = lambda t: re.sub(r"\s+", " ", H.unescape(re.sub(r"<[^>]+>", "", t))).strip()
+    base, kept = sum(r[2] for r in COST_ROWS), round(sum(r[3] for r in COST_ROWS), 1)
+    if f"{base} falls to {kept:g};" not in COST_SUM or f"our {int((base - kept) // 10) * 10}% " not in COST_SUM: fail("tools/check_static.py", f"cost_definitions: the sentence does not say what the weights add up to ({base} to {kept:g})")
+    for rel in ("index.html", "evidence.html"):
+        src = (ROOT / rel).read_text(encoding="utf-8"); fig = src[src.find("<figure class=\"cost\""):]; fig = fig[:fig.find("</figure>")]
+        rows = re.findall(r"<div data-scene><dt><i style=\"--c:(var\([\w-]+\))\"></i>(.*?)</dt><dd>(.*?)<b>(.*?)</b></dd></div>", fig)
+        bars = [re.findall(r"<i (?:class=\"(cost-gone)\" )?style=\"--w:([\d.]+)%(?:;--s:([\d.]+)%)?(?:;--c:(var\([\w-]+\)))?\"", b) for b in re.findall(r"<div class=\"cost-bar\">(.*?)</div>", fig, re.S)]
+        said = [(plain(n), plain(d), plain(p)) for _, n, d, p in rows]
+        want = [(n, d, f"{a:g} \u2192 {k:g}") for n, d, a, k in COST_ROWS]
+        if said != want: fail(rel, f"cost_definitions: the four costs read {ascii(said)}; each named cost has its own two weights: {ascii(want)}"); continue
+        if len(bars) != 2: fail(rel, f"cost_definitions: {len(bars)} cost bars (two)"); continue
+        was, now = {c: float(w) for _, w, _, c in bars[0]}, {c: (float(w), float(s or 0)) for g, w, s, c in bars[1] if not g}
+        gone = sum(float(w) for g, w, _, _ in bars[1] if g)
+        for (c, *_), (n, _, a, k) in zip(rows, COST_ROWS):
+            if was.get(c) != a or now.get(c, (0, a)) != (k, a): fail(rel, f"cost_definitions: {n} reads {a:g} to {k:g}; the bars it is drawn from hold {was.get(c)} and {now.get(c, (0, a))} (what is kept, of what)")
+        if gone != sum(a for _, _, a, k in COST_ROWS if not k): fail(rel, f"cost_definitions: the bar eliminates {gone:g} of 100")
+        sums = [plain(t) for t in re.findall(r"<p class=\"cost-sum\">(.*?)</p>", src)]
+        if sums != [COST_SUM]: fail(rel, f"cost_definitions: beside the two totals the page adds the rows up as {sums}; once: {COST_SUM!r}")
     for rel in ("index.html", "evidence.html"):
         t = re.sub(r"\s+", " ", visible((ROOT / rel).read_text(encoding="utf-8"))).lower()
         missing = [d for d in COST_DEFS if d not in t]
@@ -1235,13 +1276,14 @@ def check_turn():
 # hc30r (system; RETHINK-hc30 SYS-3, the director's HC30 item 3): one place and one register for every hedge. Each
 # instrument: (page, what it is, the element that opens it, its header's hedge classes, today's words).
 HEDGED = (
-    ("index.html", "the swarm lab", r'<div class="swarm-live\b', ("sw-kicker",), "Illustrative"),
-    ("index.html", "the chain", r'<div class="chain\b', ("instr-hedge",), "Illustrative · Real SHA-256, computed in your browser"),
-    ("platform.html", "the swarm lab", r'<div class="swarm-live\b', ("sw-kicker",), "Illustrative · Scaled down for your browser; a production swarm runs 5,000–50,000 agents."),
-    ("lifecycles.html", "the desk", r'<div class="desk\b', ("desk-kicker",), "Illustrative · not market data"),
-    ("trust.html", "the ledger", r'<div class="lt\b', ("instr-hedge",), "Illustrative · Real SHA-256, computed in your browser"),
-    ("company.html", "the constants plate", r'<figure class="kplate\b', ("instr-hedge",), "Illustrative"),
+    ("index.html", "the swarm lab", r'<div class="swarm-live\b', ("sw-kicker",), "Schematic · Illustrative"),
+    ("index.html", "the chain", r'<div class="chain\b', ("instr-hedge",), "Schematic · Illustrative · Real SHA-256, computed in your browser"),
+    ("platform.html", "the swarm lab", r'<div class="swarm-live\b', ("sw-kicker",), "Schematic · Illustrative · Scaled down for your browser; a production swarm runs 5,000–50,000 agents."),
+    ("lifecycles.html", "the desk", r'<div class="desk\b', ("desk-kicker",), "Schematic · Illustrative · not market data"),
+    ("trust.html", "the ledger", r'<div class="lt\b', ("instr-hedge",), "Schematic · Illustrative · Real SHA-256, computed in your browser"),
+    ("company.html", "the constants plate", r'<figure class="kplate\b', ("instr-hedge",), "Schematic · Illustrative"),
 )
+STAMP = "Schematic · Illustrative"   # 18 Dec 2026: the one stamp, whole, on every illustration; an instrument's own caveat follows it
 # the pages whose hedge still leads its instrument's header: the move is each page group's (hc30r HOME-2, PLAT-1, PLAT-3,
 # PROOF-3, COMP-2). A page listed here may still be in the old form (reported, not failed); a page in the new form must be
 # right either way. The integrator empties this once the groups' moves have landed: then the header form fails.
@@ -1266,13 +1308,13 @@ def check_hedges():
         span = to_next(s, m.start())
         head = [h for h in heads if re.search(rf'class="[^"]*\b{h}\b', span)]
         foot = [norm(x) for x in re.findall(r'<span class="fc-h">(.*?)</span>\s*(?=</(?:div|p|figcaption)>|<span class="(?:chain-fallback|lt-key)|<noscript)', span, re.S)]
-        foot = [t for t in foot if t.startswith("Illustrative")]
+        foot = [t for t in foot if t.startswith(STAMP)]
         if head and not foot:
             if rel in HEDGES_PENDING: pending.append(f"{rel} ({what})")
             else: fail(rel, f"hedges: {what}: the hedge leads the header ({', '.join(head)}); it belongs in the foot caption (.fc-h)")
             continue
         if head and foot: fail(rel, f"hedges: {what}: hedged twice, in the header ({', '.join(head)}) and in the foot ({foot[0]!r})"); continue
-        if not foot: fail(rel, f"hedges: {what} has no hedge at all (one .fc-h opening on 'Illustrative' in its foot caption)"); continue
+        if not foot: fail(rel, f"hedges: {what} has no hedge at all (one .fc-h opening on '{STAMP}' in its foot caption)"); continue
         if len(foot) > 1: fail(rel, f"hedges: {what}: {len(foot)} hedges in its foot ({foot})")
         if foot[0] != norm(words): fail(rel, f"hedges: {what}: the hedge reads {foot[0]!r}; today's words are {norm(words)!r}")
     arch = (ROOT / "assets/js/arch.js").read_text(encoding="utf-8")
@@ -1281,12 +1323,44 @@ def check_hedges():
         else: fail("assets/js/arch.js", "hedges: the explorer still writes its hedge into its header (.arch-kicker); it belongs in a foot caption (.fc-h) under the instrument")
     else:
         ps = (ROOT / "platform.html").read_text(encoding="utf-8"); at = ps.find('id="architecture"')
-        if not re.search(r"fc-h[^;\n]*Illustrative|Illustrative[^;\n]*fc-h", arch) and not (at >= 0 and re.search(r'<span class="fc-h">Illustrative\b', to_next(ps, at))):
-            fail("platform.html", "hedges: the explorer has no hedge (one .fc-h 'Illustrative' under the instrument, in the page or from arch.js)")
+        if not re.search(rf"fc-h[^;\n]*{STAMP}|{STAMP}[^;\n]*fc-h", arch) and not (at >= 0 and re.search(rf'<span class="fc-h">{STAMP}', to_next(ps, at))):
+            fail("platform.html", f"hedges: the explorer has no hedge (one .fc-h '{STAMP}' under the instrument, in the page or from arch.js)")
     if pending: print(f"check_static: hedges: {len(pending)} still lead their header (pending the page groups' moves, hc30r): {', '.join(pending)}")
 
 
-GUARDS = [check_count_not_on_proof, check_count_static_final, check_regime_split, check_research09_regimes, check_has_guard,
+def check_stamp():
+    """18 Dec 2026. One stamp for every illustration, whole: "Schematic · Illustrative". The review
+    found it in parts ("Schematic" under two of Platform's figures and on Proof's share card, "Illustrative" under the
+    instruments and the notes' figures), missing under fifteen posts' plates and four hand-drawn figures, and missing
+    beside the fallback stills (Proof's two had none; Lifecycles' seven shared one line after the last; Proof's are gone
+    since 22 Dec: its ordinary page draws the documents and the index itself, and one stamp is on each of its two figures).
+    On every page: a caption in one of the hedge registers (.fc-h, .figcap-h, .pp-h, a room's *-sch, a still's *-sc) that
+    says either word opens on the whole stamp; every fallback still of a room (img.lr-still) is followed
+    at once by its own; every post's plate and every note's figure has one. A figure that plots published data and
+    names its source carries none (the Gen-AI post's two bar charts)."""
+    norm = lambda t: " ".join(H.unescape(re.sub(r"<[^>]+>", "", t)).replace("\u00a0", " ").split())
+    CAP = re.compile(r'<(span|p|figcaption) class="(?:[^"]* )?(fc-h|figcap-h|pp-h|[a-z]+-sch|[a-z]+-sc)(?: [^"]*)?"[^>]*>(.*?)</\1>', re.S)
+    for f in sorted(ROOT.rglob("*.html")):
+        rel = f.relative_to(ROOT).as_posix(); s = f.read_text(encoding="utf-8")
+        n = 0
+        for m in CAP.finditer(s):
+            t = norm(m[3])
+            if not re.search(r"Illustrative|Schematic", t): continue
+            n += 1
+            if not t.startswith(STAMP): fail(rel, f"stamp: a .{m[2]} caption reads {t[:60]!r}; an illustration's stamp is whole and comes first ('{STAMP}')")
+        for cls, sc in (("lr-still", "lr-sc"),):
+            for m in re.finditer(rf'<img class="{cls}"[^>]*>(.{{0,80}})', s, re.S):
+                if not re.match(rf'\s*<(?:span|p) class="{sc}">{STAMP}</(?:span|p)>', m[1]): fail(rel, f"stamp: a fallback still (img.{cls}) has no label of its own after it (.{sc}: '{STAMP}')")
+        if rel.startswith("blog/") and rel != "blog/index.html" and 'class="post-plate"' in s and not re.search(rf'<figcaption class="pp-h">{STAMP}</figcaption>', s):
+            fail(rel, f"stamp: the post's plate has no stamp (figcaption.pp-h: '{STAMP}')")
+        if rel.startswith("research/") and not re.search(rf'class="figcap-h">{STAMP}', s): fail(rel, f"stamp: the note's figure has no stamp (.figcap-h opening on '{STAMP}')")
+        if rel in HAND and rel not in ("access.html", "404.html") and not n: fail(rel, "stamp: no stamped illustration found on the page (the check reads nothing here)")
+    for rel, need in (("lifecycles.html", 12), ("evidence.html", 2), ("platform.html", 5), ("trust.html", 4), ("index.html", 4)):
+        s = (ROOT / rel).read_text(encoding="utf-8"); k = len(re.findall(STAMP.replace(" ", r"(?: |&nbsp;)"), s))
+        if k < need: fail(rel, f"stamp: {k} stamps on the page, at least {need} illustrations carry one")
+
+
+GUARDS = [check_stamp, check_count_not_on_proof, check_count_static_final, check_regime_split, check_research09_regimes, check_has_guard,
           check_has_regions, check_figure_labels, check_blog_placeholder, check_proof_plate, check_table_th,
           check_hover_guard, check_weight, check_security_drawing, check_cost_definitions, check_platform04, check_chrome_sync,
           check_headers, check_csp_markup, check_footer, check_landmarks, check_heads, check_decisions, check_offscreen_pause,

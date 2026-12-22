@@ -267,6 +267,7 @@
 #marketplace .sec-plate--market { margin: 0; }
 #marketplace .sp-panels { grid-template-columns: minmax(0, 1fr); row-gap: 0; padding: 2.75rem clamp(1rem, 3.4vw, 2.75rem) clamp(1.25rem, 3.4vw, 2.75rem); background: var(--paper); }
 #marketplace .sp-half + .sp-half { margin-top: calc(-130% / 6); }
+#marketplace .sp-run { display: none; }   /* stacked: the line does not run off one half and start again on the other */
 #marketplace .sp-half .hp-lab--khaki { transform: translate(0, calc(-100% - .625em)); font-size: var(--fs-small); }
 #marketplace .hp-h { stroke-opacity: .9; stroke-width: calc(1.25 * var(--stroke)); }
 #marketplace .hp-h.hp-strong { stroke-opacity: 1; stroke-width: calc(1.5 * var(--stroke)); }
@@ -279,6 +280,8 @@
   #marketplace .ch-line { margin: 0 0 .35em; }
   #marketplace .sp-panels { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   #marketplace .sp-half + .sp-half { margin-top: 0; }
+  #marketplace .sp-run { display: inline; }
+  #marketplace .sp-drop { display: none; }
 }
 
 @media (prefers-reduced-motion: reduce) {

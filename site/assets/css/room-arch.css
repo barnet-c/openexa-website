@@ -4,7 +4,8 @@
    1. as written (no JavaScript, print): a dark first screen with the poster, then the eight layers as a list;
    2. .is-off (no WebGL, a short window, the room did not start): the same, with the explorer as arch.js draws it;
    3. the room (pinned; .is-live once it draws): the stage holds the screen while the scroll takes the camera down the
-      section; the explorer is its index, restaged as a column of names with the open layer as the headline. */
+      section. The first screen's picture stands in the box .ra-fit, which this sheet places; the explorer stands beside
+      the descent whole, four names above the boundary's and four below it, the open one large with its sentence. */
 
 /* ---------- 1 + 2: the ordinary page ---------- */
 body[data-page="platform"] .ra { position: relative; height: auto; background: #070B09; color: var(--paper); }
@@ -17,38 +18,34 @@ body[data-page="platform"] .ra > .ra-stage { position: relative; height: auto; o
 body[data-page="platform"] .ra-first { position: relative; z-index: 1; display: flex; align-items: center; min-height: min(100svh, 62.5rem); padding: calc(var(--nav-h) + 1.5rem) 0 4.75rem; border-bottom: 0; background: none; }
 .ra-first > .container { width: 100%; }
 body[data-page="platform"] .ra-first h1 { max-width: 9.2em; margin-top: 0; font-size: clamp(2.5rem, 4.3vw, 4.5rem); text-shadow: 0 0 2.5rem rgba(4, 7, 6, .85); }
-body[data-page="platform"] .ra-first .lede { max-width: 30ch; color: rgba(245, 242, 236, .84); text-shadow: 0 0 1.5rem rgba(4, 7, 6, .9); }
+body[data-page="platform"] .ra-first .lede { max-width: 34ch; color: rgba(245, 242, 236, .84); text-shadow: 0 0 1.5rem rgba(4, 7, 6, .9); }
+/* the claim's lines are set, two on a phone and three beside the building: a wider stand-in face cannot wrap it once more while the serif loads */
+.ra-first h1 { white-space: nowrap; }
+.ra-first h1 > span:nth-child(2)::after { content: "\A"; white-space: pre; }
+@media (min-width: 760.02px) and (orientation: landscape), (min-width: 1100.02px) { .ra-first h1 > span:nth-child(3)::after { content: "\A"; white-space: pre; } }
 .ra-first .hero-act { margin-top: 1.75rem; }
 body[data-page="platform"] #architecture.ra-open { position: relative; z-index: 1; border-top: 0; background: #070B09; }
 /* the list as written sits on ink here: its boundary row was drawn for paper */
 .ra .layers .lb-t { color: var(--signal-bright); }
 .ra .layers .layer-boundary .k { color: var(--signal-bright); }
-.ra-labs { display: none; }
-/* the foot of the picture: what it is, its key, the motion control */
+.ra-labs, .ra-bound, .ra-fit { display: none; }
+/* the foot of the picture: what it is, and the motion control */
 .ra-foot { position: absolute; z-index: 3; left: 0; right: 0; top: calc(min(100svh, 62.5rem) - 3.5rem); display: flex; align-items: center; justify-content: space-between; gap: 1rem; min-height: 2.5rem; padding: 0 max(var(--gutter), env(safe-area-inset-right)) 0 max(var(--gutter), env(safe-area-inset-left)); pointer-events: none; }
 .ra-foot > * { pointer-events: auto; }
 .ra-foot .ra-cap { display: flex; flex-wrap: wrap; justify-content: flex-start; align-items: center; gap: .25rem 1.5rem; margin: 0; color: rgba(245, 242, 236, .72); }
 .ra-foot .fc-h { color: rgba(245, 242, 236, .72); }
-.ra-key { display: inline-flex; flex-wrap: wrap; gap: .25rem 1.125rem; }
-.ra-key span { display: inline-flex; align-items: center; gap: .4375rem; }
-.ra-key i { flex: none; width: .5rem; height: .5rem; border: .09375rem solid var(--paper); border-radius: 50%; }
-.ra-key i.k-sq { border: 0; border-radius: .0625rem; background: var(--signal-bright); }
-.ra-key i.k-rej { border-color: #D9675D; }
-.ra-replay { margin-left: auto; }
-:is(.ra-motion, .ra-replay) { min-height: 2rem; padding: .5rem .75rem; border: var(--hair) solid rgba(245, 242, 236, .34); border-radius: .125rem; background: rgba(7, 11, 9, .55); color: rgba(245, 242, 236, .86); font: 500 .6875rem/1 var(--mono); letter-spacing: .1em; text-transform: uppercase; cursor: pointer; }
-:is(.ra-motion, .ra-replay):hover { border-color: rgba(245, 242, 236, .62); color: var(--paper); }
-:is(.ra-motion, .ra-replay):focus-visible { outline: calc(2 * var(--hair)) solid var(--signal-bright); outline-offset: .125rem; }
+.ra-motion { min-height: 2rem; padding: .25rem 0; color: rgba(245, 242, 236, .82); font: 400 var(--fs-small)/1.3 var(--sans); text-decoration: underline; text-decoration-thickness: var(--hair); text-underline-offset: .3em; cursor: pointer; }
+.ra-motion:hover { color: var(--paper); }
+.ra-motion:focus-visible { outline: calc(2 * var(--hair)) solid var(--signal-bright); outline-offset: .125rem; }
 @media (max-width: 760px) {
-  body[data-page="platform"] .ra-first { align-items: flex-end; padding-bottom: 5.25rem; }
-  body[data-page="platform"] .ra-first h1 { font-size: clamp(2.125rem, 9.8vw, 3.25rem); }
-  .ra-poster { object-position: 50% 30%; }
-  /* the foot on a phone: what the picture is and the motion control on one line, the key under them */
-  .ra-foot { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: .375rem .5rem; top: calc(min(100svh, 62.5rem) - 4.5rem); }
-  .ra-foot .ra-cap { display: contents; }
-  .ra-foot .ra-cap .fc-h { grid-area: 1 / 1; }
-  .ra-foot .ra-replay { grid-area: 1 / 2; }
-  .ra-foot .ra-motion { grid-area: 1 / 3; }
-  .ra-key { grid-area: 2 / 1 / 3 / 4; gap: .25rem 1rem; }
+  /* the claim over the building, what it means under it, as the room has them */
+  body[data-page="platform"] .ra-first { align-items: stretch; padding: calc(var(--nav-h) + 1.25rem) 0 3.75rem; }
+  .ra-first > .container { display: flex; }
+  .ra-first .hero-copy { display: flex; flex: 1; flex-direction: column; }
+  body[data-page="platform"] .ra-first h1 { max-width: none; margin-bottom: auto; font-size: clamp(1.75rem, 8.6vw, 4rem); line-height: 1.05; }
+  body[data-page="platform"] .ra-first .lede { font-size: .9375rem; line-height: 1.42; }
+  .ra-first .hero-act { margin-top: .5rem; }
+  .ra-poster { object-position: 50% 50%; }
 }
 
 /* the bar over the room: none, the room's own dark is its ground (as the Home's) */
@@ -60,140 +57,151 @@ body[data-page="platform"] #architecture.ra-open { position: relative; z-index: 
 
 /* ---------- 3: the room ---------- */
 @media screen and (scripting: enabled) and (min-height: 500px) {
-  body[data-page="platform"] .ra:not(.is-off) { height: 780svh; margin-bottom: -35svh; }
-  body[data-page="platform"] .ra:not(.is-off) > .ra-stage { position: sticky; top: 0; height: 100svh; overflow: clip; }
+  body[data-page="platform"] .ra:not(.is-off) { height: 640svh; margin-bottom: -35svh; }
+  body[data-page="platform"] .ra:not(.is-off) > .ra-stage { --pinned: 1; position: sticky; top: 0; height: 100svh; overflow: clip; }   /* --pinned: turn.js asks for it, and lets go of the room where this rule does not hold */
+  .ra:not(.is-off) > .ra-stage { --scene-p: 1; }   /* the scene's progress stops at the stage: nothing in it reads it, and inherited it restyled every element at every scroll step */
   .ra:not(.is-off) .ra-view { inset: 0; height: auto; }
   .ra:not(.is-off) .ra-view::after { display: none; }
   .ra:not(.is-off) .ra-cv { display: block; opacity: 0; transition: opacity .7s var(--ease-out, ease-out); }
   .ra.is-on .ra-cv { opacity: 1; }
   .ra.is-on .ra-poster { opacity: 0; transition: opacity 0s .8s; }
   .ra.is-calm .ra-cv { transition: opacity .25s linear; }
-  body[data-page="platform"] .ra:not(.is-off) .ra-first { position: absolute; inset: 0; min-height: 0; will-change: opacity, transform; }
   .ra:not(.is-off) :is(.ra-first, .ra-open).is-gone, .ra:not(.is-off) :is(.ra-first, .ra-open).is-gone * { pointer-events: none !important; }   /* what is not shown cannot be hit */
-  body[data-page="platform"] .ra:not(.is-off) #architecture.ra-open { position: absolute; inset: 0; z-index: 2; display: flex; align-items: center; padding: calc(var(--nav-h) + .25rem) 0 3.25rem; background: none; opacity: 0; pointer-events: none; }
+
+  /* the first screen: the words, and the box the building stands in (room-arch.js: fit); its names are set in the room at the box's right */
+  body[data-page="platform"] .ra:not(.is-off) .ra-first { position: absolute; inset: 0; min-height: 0; padding: 0; will-change: opacity, transform; }
+  body[data-page="platform"] .ra:not(.is-off) .ra-first > .container { position: relative; box-sizing: border-box; height: 100%; display: grid; grid-template-columns: min(37vw, 38.5rem) minmax(0, 1fr) 12.5rem; grid-template-rows: minmax(0, 1fr); column-gap: clamp(1rem, 1.7vw, 2rem); }
+  .ra:not(.is-off) .ra-first .hero-copy { align-self: center; padding: var(--nav-h) 0 3rem; }
+  .ra:not(.is-off) .ra-fit { display: block; pointer-events: none; margin: calc(var(--nav-h) + clamp(.5rem, 2.4svh, 1.75rem)) 0 clamp(2.75rem, 7svh, 5rem); }
+  body[data-page="platform"] .ra:not(.is-off) .ra-first .lede { max-width: 34ch; margin-top: clamp(1rem, 2.8svh, 1.75rem); }
+
+  body[data-page="platform"] .ra:not(.is-off) #architecture.ra-open { position: absolute; inset: 0; z-index: 2; display: flex; align-items: center; padding: calc(var(--nav-h) + .5rem) 0 3.25rem; background: none; opacity: 0; pointer-events: none; }
   .ra:not(.is-off):not(.is-live) .ra-open { visibility: hidden; }
-  .ra:not(.is-off) .ra-open > .container > * { width: min(27.5rem, 36vw); pointer-events: auto; }
   .ra:not(.is-off) .ra-foot { top: auto; bottom: .625rem; transition: opacity .3s linear; }
-  .ra.is-out .ra-foot :is(.ra-motion, .ra-replay) { opacity: 0; pointer-events: none; }
+  .ra.is-out .ra-foot .ra-motion { opacity: 0; pointer-events: none; }
 
-  /* the explorer, restaged: no card, no drawing of its own (the room is the drawing); a column of names, the open layer the headline */
-  .ra.is-live #architecture .ch-head { margin-bottom: clamp(.625rem, 1.8svh, 1.25rem); overflow: visible; }
-  .ra.is-live #architecture .ch-title { max-width: 13ch; font-size: clamp(1.625rem, 4.2svh, 2.5rem); text-shadow: 0 0 2rem rgba(4, 7, 6, .9); }
+  /* the explorer beside the descent: no card, no drawing of its own (the room is the drawing) */
+  .ra.is-live #architecture .ch-head { margin: 0; overflow: visible; }
+  .ra.is-live #architecture .ch-title { max-width: none; margin: 0; font: 400 1rem/1.3 var(--sans); letter-spacing: 0; color: rgba(245, 242, 236, .8); }
   .ra.is-live #architecture .arch { display: block; min-height: 0; border: 0; border-radius: 0; background: none; overflow: visible; }
-  .ra.is-live #architecture .arch .arch-head { min-height: 0; padding: 0 0 .375rem; border: 0; pointer-events: none; }   /* it lies over rows 01 and 02 (platform.css) and shows nothing here */
-  .ra.is-live #architecture .arch :is(.arch-legend, .arch-hint, .arch-motion, .arch-fig) { display: none; }
+  .ra.is-live #architecture .arch :is(.arch-legend, .arch-hint, .arch-motion, .arch-fig), .ra.is-live #architecture .arch-cap { display: none; }
   .ra.is-live #architecture .arch .arch-body { display: block; min-height: 0; padding: 0; }
-  .ra.is-live #architecture .arch .arch-list { padding: 0; }
-  .ra.is-live #architecture .arch .arch-layer { height: auto; min-height: clamp(1.875rem, 3.9svh, 2.5rem); grid-template-columns: 1.75rem minmax(0, 1fr) 1rem; padding: .125rem .25rem .125rem .875rem; background-color: transparent; }
-  .ra.is-live #architecture .arch .arch-layer .nm { display: block; overflow: visible; font-size: 1rem; line-height: 1.2; }
-  .ra.is-live #architecture .arch .arch-layer.is-hot { background-color: rgba(79, 203, 147, .09); }
-  .ra.is-live #architecture .arch .arch-layer[aria-expanded="true"] { align-items: start; padding-top: .625rem; padding-bottom: .375rem; }
-  .ra.is-live #architecture .arch .arch-layer[aria-expanded="true"] .nm { font-size: clamp(1.75rem, min(3vw, 5.6svh), 2.6875rem); line-height: 1.02; letter-spacing: -.012em; text-shadow: 0 0 2rem rgba(4, 7, 6, .9); }
-  .ra.is-live #architecture .arch .arch-panel { padding: .125rem .25rem .875rem 3.375rem; }
-  .ra.is-live #architecture .arch .arch-panel > p { max-width: 34ch; color: rgba(245, 242, 236, .88); font-size: 1rem; line-height: 1.5; }
-  .ra.is-live #architecture .arch .arch-bound { grid-template-rows: auto auto; height: auto; min-height: clamp(1.875rem, 3.9svh, 2.5rem); padding-block: .3125rem 0; cursor: pointer; }
-  .ra.is-live #architecture .arch .arch-bound.ra-at { background: rgba(79, 203, 147, .1); padding-block: .75rem 0; }
-  .ra.is-live #architecture .arch .arch-bound.ra-at .ab-line { padding-bottom: .75rem; }
-  .ra.is-live #architecture .arch .arch-bound.ra-at .ab-line { color: var(--paper); font: 400 clamp(1.5rem, min(2.5vw, 4.2svh), 2.375rem)/1.1 var(--serif); letter-spacing: var(--track-heading, 0); text-transform: none; }
-  .ra.is-live #architecture .arch .arch-floor { height: auto; min-height: 1.875rem; }
-  .ra.is-live #architecture .arch-cap { margin-top: .5rem; }
+  .ra.is-live #architecture .arch :is(.arch-head, .arch-floor) { position: absolute; width: 1px; height: 1px; min-height: 0; margin: -1px; padding: 0; border: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .ra.is-live #architecture .arch .arch-layer::before, .ra.is-live #architecture .arch .arch-layer::after { display: none; }
+  .ra.is-live #architecture .arch .arch-layer .nm { display: block; overflow: visible; -webkit-line-clamp: none; }
+  .ra.is-live #architecture .arch .arch-panel > p { margin: 0; color: rgba(245, 242, 236, .9); text-shadow: 0 0 1.5rem rgba(4, 7, 6, .95); animation: ra-say .4s .12s var(--ease-out, ease-out) both; }
+  .ra.is-live #architecture .arch .arch-bound .ab-rule { display: none; }
+  /* the boundary's control fills its row (room-arch.js adds it): a button, in the Tab order between 04 and 05 */
+  .ra.is-live .ra-bound { position: absolute; inset: 0; z-index: 1; display: block; padding: 0; border: 0; background: none; cursor: pointer; }
+  .ra.is-live .ra-bound:focus-visible { outline: calc(2 * var(--hair)) solid var(--signal-bright); outline-offset: .125rem; }
 
-  /* the plate's labels, set on the section by the room; the two words that ride on a proposal */
-  .ra.is-live .ra-labs { display: block; position: absolute; inset: 0; z-index: 1; pointer-events: none; }
-  .ra-lab, .ra-tag { position: absolute; left: 0; top: 0; opacity: 0; white-space: nowrap; will-change: transform, opacity; }
-  .ra-lab { display: grid; gap: .1875rem; padding: .3125rem .5rem; border-left: var(--hair) solid rgba(245, 242, 236, .42); background: rgba(7, 11, 9, .66); color: rgba(245, 242, 236, .9); font: 500 .6875rem/1.25 var(--mono); letter-spacing: .12em; text-transform: uppercase; }
-  .ra-lab b { font-weight: 500; }
-  .ra-lab i { color: rgba(245, 242, 236, .66); font-style: normal; letter-spacing: .08em; }
-  .ra-lab--bd { border-left-color: var(--signal-bright); color: var(--signal-bright); }
-  .ra-lab--fl { border-left: 0; background: rgba(7, 11, 9, .72); color: rgba(245, 242, 236, .8); }
-  .ra-tag { display: inline-flex; align-items: center; gap: .5rem; padding: .3125rem .625rem; border: var(--hair) solid rgba(245, 242, 236, .34); border-radius: .125rem; background: rgba(7, 11, 9, .74); color: var(--paper); font: 500 .6875rem/1 var(--mono); letter-spacing: .12em; text-transform: uppercase; }
-  .ra-tag b { font-weight: 500; }
-  .ra-tag i { flex: none; width: .5rem; height: .5rem; border: .09375rem solid var(--paper); border-radius: 50%; }
-  .ra-tag.is-ok { border-color: rgba(79, 203, 147, .6); color: var(--signal-bright); }
-  .ra-tag.is-ok i { border: 0; border-radius: .0625rem; background: var(--signal-bright); }
-  .ra-tag--rej { border-color: rgba(217, 103, 93, .62); color: #F2AAA2; }
-  .ra-tag--rej i { border-color: #D9675D; }
+  /* what the room sets on the building */
+  .ra.is-live .ra-labs { display: block; position: absolute; inset: 0; z-index: 2; pointer-events: none; }
+  :is(.ra-lab, .ra-mark, .ra-tag) { position: absolute; left: 0; top: 0; opacity: 0; white-space: nowrap; will-change: transform, opacity; }
+  .ra-lab { color: rgba(245, 242, 236, .92); font: 400 var(--fs-small)/1.25 var(--sans); }
+  .ra-lab i { display: inline-block; width: 1.75rem; font-style: normal; font-variant-numeric: tabular-nums; color: rgba(245, 242, 236, .62); }
+  .ra-lab--h { font: 400 1.375rem/1.1 var(--serif); color: var(--paper); }
+  .ra-lab--h.ra-lab--ok { color: var(--signal-bright); }
+  .ra-lab--bd { padding: .25rem .625rem .3125rem; border-radius: .125rem; background: var(--signal-bright); color: #06120C; font-weight: 500; }
+  .ra-rule { width: 1px; background: rgba(245, 242, 236, .5); }
+  .ra-rule--ok { background: var(--signal-bright); }
+  .ra-labs.is-first :is(.ra-lab--n, .ra-lab--bd) { pointer-events: auto; cursor: pointer; }
+  @media (hover: hover) { .ra-labs.is-first .ra-lab--n:hover { color: var(--signal-bright); } }
+  .ra-mark, .ra-tag { padding: .25rem .5rem .3125rem; border-radius: .125rem; background: rgba(5, 9, 7, .88); color: var(--paper); font: 400 var(--fs-small)/1.2 var(--sans); }
+  .ra-mark--rej, .ra-tag--rej { color: #F4AFA7; box-shadow: inset 0 0 0 1px rgba(217, 103, 93, .7); }
+  .ra-mark--ok, .ra-tag.is-ok { color: var(--signal-bright); box-shadow: inset 0 0 0 1px rgba(79, 203, 147, .6); }
+  @media (max-width: 1300px) { .ra-mark--rej span { display: none; } }   /* its end would reach the words */
+  .ra-tag { box-shadow: inset 0 0 0 1px rgba(245, 242, 236, .4); }
+  .ra-tag b { font-weight: 400; }
 }
+@keyframes ra-say { from { opacity: 0; transform: translateY(.375rem); } }
+@media (prefers-reduced-motion: reduce) { .ra.is-live #architecture .arch .arch-panel > p, .ra.is-live #architecture .arch .arch-bound.ra-at .ab-line { animation: none !important; } }
 
-/* the room on a wide screen (round 2): the words stand in the room as the Home's do. At each floor the open layer's name is the
-   largest thing in the frame (Newsreader, the Home's line size), its one sentence under it; the eight layers are a slim rail of
-   numbers above it, four that decide, the boundary's mark, four that execute. The rail IS the explorer: its own buttons, in
-   their own order, every state reachable as before; only the open layer's name is shown at full size, the others are read by
-   a screen reader where they stand. At the boundary its sentence takes the headline's place. */
+/* wide: the index whole, at the left. Four names under Estimate, the boundary, four under Deterministic: they keep their
+   places while the building moves behind them, and the row the camera stands at is the one that is large */
 @media screen and (scripting: enabled) and (min-height: 500px) and (min-width: 760.02px) and (orientation: landscape), screen and (scripting: enabled) and (min-height: 500px) and (min-width: 1100.02px) {
-  .ra.is-live #architecture { --hn: clamp(2.25rem, min(4.6vw, 7.8svh), 4.625rem); --rail: 2.75rem; --hgap: 1.375rem; }
-  .ra:not(.is-off) .ra-open > .container > * { width: min(46rem, 48vw); }
-  .ra.is-live #architecture .ch-head { margin-bottom: 1.125rem; }
-  .ra.is-live #architecture .ch-title { max-width: 12ch; font-size: var(--hn); line-height: 1.04; letter-spacing: -.012em; text-shadow: 0 0 2.5rem rgba(4, 7, 6, .9); transition: font-size .3s cubic-bezier(.2, .7, .2, 1); }
-  .ra.is-live #architecture:has(.arch-layer[aria-expanded="true"], .arch-bound.ra-at) .ch-title { max-width: none; font-size: 1rem; line-height: 1.3; }
-  .ra.is-live #architecture .arch .arch-head { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); }
-  .ra.is-live #architecture .arch .arch-list { position: relative; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)) minmax(0, .62fr) repeat(4, minmax(0, 1fr)); column-gap: .3125rem; align-content: start; max-width: min(29rem, 33vw); }
-  .ra.is-live #architecture .arch.has-open .arch-list, .ra.is-live #architecture .arch:has(.arch-bound.ra-at) .arch-list { min-height: calc(var(--rail) + var(--hgap) + var(--hn) * 1.1 + 1.125rem + 5.25rem); }
-  .ra.is-live #architecture .arch:has(.arch-bound.ra-at) .arch-list { min-height: calc(var(--rail) + var(--hgap) + 1.625rem + var(--hn) * 2.9 + 1rem); }
-  .ra.is-live #architecture .arch .arch-list > :is(.arch-h, .arch-bound) { grid-row: 1; }
-  .ra.is-live #architecture .arch .arch-list > .arch-panel { grid-row: 2; grid-column: 1 / -1; padding: calc(var(--hgap) + var(--hn) * 1.1 + 1rem) 0 0; pointer-events: none; }
-  .ra.is-live #architecture .arch .arch-panel > p { max-width: 36ch; color: rgba(245, 242, 236, .9); font-size: 1rem; line-height: 1.55; text-shadow: 0 0 1.5rem rgba(4, 7, 6, .95); }
-  .ra.is-live #architecture .arch .arch-layer { position: static; display: flex; align-items: flex-end; justify-content: flex-start; height: var(--rail); min-height: 0; padding: 0 .375rem .5rem; border: 0; border-bottom: .125rem solid rgba(245, 242, 236, .24); background: none; }
-  .ra.is-live #architecture .arch .arch-layer::before, .ra.is-live #architecture .arch .arch-layer::after { display: none; }
-  .ra.is-live #architecture .arch .arch-layer .n { color: rgba(245, 242, 236, .66); font-size: .875rem; }
-  .ra.is-live #architecture .arch .arch-layer.is-hot { background: rgba(79, 203, 147, .1); }
-  .ra.is-live #architecture .arch .arch-layer.is-hot .n { color: var(--paper); }
-  .ra.is-live #architecture .arch .arch-layer[aria-expanded="true"] { align-items: flex-end; padding: 0 .375rem .5rem; border-bottom-color: var(--signal-bright); background: rgba(79, 203, 147, .12); }
+  .ra.is-live #architecture { --row: clamp(1.625rem, 3.9svh, 2.375rem); --big: clamp(1.875rem, min(3.1vw, 5.6svh), 3.5rem); --say: 4.75rem; }
+  .ra:not(.is-off) .ra-open > .container > * { width: min(33rem, 40vw); pointer-events: auto; }
+  .ra.is-live #architecture .ch-head { margin-bottom: clamp(.75rem, 2.4svh, 1.5rem); }
+  .ra.is-live #architecture .arch .arch-list { display: block; padding: 0; }
+  .ra.is-live #architecture .arch .arch-list > .arch-h { margin: 0; padding-left: 1rem; border-left: 1px solid rgba(245, 242, 236, .4); }
+  .ra.is-live #architecture .arch .arch-list > .arch-bound ~ .arch-h, .ra.is-live #architecture .arch .arch-list > .arch-bound ~ .arch-panel { border-left-color: var(--signal-bright); }
+  .ra.is-live #architecture .arch .arch-list > h3:nth-of-type(4n + 1)::before { content: "Estimate"; content: "Estimate" / ""; display: block; padding-bottom: .375rem; font: 400 1.125rem/1.2 var(--serif); letter-spacing: 0; color: var(--paper); }
+  .ra.is-live #architecture .arch .arch-list > h3:nth-of-type(5)::before { content: "Deterministic"; content: "Deterministic" / ""; color: var(--signal-bright); }
+  .ra.is-live #architecture .arch .arch-layer { position: relative; display: grid; grid-template-columns: 2.25rem minmax(0, 1fr); column-gap: 0; align-items: baseline; align-content: center; width: 100%; height: var(--row); min-height: 0; padding: 0; border: 0; background: none; transition: height .35s cubic-bezier(.3, .7, .2, 1); }
+  .ra.is-live #architecture .arch .arch-layer .n { font: 400 .875rem/1 var(--sans); font-variant-numeric: tabular-nums; letter-spacing: 0; color: rgba(245, 242, 236, .6); }
+  .ra.is-live #architecture .arch .arch-layer .nm { font: 400 1rem/1.04 var(--sans); letter-spacing: 0; color: rgba(245, 242, 236, .82); white-space: nowrap; text-shadow: 0 0 1rem rgba(4, 7, 6, .95); }
+  @media (hover: hover) { .ra.is-live #architecture .arch .arch-layer:hover .nm { color: var(--signal-bright); } }
+  .ra.is-live #architecture .arch .arch-layer[aria-expanded="true"] { height: calc(var(--big) * 1.32); padding: 0; background: none; border: 0; }
   .ra.is-live #architecture .arch .arch-layer[aria-expanded="true"] .n { color: var(--signal-bright); }
-  .ra.is-live #architecture .arch .arch-layer .nm { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; font-size: 1rem; }
-  .ra.is-live #architecture .arch .arch-layer[aria-expanded="true"] .nm { display: block; left: 0; top: calc(var(--rail) + var(--hgap)); width: auto; height: auto; overflow: visible; clip-path: none; -webkit-line-clamp: none; color: var(--paper); font-size: var(--hn); line-height: 1.04; letter-spacing: -.012em; text-shadow: 0 0 2.5rem rgba(4, 7, 6, .9), 0 0 .75rem rgba(4, 7, 6, .6); }
-  .ra.is-live #architecture .arch .arch-bound { position: static; display: block; height: var(--rail); min-height: 0; padding: 0; border: 0; border-bottom: .125rem solid rgba(79, 203, 147, .5); background: linear-gradient(90deg, transparent calc(50% - .0625rem), rgba(79, 203, 147, .7) calc(50% - .0625rem) calc(50% + .0625rem), transparent calc(50% + .0625rem)) 0 100% / 100% 45% no-repeat; }
-  .ra.is-live #architecture .arch .arch-bound.ra-at { padding: 0; border-bottom-color: var(--signal-bright); background-color: rgba(79, 203, 147, .14); }
-  .ra.is-live #architecture .arch .arch-bound .ab-rule { display: none; }
-  .ra.is-live #architecture .arch .arch-bound .ab-line { position: absolute; left: 0; right: 0; top: calc(var(--rail) + var(--hgap)); max-width: 14em; margin: 0; padding: 0; opacity: 0; pointer-events: none; color: var(--paper); font: 400 calc(var(--hn) * .84)/1.06 var(--serif); letter-spacing: -.01em; text-transform: none; text-shadow: 0 0 2.5rem rgba(4, 7, 6, .9), 0 0 .75rem rgba(4, 7, 6, .6); transition: opacity .25s linear; }
-  .ra.is-live #architecture .arch .arch-bound.ra-at .ab-line { padding: 0; color: var(--paper); font: 400 calc(var(--hn) * .92)/1.05 var(--serif); letter-spacing: -.012em; opacity: 1; }
-  .ra.is-live #architecture .arch .arch-bound.ra-at .ab-line::before { content: "The boundary"; content: "The boundary" / ""; display: block; margin-bottom: .875rem; color: var(--signal-bright); font: 500 .75rem/1 var(--mono); letter-spacing: .14em; text-transform: uppercase; text-shadow: 0 0 1rem rgba(4, 7, 6, .95); }
-  .ra.is-live #architecture .arch .arch-floor { position: absolute; width: 1px; height: 1px; min-height: 0; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
-  .ra.is-live #architecture .arch-cap { margin-top: .75rem; }
-  .ra.is-live #architecture .arch:not(.has-open):not(:has(.arch-bound.ra-at)) .arch-list { grid-template-columns: minmax(0, 1fr); max-width: min(22rem, 27vw); }
-  .ra.is-live #architecture .arch:not(.has-open):not(:has(.arch-bound.ra-at)) .arch-list > :is(.arch-h, .arch-bound) { grid-row: auto; }
-  .ra.is-live #architecture .arch:not(.has-open):not(:has(.arch-bound.ra-at)) .arch-layer { align-items: baseline; gap: 1rem; height: clamp(2rem, 4.6svh, 2.625rem); padding: 0 .375rem .375rem; border-bottom-width: var(--hair); border-bottom-color: rgba(245, 242, 236, .2); }
-  .ra.is-live #architecture .arch:not(.has-open):not(:has(.arch-bound.ra-at)) .arch-layer .nm { position: static; width: auto; height: auto; overflow: visible; clip-path: none; color: rgba(245, 242, 236, .9); font-size: 1.0625rem; line-height: 1.2; text-shadow: 0 0 1rem rgba(4, 7, 6, .95); }
-  .ra.is-live #architecture .arch:not(.has-open):not(:has(.arch-bound.ra-at)) .arch-layer.is-hot .nm { color: var(--paper); }
-  .ra.is-live #architecture .arch:not(.has-open):not(:has(.arch-bound.ra-at)) .arch-bound { position: relative; height: clamp(1.75rem, 3.8svh, 2.25rem); border-bottom: .125rem solid rgba(79, 203, 147, .6); background: none; }
-  .ra.is-live #architecture .arch:not(.has-open):not(:has(.arch-bound.ra-at)) .arch-bound::before { content: "The boundary"; content: "The boundary" / ""; position: absolute; left: .375rem; bottom: .375rem; color: var(--signal-bright); font: 500 .6875rem/1 var(--mono); letter-spacing: .14em; text-transform: uppercase; }
+  .ra.is-live #architecture .arch .arch-layer[aria-expanded="true"] .nm { font: 400 var(--big)/1.04 var(--serif); letter-spacing: -.012em; color: var(--paper); animation: ra-say .4s var(--ease-out, ease-out) both; }
+  .ra.is-live #architecture .arch .arch-list > .arch-panel { box-sizing: border-box; min-height: var(--say); padding: .125rem 0 .5rem 3.25rem; border-left: 1px solid rgba(245, 242, 236, .4); pointer-events: none; }
+  .ra.is-live #architecture .arch .arch-panel > p { max-width: 38ch; font: 400 1rem/1.45 var(--sans); }
+  .ra.is-live #architecture .arch .arch-bound { position: relative; display: block; height: auto; min-height: 0; margin: clamp(.5rem, 1.5svh, .875rem) 0; padding: 0; border: 0; background: none; }
+  .ra.is-live #architecture .arch .arch-bound::before { content: "The boundary"; content: "The boundary" / ""; display: flex; align-items: center; height: var(--row); padding-left: 1rem; border-radius: .125rem; background: rgba(79, 203, 147, .13); box-shadow: inset 1px 0 0 var(--signal-bright); color: var(--signal-bright); font: 400 1rem/1.04 var(--sans); letter-spacing: 0; text-transform: none; }
+  .ra.is-live #architecture .arch .arch-bound.ra-at { background: none; padding: 0; }
+  .ra.is-live #architecture .arch .arch-bound.ra-at::before { height: calc(var(--big) * 1.32); background: none; font: 400 var(--big)/1.04 var(--serif); letter-spacing: -.012em; }
+  .ra.is-live #architecture .arch .arch-bound .ab-line { display: none; }
+  .ra.is-live #architecture .arch .arch-bound.ra-at .ab-line { display: block; box-sizing: border-box; min-height: var(--say); max-width: none; margin: 0; padding: .125rem 0 .5rem 1rem; box-shadow: inset 1px 0 0 var(--signal-bright); opacity: 1; color: rgba(245, 242, 236, .92); font: 400 1rem/1.45 var(--sans); letter-spacing: 0; text-transform: none; animation: ra-say .4s .12s var(--ease-out, ease-out) both; }
 }
 
-/* the room on a phone or an upright tablet: the picture above, the words below; the index a row of numbers, the open layer under it */
+/* a phone or an upright tablet, composed on its own. The first screen: the claim, the building as a tall slice with its
+   names, then what it means. The descent: the picture above; below it the eight names in two halves with the boundary
+   between them, and the open layer */
 @media screen and (scripting: enabled) and (min-height: 500px) and (max-width: 760px), screen and (scripting: enabled) and (min-height: 500px) and (orientation: portrait) and (max-width: 1100px) {
-  body[data-page="platform"] .ra:not(.is-off) .ra-first { align-items: flex-end; padding-bottom: 5.5rem; }
-  body[data-page="platform"] .ra:not(.is-off) #architecture.ra-open { align-items: flex-end; padding-bottom: 5.25rem; }
-  .ra:not(.is-off) .ra-open > .container > * { width: 100%; }
-  .ra.is-live #architecture .ch-head { margin-bottom: .5rem; }
-  .ra.is-live #architecture .ch-title { max-width: none; font-size: clamp(1.375rem, 6vw, 1.75rem); }
-  .ra.is-live #architecture .arch .arch-head { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); }
-  .ra.is-live #architecture .arch .arch-list { position: relative; display: grid; grid-template-columns: repeat(9, minmax(0, 1fr)); column-gap: .1875rem; align-content: start; }
-  .ra.is-live #architecture .arch.has-open .arch-list, .ra.is-live #architecture .arch:has(.arch-bound.ra-at) .arch-list { min-height: clamp(11.5rem, 27svh, 14rem); }
-  .ra.is-live #architecture .arch .arch-list > :is(.arch-h, .arch-bound) { grid-row: 1; }
-  .ra.is-live #architecture .arch .arch-list > .arch-panel { grid-row: 2; grid-column: 1 / -1; padding: 3.125rem 0 0; }
-  .ra.is-live #architecture .arch .arch-panel > p { max-width: 38ch; font-size: .9375rem; }
-  .ra.is-live #architecture .arch .arch-layer { position: static; display: flex; align-items: center; justify-content: center; min-height: 2.75rem; padding: 0; border: 0; border-bottom: .125rem solid rgba(245, 242, 236, .2); }
-  .ra.is-live #architecture .arch .arch-layer::before, .ra.is-live #architecture .arch .arch-layer::after { display: none; }
-  .ra.is-live #architecture .arch .arch-layer[aria-expanded="true"] { align-items: center; padding: 0; border-bottom-color: var(--signal-bright); }
-  .ra.is-live #architecture .arch .arch-layer .nm { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; font-size: .6875rem; }
-  .ra.is-live #architecture .arch .arch-layer[aria-expanded="true"] .nm { left: 0; top: 3.375rem; width: auto; height: auto; overflow: visible; clip-path: none; font-size: clamp(1.375rem, 6vw, 1.75rem); }
-  .ra.is-live #architecture .arch .arch-bound { position: static; display: block; min-height: 2.75rem; padding: 0; border: 0; border-bottom: .125rem solid rgba(79, 203, 147, .55); background: linear-gradient(90deg, transparent calc(50% - .0625rem), rgba(79, 203, 147, .75) calc(50% - .0625rem) calc(50% + .0625rem), transparent calc(50% + .0625rem)) 0 100% / 100% 50% no-repeat; }
-  .ra.is-live #architecture .arch .arch-bound.ra-at { padding: 0; border-bottom-color: var(--signal-bright); background: rgba(79, 203, 147, .14); }
-  .ra.is-live #architecture .arch .arch-bound .ab-rule { display: none; }
-  .ra.is-live #architecture .arch .arch-bound .ab-line { position: absolute; left: 0; right: 0; top: 3.375rem; margin: 0; opacity: 0; pointer-events: none; color: var(--paper); font: 400 clamp(1.375rem, 6vw, 1.75rem)/1.16 var(--serif); letter-spacing: 0; text-transform: none; transition: opacity .25s linear; }
-  .ra.is-live #architecture .arch .arch-bound.ra-at .ab-line { padding-bottom: 0; font-size: clamp(1.375rem, 6vw, 1.75rem); line-height: 1.16; opacity: 1; }
-  .ra.is-live #architecture .arch .arch-bound.ra-at .ab-line::before { content: "The boundary"; content: "The boundary" / ""; display: block; margin-bottom: .5rem; color: var(--signal-bright); font: 500 .6875rem/1 var(--mono); letter-spacing: .14em; text-transform: uppercase; }
-  /* the named index on a phone: with no layer open, the four that decide and the four that execute side by side, the boundary between */
-  .ra.is-live #architecture .arch:not(.has-open):not(:has(.arch-bound.ra-at)) .arch-list { grid-template-columns: minmax(0, 1fr) .875rem minmax(0, 1fr); column-gap: .5rem; }
-  .ra.is-live #architecture .arch:not(.has-open):not(:has(.arch-bound.ra-at)) .arch-list > h3:nth-of-type(-n+4) { grid-column: 1; }
-  .ra.is-live #architecture .arch:not(.has-open):not(:has(.arch-bound.ra-at)) .arch-list > h3:nth-of-type(n+5) { grid-column: 3; }
-  .ra.is-live #architecture .arch:not(.has-open):not(:has(.arch-bound.ra-at)) .arch-list > h3:is(:nth-of-type(1), :nth-of-type(5)) { grid-row: 1; }
-  .ra.is-live #architecture .arch:not(.has-open):not(:has(.arch-bound.ra-at)) .arch-list > h3:is(:nth-of-type(2), :nth-of-type(6)) { grid-row: 2; }
-  .ra.is-live #architecture .arch:not(.has-open):not(:has(.arch-bound.ra-at)) .arch-list > h3:is(:nth-of-type(3), :nth-of-type(7)) { grid-row: 3; }
-  .ra.is-live #architecture .arch:not(.has-open):not(:has(.arch-bound.ra-at)) .arch-list > h3:is(:nth-of-type(4), :nth-of-type(8)) { grid-row: 4; }
-  .ra.is-live #architecture .arch:not(.has-open):not(:has(.arch-bound.ra-at)) .arch-list > .arch-bound { grid-column: 2; grid-row: 1 / span 4; min-height: 0; border: 0; background: linear-gradient(90deg, transparent calc(50% - .0625rem), rgba(79, 203, 147, .75) calc(50% - .0625rem) calc(50% + .0625rem), transparent calc(50% + .0625rem)); }
-  .ra.is-live #architecture .arch:not(.has-open):not(:has(.arch-bound.ra-at)) .arch-layer { justify-content: flex-start; align-items: baseline; gap: .5rem; min-height: 2.75rem; padding: .375rem 0; border-bottom-width: var(--hair); }
-  .ra.is-live #architecture .arch:not(.has-open):not(:has(.arch-bound.ra-at)) .arch-layer .nm { position: static; width: auto; height: auto; overflow: visible; clip-path: none; white-space: normal; color: rgba(245, 242, 236, .9); font-size: .875rem; line-height: 1.2; text-align: left; }
-  .ra.is-live #architecture .arch .arch-floor { position: absolute; width: 1px; height: 1px; min-height: 0; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
-  .ra.is-live #architecture .arch-cap { margin-top: .25rem; }
+  body[data-page="platform"] .ra:not(.is-off) .ra-first > .container { grid-template-columns: minmax(0, 1fr) clamp(10.75rem, 45vw, 17rem); grid-template-rows: auto minmax(0, 1fr) auto auto; column-gap: 0; padding-top: calc(var(--nav-h) + clamp(.625rem, 2.4svh, 2rem)); padding-bottom: 3rem; }
+  .ra:not(.is-off) .ra-first .hero-copy { display: contents; }
+  body[data-page="platform"] .ra:not(.is-off) .ra-first .hero-copy > * { grid-column: 1 / -1; }
+  body[data-page="platform"] .ra:not(.is-off) .ra-first h1 { grid-row: 1; max-width: none; font-size: clamp(1.75rem, min(8.6vw, 5svh), 4rem); line-height: 1.05; }
+  .ra:not(.is-off) .ra-fit { grid-area: 2 / 1; margin: clamp(.75rem, 2.4svh, 2rem) 0 clamp(1.5rem, 3.4svh, 2.75rem); }
+  body[data-page="platform"] .ra:not(.is-off) .ra-first .lede { grid-row: 3; max-width: 46ch; margin: 0; font-size: clamp(.9375rem, 2.4vw, 1.25rem); line-height: 1.42; }
+  .ra:not(.is-off) .ra-first .hero-act { grid-row: 4; margin-top: .5rem; }
+    .ra-lab i { width: 1.375rem; }
+  .ra-lab--h { font-size: clamp(1.125rem, 2.8vw, 1.5rem); }
+  .ra-lab--bd { padding: .1875rem .5rem .25rem; }
+  .ra-mark { padding: .1875rem .4375rem .25rem; }
+  .ra-mark span { display: none; }
+  /* where a short phone has no room for eight names and three headings at their size (room-arch.js: sizeLabs) */
+  .ra-labs.is-low .ra-lab { font-size: .75rem; line-height: 1.15; }
+  .ra-labs.is-low .ra-lab--h { font-size: 1rem; line-height: 1.05; }
+  .ra-labs.is-low .ra-lab--bd { padding: .125rem .5rem .1875rem; }
+  .ra-labs:is(.is-low, .is-slim) .ra-mark { padding: .125rem .25rem .1875rem; font-size: .75rem; }
+
+  body[data-page="platform"] .ra:not(.is-off) #architecture.ra-open { align-items: flex-end; padding-bottom: 3.25rem; }
+  .ra:not(.is-off) .ra-open > .container > * { width: 100%; pointer-events: auto; }
+  .ra.is-live #architecture .ch-head { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  /* the index: four names under Estimate, four under Deterministic, the boundary's line between them with its own name at
+     its foot. A name takes the reader to its floor; the open one is set large under the index, with what it does. The
+     rows keep their places at every stop: the last one holds the longest sentence */
+  .ra.is-live #architecture .arch .arch-list { --row: clamp(1.875rem, 4.2svh, 2.75rem); --top: 1.75rem; --bd: 2.25rem; --nm: clamp(1.75rem, 8vw, 3rem); --fs: clamp(1rem, 2.4vw, 1.25rem); --lines: 3; --name: calc(var(--nm) * 1.06 + .375rem); --mid: calc((100% - 1rem) * .526 + .5rem); position: relative; display: grid; grid-template-columns: minmax(0, 1.11fr) minmax(0, 1fr); grid-template-rows: repeat(4, var(--row)) var(--bd) minmax(calc(.875rem + var(--name) + var(--fs) * 1.45 * var(--lines)), auto); column-gap: 1rem; min-height: 0; padding: var(--top) 0 0; }
+  .ra.is-live #architecture .arch .arch-list::before { content: ""; position: absolute; left: var(--mid); top: .25rem; width: .125rem; height: calc(var(--top) + 4 * var(--row)); margin-left: -.0625rem; background: var(--signal-bright); }
+  .ra.is-live #architecture .arch .arch-list > .arch-h { grid-column: 1; margin: 0; }
+  .ra.is-live #architecture .arch .arch-list > h3:nth-of-type(n + 5) { grid-column: 2; }
+  .ra.is-live #architecture .arch .arch-list > h3:nth-of-type(4n + 1) { grid-row: 1; } .ra.is-live #architecture .arch .arch-list > h3:nth-of-type(4n + 2) { grid-row: 2; }
+  .ra.is-live #architecture .arch .arch-list > h3:nth-of-type(4n + 3) { grid-row: 3; } .ra.is-live #architecture .arch .arch-list > h3:nth-of-type(4n + 4) { grid-row: 4; }
+  .ra.is-live #architecture .arch .arch-list > h3:nth-of-type(4n + 1)::before { content: "Estimate"; content: "Estimate" / ""; position: absolute; left: 0; top: 0; font: 400 1.0625rem/1.2 var(--serif); letter-spacing: 0; color: var(--paper); }
+  .ra.is-live #architecture .arch .arch-list > h3:nth-of-type(5)::before { content: "Deterministic"; content: "Deterministic" / ""; left: calc(var(--mid) + .5rem); color: var(--signal-bright); }
+  .ra.is-live #architecture .arch .arch-layer { position: static; display: flex; align-items: center; justify-content: flex-start; gap: 0; width: 100%; height: var(--row); min-height: 0; padding: 0; border: 0; border-bottom: 1px solid rgba(245, 242, 236, .2); background: none; text-align: left; }
+  .ra.is-live #architecture .arch .arch-bound ~ .arch-h .arch-layer { border-bottom-color: rgba(79, 203, 147, .36); }
+  .ra.is-live #architecture .arch .arch-layer .n { flex: none; width: 1.25rem; font: 400 var(--fs-small)/1.1 var(--sans); font-variant-numeric: tabular-nums; letter-spacing: 0; color: rgba(245, 242, 236, .62); }
+  .ra.is-live #architecture .arch .arch-layer .nm { font: 400 var(--fs-small)/1.1 var(--sans); letter-spacing: 0; color: rgba(245, 242, 236, .9); }
+  .ra.is-live #architecture .arch .arch-layer[aria-expanded="true"] { padding: 0; border-bottom: .125rem solid var(--paper); background: linear-gradient(0deg, rgba(245, 242, 236, .16), rgba(245, 242, 236, .02)); }
+  .ra.is-live #architecture .arch .arch-bound ~ .arch-h .arch-layer[aria-expanded="true"] { border-bottom-color: var(--signal-bright); background: linear-gradient(0deg, rgba(79, 203, 147, .24), rgba(79, 203, 147, .02)); }
+  .ra.is-live #architecture .arch .arch-layer[aria-expanded="true"] :is(.n, .nm) { color: var(--paper); }
+  .ra.is-live #architecture .arch .arch-bound { grid-row: 5; grid-column: 1 / -1; position: static; display: block; height: var(--bd); min-height: 0; margin: 0; padding: 0; border: 0; background: none; }
+  .ra.is-live .ra-bound { inset: calc(var(--top) + 4 * var(--row) + .25rem) auto auto var(--mid); translate: -50% 0; height: 1.75rem; padding: 0 .625rem; border-radius: .125rem; background: #0A1210; box-shadow: inset 0 0 0 1px var(--signal-bright); color: var(--signal-bright); font: 400 var(--fs-small)/1 var(--sans); white-space: nowrap; }
+  .ra.is-live .ra-bound::before { content: "The boundary"; content: "The boundary" / ""; } .ra.is-live .ra-bound::after { content: ""; position: absolute; inset: -.25rem -.5rem; }
+  .ra.is-live .arch-bound.ra-at .ra-bound { background: var(--signal-bright); color: #06120C; font-weight: 500; }
+  .ra.is-live #architecture .arch .arch-list > .arch-panel { grid-row: 6; grid-column: 1 / -1; padding: .875rem 0 0; border: 0; }
+  .ra.is-live #architecture .arch .arch-panel > p { max-width: 42ch; font: 400 var(--fs)/1.45 var(--sans); }
+  .ra.is-live #architecture .arch .arch-bound .ab-line { position: absolute; grid-row: auto; left: 0; right: 0; top: calc(var(--top) + 4 * var(--row) + var(--bd) + .875rem); max-width: none; margin: 0; padding: 0; opacity: 0; pointer-events: none; color: rgba(245, 242, 236, .92); font: 400 var(--fs)/1.45 var(--sans); letter-spacing: 0; text-transform: none; }
+  .ra.is-live #architecture .arch .arch-bound.ra-at .ab-line { padding: 0; opacity: 1; font: 400 var(--fs)/1.45 var(--sans); animation: ra-say .4s var(--ease-out, ease-out) both; }
+  .ra.is-live #architecture .arch :is(.arch-panel, .ab-line)::before { content: attr(data-name); content: attr(data-name) / ""; display: block; margin-bottom: .375rem; color: var(--paper); font: 400 var(--nm)/1.06 var(--serif); letter-spacing: -.01em; }
+  .ra.is-live #architecture .arch .arch-panel::before { animation: ra-say .4s var(--ease-out, ease-out) both; }
+  .ra.is-live #architecture .arch .arch-bound .ab-line::before { color: var(--signal-bright); }
+  @media (max-width: 379.98px) { .ra.is-live #architecture .arch .arch-layer :is(.n, .nm) { font-size: .75rem; } }
+  @media (max-width: 365px) { .ra.is-live #architecture .arch .arch-list { --lines: 4; } }
+  @media (max-width: 345px) { .ra.is-live #architecture .arch .arch-layer .n { display: none; } }   /* the narrowest phones: the names, without their numbers */
+  @media (max-height: 700px) { .ra.is-live #architecture .arch .arch-list { --name: 0rem; } .ra.is-live #architecture .arch :is(.arch-panel, .ab-line)::before { display: none; } }   /* a short phone: the open name is the lit one in the index, and the picture keeps its height */
 }
+@media (max-width: 345px) { body[data-page="platform"] .ra.is-dark .ra-first h1, body[data-page="platform"] .ra:not(.is-off) .ra-first h1 { font-size: 1.625rem; } }   /* the narrowest phones: the longer line fits with room to spare */

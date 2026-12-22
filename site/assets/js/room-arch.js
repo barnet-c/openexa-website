@@ -1,14 +1,17 @@
 /* OpenEXA Security Architecture: the building in section, live. The same building as the Home's night room (world.js),
-   cut open on its front: four floors that decide (01 signal intelligence, 02 the model layer, 03 domain-specific
-   agents, 04 the Execution Council), the stone boundary with its five brass-cased openings, four floors that execute
-   (05 routing, 06 execution, 07 MCP server, 08 authentication), the record's shaft running past them all. The reader's
-   scroll is the camera: the whole section first, then down it floor by floor. The eight-layer explorer (arch.js) is
-   the index of that descent: the floor the camera stands at is the layer it holds open, and choosing a layer takes
-   the camera to its floor. Loaded after first paint by room-arch-load.js as a module; three r181 is vendored. The
-   building is modelled and its light baked in Blender (tools/blender/room_arch.py -> assets/room-arch/). No frame is
-   drawn while the stage is off screen or the tab is hidden. Reduced motion: no camera travel and no clock, one still
-   per station, crossfaded. What the picture shows is the page's own schematic (the hero plate it replaces): a rejected
-   proposal stops at the Council, above the boundary; an approved one crosses it and settles with a counterparty. */
+   cut open on its front: four floors that estimate (01 signal intelligence, 02 the model layer, 03 domain-specific
+   agents, 04 the Execution Council), the stone boundary with its five brass-cased openings, four floors that are
+   deterministic (05 routing, 06 execution, 07 MCP server, 08 authentication).
+   The first screen says the split at a glance: the upper four in the cool light of the crowd's floor, the lower four in
+   brass, and the boundary between them drawn out to a band taller than any floor (uLift). Each layer is named beside its
+   own floor, and two proposals stay drawn: one stops at the Council, one crosses and settles.
+   Then the reader's scroll goes down the building floor by floor, the boundary a stop of its own. The eight-layer
+   explorer (arch.js) stands beside it whole, as the index of that descent: the floor the camera is at is the layer it
+   holds open, and choosing a layer takes the camera to its floor. A reader who stops between two floors is carried to the
+   nearer one; the page's own scroll is not touched.
+   Loaded after first paint by room-arch-load.js as a module; three r181 is vendored. The building is modelled and its
+   light baked in Blender (tools/blender/room_arch.py -> assets/room-arch/). No frame is drawn while the stage is off
+   screen or the tab is hidden. Reduced motion: no camera travel and no clock, one still per station, crossfaded. */
 import * as THREE from '../vendor/three/three.module.min.js';
 
 const host = document.querySelector('[data-room-arch]');
@@ -24,17 +27,20 @@ const asset = (name) => new URL('assets/room-arch/' + name, document.baseURI).hr
 // the film's colours (world.js)
 const C = { agent: '#DDF3E6', lamp: '#FFDCB0', green: '#4FCB93', hot: '#7BE3B4', reject: '#D9675D', paper: '#F5F2EC', ink: '#0E1512' };
 // the building, as tools/blender/room_arch.py builds it (three.js: x across, y up, the cut on z = 0, the rooms behind it)
-const D = 13, CLEAR = 3.3, LANES = [-6, -3, 0, 3, 6], B0 = 14.4, B1 = 16, TOP = 30.5, SX0 = 12.3, SX1 = 14.6;
+const D = 13, CLEAR = 3.3, LANES = [-6, -3, 0, 3, 6], B0 = 14.4, B1 = 16, TOP = 30.5;
 const Z = [26.8, 23.2, 19.6, 16.0, 10.8, 7.2, 3.6, 0];        // the floors of layers 01..08
 const GY = D - 1.3;                                           // the Council's wall stands this far in
-const SMAX = 11;                                              // stations: 0 the first screen, 1 the whole section, 2-5 layers 01-04, 6 the boundary, 7-10 layers 05-08, 11 the hand-over
-const stationOf = (i) => (i < 4 ? i + 2 : i + 3);
-const layerAt = (st) => (st >= 2 && st <= 5 ? st - 2 : st >= 7 ? Math.min(st, 10) - 3 : -1);   // 08 stays open through the hand-over: the words fade on it, not on the index
+const SMAX = 10, BOUND = 5;                                   // stations: 0 the first screen, 1-4 layers 01-04, 5 the boundary, 6-9 layers 05-08, 10 the hand-over
+const stationOf = (i) => (i < 4 ? i + 1 : i + 2);
+const layerAt = (st) => (st >= 1 && st <= 4 ? st - 1 : st > BOUND ? Math.min(st, 9) - 2 : -1);   // 08 stays open through the hand-over
+const HI = 2.6;                                               // the first screen's boundary: this much taller than it stands
+const liftY = (y, k) => y + k * HI * clamp((y - B0) / (B1 - B0));   // what is above it goes up with it
+// the scroll as the room reads it: each station holds for half of its stretch, and a reader who stops between two is carried to the nearer one
+const journey = (v, still) => { const i = Math.min(Math.floor(v), SMAX), t = clamp((v - i - 0.27) / 0.46); return i + (still ? Math.round(t) : t); };
 
 // the camera's line: [position, target, field of view], one per station
 const KEYS = [
-  [[-13.0, 10.5, 131.0], [1.3, 13.3, 0.0], 18.8],               // the first screen: a long lens on the whole section, the wet ground under it
-  [[-27.0, 20.0, 60.0], [2.6, 14.6, -5.0], 32],               // nearer, from its left: the cut and the depth behind it (a margin at its right for the plate's labels)
+  [[-34.0, 36.0, 122.0], [0.0, 15.0, -5.0], 18],               // the first screen: a long lens from above and the left, so every floor shows what stands on it (its size and place come from the page's own box: fit)
   [[-3.6, Z[0] + 1.75, 11.0], [1.6, Z[0] + 1.45, -6.5], 33],
   [[3.4, Z[1] + 1.6, 10.4], [-0.6, Z[1] + 1.25, -6.5], 33],
   [[-4.2, Z[2] + 2.3, 9.4], [1.2, Z[2] + 0.55, -6.0], 36],
@@ -47,35 +53,35 @@ const KEYS = [
   [[-2.6, Z[2] + 3.1, 15.0], [1.2, Z[2] + 0.1, -7.0], 34],     // the hand-over: back out, level with 03, its thousands of agents lit, while the page below rises over it
 ].map((k) => ({ p: new THREE.Vector3(...k[0]), t: new THREE.Vector3(...k[1]), f: k[2] }));
 // on a phone the words stand at the foot of the picture: at the boundary the camera stays close on the stone (nothing lit under the words)
-const KEYS_P = { 6: { p: new THREE.Vector3(-2.4, 15.5, 7.6), t: new THREE.Vector3(0.7, 15.2, 0.0), f: 31 } };
+const KEYS_P = { 5: { p: new THREE.Vector3(-2.6, 16.3, 10.6), t: new THREE.Vector3(0.6, 15.3, 0.0), f: 31 } };
 
 const FOG = /* glsl */`uniform vec3 uFogC; uniform vec2 uFogNF; float fogF(float d){ float u = clamp((d - uFogNF.x) / (uFogNF.y - uFogNF.x), 0.0, 1.0); return 1.0 - (1.0 - u) * (1.0 - u); }`;
 const HASH = /* glsl */`float h11(float n){ return fract(sin(n * 127.1 + 311.7) * 43758.5453); }`;
 // the wet floor: the room is drawn once more, turned over in the floor's plane (uRef: on, the plane, the room's top)
-const REFV = /* glsl */`uniform vec3 uRef; varying float vY0; vec3 refl(vec3 w){ vY0 = w.y; w.y = mix(w.y, 2.0 * uRef.y - w.y, uRef.x); return w; }`;
-const REFF = /* glsl */`uniform vec3 uRef; varying float vY0; void cut(){ if (uRef.x > 0.5 && (vY0 < uRef.y + 0.04 || vY0 > uRef.z)) discard; }`;
+const REFV = /* glsl */`uniform vec3 uRef; uniform float uLift; varying float vY0, vX0; vec3 refl(vec3 w){ vY0 = w.y; vX0 = w.x; w.y += uLift * clamp((w.y - ${B0.toFixed(1)}) / ${(B1 - B0).toFixed(1)}, 0.0, 1.0); w.y = mix(w.y, 2.0 * uRef.y - w.y, uRef.x); return w; }`;
+const REFF = /* glsl */`uniform vec3 uRef; uniform float uSlice; varying float vY0, vX0; void cut(){ if (abs(vX0) > uSlice) discard; if (uRef.x > 0.5 && (vY0 < uRef.y + 0.04 || vY0 > uRef.z)) discard; }`;
 
 const api0 = {};
-let wake = null;
-const off = () => {
-  if (!host || host.classList.contains('is-off')) return;
-  // the stage lets go of its pinned height: a reader inside the room, or below it, keeps their place
-  const r = host.getBoundingClientRect(), span = r.height - innerHeight, at = span > 0 ? -r.top / span : 0, inside = r.top < -8 && r.bottom > 8, below = r.bottom <= 8;
-  host.classList.add('is-off'); host.classList.remove('is-live', 'is-on'); root.classList.remove('ra-over');
-  host.querySelectorAll('.ra-first, .ra-open').forEach((el) => { el.style.opacity = ''; el.style.transform = ''; el.classList.remove('is-gone'); });
-  host.querySelectorAll('.ra-foot').forEach((el) => { el.style.transform = ''; });
-  host.querySelectorAll('.ra-replay').forEach((el) => { el.hidden = true; });
-  if (wake) { wake(); wake = null; }
-  if (inside) { const el = (at > 0.05 && host.querySelector('.ra-open')) || host; scrollTo({ top: Math.max(0, scrollY + el.getBoundingClientRect().top - (el === host ? 0 : 72)), behavior: 'instant' }); }
-  else if (below) scrollBy({ top: host.getBoundingClientRect().height - r.height, behavior: 'instant' });
-};
-if (host) setTimeout(() => { boot().catch(off); }, 0);
+let wake = null, stop = null;
+// the one way out is the guard's (turn.js): final. Here, what only the room knows: its controls go, the explorer's own
+// drawing wakes, the loop and the graphics context end (stop)
+const guard = window.OXA && window.OXA.room, off = guard && guard.off;
+if (host && guard) {
+  host.addEventListener('room:off', () => {
+    host.querySelectorAll('.ra-first, .ra-open').forEach((el) => { el.classList.remove('is-gone'); });
+    host.querySelectorAll('.ra-motion').forEach((el) => { el.hidden = true; });
+    if (wake) { wake(); wake = null; }
+    if (stop) stop();
+  });
+  setTimeout(() => { boot().catch(off); }, 0);
+}
 
 async function boot() {
   let sliceT = performance.now();
   const slice = async () => { if (performance.now() - sliceT > 5) { await new Promise((r) => setTimeout(r, 0)); sliceT = performance.now(); } };
   const stage = host.querySelector('.ra-stage'), canvas = host.querySelector('.ra-cv');
-  const btns = Array.from(host.querySelectorAll('.arch-layer')), boundRow = host.querySelector('.arch-bound');
+  const btns = Array.from(host.querySelectorAll('.arch-layer')), boundRow = host.querySelector('.arch-bound'), boundBtn = document.createElement('button');
+  if (host.classList.contains('is-off')) return;                    // let go before the room arrived: it stays the ordinary page
   if (!stage || !canvas || btns.length !== 8) return off();        // the explorer is the room's index: without it the page stays as it reads
   let renderer;
   try { renderer = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: false, powerPreference: 'high-performance', stencil: false }); } catch (e) { return off(); }
@@ -83,7 +89,6 @@ async function boot() {
   await slice();
   const mqReduce = matchMedia('(prefers-reduced-motion: reduce)');
   const mqNarrow = matchMedia('(max-width: 760px), (orientation: portrait) and (max-width: 1100px)');
-  const mqTall = matchMedia('(min-height: 500px)');
   const phone = matchMedia('(max-width: 760px), (pointer: coarse) and (max-width: 1024px)').matches;
   let reduced = mqReduce.matches;
   renderer.setPixelRatio(1);
@@ -97,12 +102,13 @@ async function boot() {
   const camera = new THREE.PerspectiveCamera(28, 1.6, 0.3, 620);
   const G = {                                                   // read by every material
     uTime: { value: 0 }, uCam: { value: new THREE.Vector3() }, uFogC: { value: lin('#020403') }, uFogNF: { value: new THREE.Vector2(60, 400) },
-    uPx: { value: 1600 }, uFocus: { value: 30 }, uAp: { value: 0.02 }, uView: { value: new THREE.Vector2(1, 1) }, uRef: { value: new THREE.Vector3(0, 0, TOP + 1) },
+    uPx: { value: 1600 }, uFocus: { value: 30 }, uAp: { value: 0.02 }, uView: { value: new THREE.Vector2(1, 1) }, uRef: { value: new THREE.Vector3(0, 0, TOP + 1) }, uLift: { value: 0 }, uSlice: { value: 99 }, uSplit: { value: 0 }, uFar: { value: 0 },
   };
   const GREEN = lin(C.green), HOT = lin(C.hot), AGENT = lin(C.agent), PAPER = lin(C.paper), LAMP = lin(C.lamp);
   const u = (o) => Object.assign({}, G, o);
   const black = new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1); black.needsUpdate = true;
-  let dirty = true;
+  let dirty = true, rouse = () => {};
+  const ask = () => { dirty = true; rouse(); };   // the picture has changed: a frame is owed
 
   // ---------------------------------------------------------------- the building (Blender: geometry + baked light)
   const roomU = u({ tLM: { value: black }, uHas: { value: 0 }, uGain: { value: 2.6 }, uG: { value: GREEN }, tRefl: { value: black }, uReflK: { value: 1 } });
@@ -111,17 +117,20 @@ async function boot() {
     vertexShader: /* glsl */`attribute float aMat; varying vec3 vP, vN; varying vec2 vUv; varying float vMat; ${REFV}
       void main(){ vUv = uv; vMat = aMat; vN = normal; vP = position; gl_Position = projectionMatrix * viewMatrix * vec4(refl(position), 1.0); }`,
     fragmentShader: /* glsl */`
-      uniform sampler2D tLM, tRefl; uniform float uHas, uGain, uReflK, uTime; uniform vec3 uCam, uG; uniform vec2 uView; varying vec3 vP, vN; varying vec2 vUv; varying float vMat; ${FOG} ${HASH} ${REFF}
+      uniform sampler2D tLM, tRefl; uniform float uHas, uGain, uReflK, uTime, uSplit, uFar; uniform vec3 uCam, uG; uniform vec2 uView; varying vec3 vP, vN; varying vec2 vUv; varying float vMat; ${FOG} ${HASH} ${REFF}
       void main(){
         cut();
         if (uRef.x > 0.5 && vMat > 4.5 && vMat < 5.5) discard;                                              // a floor is not seen in a floor
         vec3 Na = abs(normalize(vN)); vec3 pw = vec3(vP.x, mix(vP.y, 2.0 * uRef.y - vP.y, uRef.x), vP.z);
         vec3 lm = uHas > 0.5 ? texture2D(tLM, vUv).rgb * uGain : vec3(0.05, 0.035, 0.015) * (0.4 + 0.6 * Na.z);
-        float gk = clamp((lm.g - lm.r) / max(lm.g, 1e-4) * 3.0, 0.0, 1.0);                                  // lit by an opening's green
+        float gk = clamp((lm.g - lm.r) / max(lm.g, 1e-4) * 3.0, 0.0, 1.0) * smoothstep(0.03, 0.12, lm.g);                                  // lit by an opening's green
         float inB = step(${(B0 - 0.11).toFixed(2)}, vP.y) * step(vP.y, ${(B1 + 0.11).toFixed(2)}) * step(-1.1, vP.z);        // the boundary's band, at the cut
         float ln = exp(-abs(vP.z + 0.125) / 0.06) + 0.6 * exp(-abs(vP.z + 0.775) / 0.08);                   // inside a casing the green is two lines: at its mouth, deep in
         vec3 grn = mix(uG * min(dot(lm, vec3(0.3, 0.6, 0.1)) * 0.6, 1.5), uG * (0.035 + 0.75 * ln), inB);
-        lm = mix(lm, grn, gk);                                                                              // green, never white
+        float hi = step(${(B1 - 0.02).toFixed(2)}, vP.y) * (1.0 - gk);                                                        // the four floors that estimate: the crowd's own cool light; the four below stay brass
+        lm = mix(lm, dot(lm, vec3(0.42, 0.46, 0.12)) * vec3(0.74, 0.92, 0.86) * 0.9, hi * uSplit);
+        lm *= 1.0 + uFar * 0.75 * (1.0 - step(14.0, vP.y));
+        lm = mix(lm, grn * (1.0 + uFar * 1.4 * inB), gk);                                                     // green, never white
         lm *= 1.0 + 1.3 * step(${Z[6].toFixed(1)}, vP.y) * step(vP.y, ${(Z[6] + CLEAR + 0.1).toFixed(1)});                                        // 07's bays hold more light
         // the cut is seen from outside: a low even light reaches every cut edge, and the boundary's stone is washed from under 04's nosing
         float cutF = step(0.9, Na.z) * step(-0.3, vP.z), pk = 0.5 + 0.5 * cos(2.0944 * (vP.x + 1.5));
@@ -166,10 +175,10 @@ async function boot() {
     for (let q = 0; q < nq; q++) idx.set([q * 4, q * 4 + 1, q * 4 + 2, q * 4, q * 4 + 2, q * 4 + 3], q * 6);
     const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); geo.setAttribute('aMat', new THREE.BufferAttribute(mt, 1));
     geo.setIndex(new THREE.BufferAttribute(idx, 1)); geo.computeVertexNormals();
-    const m = new THREE.Mesh(geo, roomMat); m.frustumCulled = false; scene.add(m); dirty = true;
-  });
+    const m = new THREE.Mesh(geo, roomMat); m.frustumCulled = false; scene.add(m); ask();
+  }).catch(off);   // no building, no room
   const lit = new Promise((res) => {
-    new THREE.TextureLoader().load(asset(phone ? 'arch-lm-1k.webp' : 'arch-lm.webp'), (t) => { t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; roomU.tLM.value = t; roomU.uHas.value = 1; dirty = true; res(); }, undefined, res);
+    new THREE.TextureLoader().load(asset(phone ? 'arch-lm-1k.webp' : 'arch-lm.webp'), (t) => { t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; roomU.tLM.value = t; roomU.uHas.value = 1; ask(); res(); }, undefined, res);
   });
 
   // the ground the building stands on: wet black, the section turned over in it
@@ -309,12 +318,12 @@ async function boot() {
 
   await slice();
   // ---------------------------------------------------------------- words in the building (the film's own prints): what the page calls each floor
-  const fontsReady = (document.fonts && document.fonts.load) ? Promise.all([document.fonts.load('500 64px "IBM Plex Mono"'), document.fonts.load('400 64px "IBM Plex Mono"')]).catch(() => {}) : Promise.resolve();
-  const textTex = (text, { px = 80, weight = 500, ls = 0.16 } = {}) => {
-    const cv = document.createElement('canvas'), c = cv.getContext('2d'); const font = `${weight} ${px}px "IBM Plex Mono", ui-monospace, monospace`;
-    c.font = font; const adv = c.measureText('M').width * (1 + ls); const w = Math.ceil(adv * text.length + px * 0.4), h = Math.ceil(px * 1.5);
+  const fontsReady = (document.fonts && document.fonts.load) ? document.fonts.load('400 64px Newsreader').catch(() => {}) : Promise.resolve();
+  const textTex = (text, { px = 80, weight = 400, ls = 0.16 } = {}) => {
+    const cv = document.createElement('canvas'), c = cv.getContext('2d'), font = `${weight} ${px}px Newsreader, Georgia, serif`;
+    c.font = font; const adv = Array.from(text, (q) => c.measureText(q).width + ls * px), w = Math.ceil(adv.reduce((x, y) => x + y, 0) + px * 0.4), h = Math.ceil(px * 1.5);
     cv.width = w; cv.height = h; c.font = font; c.fillStyle = '#fff'; c.textBaseline = 'middle';
-    for (let i = 0; i < text.length; i++) c.fillText(text[i], px * 0.2 + i * adv, h * 0.52);
+    let x = px * 0.2; for (let i = 0; i < text.length; i++) { c.fillText(text[i], x, h * 0.54); x += adv[i]; }
     const t = new THREE.CanvasTexture(cv); t.anisotropy = 8; return { t, ar: w / h };
   };
   const prints = []; let bPrint = null, fPrint = null;
@@ -324,7 +333,7 @@ async function boot() {
       : new THREE.MeshBasicMaterial({ map: t, color: new THREE.Color(PAPER.x * k, PAPER.y * k, PAPER.z * k), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
     const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat);
     if (flat) m.rotation.x = -Math.PI / 2;
-    m.position.set(at[0] + align * w / 2, at[1], at[2]); m.renderOrder = 2; scene.add(m); prints.push(m); if (!ink) m.userData.k = k; return m;
+    m.position.set(at[0] + align * w / 2, at[1], at[2]); m.userData.y = at[1]; m.renderOrder = 2; scene.add(m); prints.push(m); if (!ink) m.userData.k = k; return m;
   };
   const txt = (el) => (el ? el.textContent : '').replace(/[:\s]+$/, '').trim();
   const names = btns.map((b) => (txt(b.querySelector('.n')) + '  ' + txt(b.querySelector('.nm'))).toUpperCase());
@@ -333,11 +342,10 @@ async function boot() {
   fontsReady.then(() => {
     const edge = { h: 0.2, k: 0.34, align: 1, opt: { px: 64, weight: 400, ls: 0.16 } };
     names.forEach((t, i) => print(t, Object.assign({ at: i === 7 ? [-11.7, 0.02, 0.5] : [-11.7, Z[i] - (i === 3 ? 0.42 : 0.165), 0.012], flat: i === 7 }, edge)));   // on each floor's cut edge (08 stands on the ground: on the ground before it)
-    btns.forEach((b, i) => print(txt(b.querySelector('.n')), { h: 1.0, k: 0.4, align: -1, at: [-12.75, Z[i] + 1.4, 0.02], opt: { px: 96, ls: 0.04 } }));   // the floors by number, read from across the street
-    bPrint = print(boundName, { h: 0.3, k: 0.5, at: [1.5, 15.62, 0.014], opt: { px: 80, weight: 400, ls: 0.3 } });
+    bPrint = print(boundName, { h: 0.28, k: 0.5, at: [1.5, 15.62, 0.014], opt: { px: 80, ls: 0.1 } });
     print('EXECUTION COUNCIL', { h: 0.3, at: [0, Z[3] + 3.0, -GY + 0.475], ink: true, opt: { ls: 0.34 } });
     if (floorName) fPrint = print(floorName, { h: 0.34, k: 0.3, at: [0, 0.02, 3.3], flat: true, opt: { px: 72, weight: 400, ls: 0.3 } });
-    dirty = true;
+    ask();
   });
 
   await slice();
@@ -374,7 +382,7 @@ async function boot() {
       n, col, aux,
       put(i, x, y, z, sx, sy, sz) { const o = i * 16; M[o] = sx; M[o + 5] = sy; M[o + 10] = sz; M[o + 12] = x; M[o + 13] = y; M[o + 14] = z; M[o + 15] = 1; },
       tint(i, c, k) { const o = i * 4; col.array[o] = c.x; col.array[o + 1] = c.y; col.array[o + 2] = c.z; col.array[o + 3] = k; },
-      done() { a.instanceMatrix.needsUpdate = true; col.needsUpdate = true; },
+      done() { a.instanceMatrix.needsUpdate = true; col.needsUpdate = true; }, show(v) { a.visible = v; },
     };
   };
   // the lamps the bake was lit by, where room_arch.py hangs them
@@ -409,8 +417,6 @@ async function boot() {
   strip(0, Z[3] + 2.43, -GY + 0.02, 1.96, 0.03, 0.03, GREEN, 2.2);
   const scanI = strip(0, Z[3] + 0.03, -GY - 0.2, 1.9, 0.02, 0.04, HOT, 1.2);
   strip(0, Z[3] + 1.22, -GY - 0.5, 2.0, 2.44, 0.01, GREEN, 0.04);                                         // the veil in the gate
-  strip(SX0 + 0.22, TOP / 2, -0.75, 0.022, TOP, 0.022, GREEN, 1.0);                                       // the record's chain
-  strip(15.1, (B1 + TOP) / 2, 0.0, 0.02, TOP - B1, 0.02, PAPER, 0.16); strip(15.1, B0 / 2, 0.0, 0.02, B0, 0.02, PAPER, 0.16);   // the plate's two brackets: above the boundary, below it
   // 02: the model is lit from within: a warm field behind the points of its face, a line of light along its top and its foot
   const modelI = [strip(0, Z[1] + 1.24, -4.765, 4.1, 1.95, 0.004, LAMP, 0.05)];
   for (const y of [Z[1] + 0.25, Z[1] + 2.23]) modelI.push(strip(0, y, -4.74, 4.14, 0.022, 0.026, LAMP, 1.7));
@@ -440,11 +446,26 @@ async function boot() {
     for (const z of [4, 8]) { rails.put(i, 0, y, -z, 16.5, 0.008, 0.03); rails.tint(i++, BRASSG, 0.3); }
     rails.done();
   }
-  const recs = boxes(78, 2), RSTEP = 0.42;
+  // the first screen's two proposals, drawn whole and always there: one stops at the Council, above the boundary; one crosses
+  // it and settles. A bead goes along each; the lines do not wait for it
+  const way = boxes(9, 0), RJ = lin(C.reject, 1.0), YA = Z[2] + 0.1, YC = Z[3] + 1.25, XR = -3, XG = 3;
+  const wayAt = [new THREE.Vector3(XR, YC, 0.3), new THREE.Vector3(XG, 0, 2.2)];
+  function drawWay(t, k, px) {                                  // k: how much of it is shown; px: a pixel in metres
+    const w = Math.max(0.05, 2.4 * px), c = t % 9, green = lerp(YA, 0, sstep(0.6, 5.4, c)), red = lerp(YA, YC, sstep(0.3, 1.8, c)), pass = Math.exp(-Math.pow((c - 5.6) * 1.6, 2)), stopK = Math.exp(-Math.pow((c - 2.1) * 1.8, 2));
+    way.put(0, XR, (YA + YC) / 2, 0.3, w, YA - YC, w); way.tint(0, RJ, 1.5 * k);
+    way.put(1, XR, YC, 0.32, 0.72, w * 1.3, w); way.tint(1, RJ, (2.2 + 3 * stopK) * k);          // the bar it stops at
+    way.put(2, XG, YA / 2, 0.3, w, YA, w); way.tint(2, GREEN, 1.7 * k);
+    way.put(3, XG, 0.05, 1.25, w, 0.03, 1.9); way.tint(3, GREEN, 1.7 * k);
+    way.put(4, XG, 0.06, 2.3, 0.72, 0.03, 0.72); way.tint(4, HOT, (1.4 + 2.4 * pass) * k);          // settled
+    way.put(5, XR, red, 0.34, w * 2.6, 0.5, w); way.tint(5, lin('#FFB9B0'), c < 2.6 ? 2.2 * k : 0);
+    way.put(6, XG, green, 0.34, w * 2.6, 0.7, w); way.tint(6, HOT, c > 0.6 && c < 5.5 ? 2.6 * k : 0);
+    { const x = Math.min(fit.slice, 12.1) + 0.9; for (const q of [0, 1]) { way.put(7 + q, 0, q ? B1 : B0, 0.06, x * 2, w * (q ? 1.2 : 0.8), w); way.tint(7 + q, GREEN, (q ? 1.9 : 0.9) * k); } }
+    way.done();
+  }
   const stepK = new Float32Array(20), laneHit = new Float32Array(5), tagHero = new THREE.Vector3(), tagRej = new THREE.Vector3();
   let heroOn = 0, heroTxt = 0, rejOn = 0;
   const tFall = 1.3, tGo = 3.6, tChk = 4.3, tBack = 6.4, tCross = 7.6, vDown = 3.8, yC = Z[3] + 1.2, yTop = B1 + 0.75;
-  function updateWorld(t, sv = 0) {
+  function updateWorld(t, sv = 0, far = 0) {
     let scanK = 0; stepK.fill(0); laneHit.fill(99); heroOn = rejOn = 0;                                  // laneHit: how long since each lane's action reached the ground
     for (let i = 0; i < NS; i++) {
       const cyc = Math.floor((t - i * SD) / SPER), k = cyc * NS + i, a = t - i * SD - cyc * SPER;         // a: this proposal's age
@@ -467,15 +488,15 @@ async function boot() {
         if (y < 0.34) { const since = (0.34 - y) / vDown; y = 0.05; sy = 0.02; sx = 0.34; sz = 0.34; z = lerp(-0.28, 1.6, sstep(0, 0.8, since)); tl = 0; kk = 1 - sstep(1.6, 2.8, since); laneHit[lane] = Math.min(laneHit[lane], since); }   // settled: a square on the counterparties' floor
       }
       if (hero) { heroOn = kk > 0.3 ? 1 : 0; heroTxt = a < tChk - 0.35 ? 0 : y < 0.1 ? 2 : 1; tagHero.set(x, y + 0.25, z); }
-      kk *= clearOf(x, y, z);
+      kk *= clearOf(x, y, z) * (1 - far);                          // (on the first screen the two that are drawn stand for all)
       slips.put(i, x, y, z, sx, sy, sz); slips.tint(i, c, kk);
       trails.put(i, x, y + sy / 2 + tl / 2, z, 0.016, Math.max(tl, 0.001), 0.016); trails.tint(i, c, tl > 0.01 ? kk * 0.3 : 0);
     }
     slips.done(); trails.done();
-    for (const m of prints) if (m.userData.k) { const kk = m.userData.k * clearOf(m.position.x, m.position.y, m.position.z) * (m === bPrint ? sstep(0.3, 0.7, Math.abs(sv - 6)) : m === fPrint ? 1 - sstep(9.1, 9.6, sv) : 1); m.material.color.setRGB(PAPER.x * kk, PAPER.y * kk, PAPER.z * kk); }
+    for (const m of prints) if (m.userData.k) { const kk = m.userData.k * clearOf(m.position.x, m.position.y, m.position.z) * (m === bPrint ? sstep(0.3, 0.7, Math.abs(sv - BOUND)) : m === fPrint ? sstep(0.6, 1, sv) * (1 - sstep(8.1, 8.6, sv)) : 1); m.position.y = liftY(m.userData.y, G.uLift.value / HI); m.material.color.setRGB(PAPER.x * kk, PAPER.y * kk, PAPER.z * kk); }
     fixed.tint(scanI, HOT, 1.2 + scanK * 5);
     // at 01's own floor the model below it steps back: the receivers are the lit thing there
-    const md = 0.18 + 0.82 * Math.max(1 - sstep(1.3, 1.8, sv), sstep(2.3, 2.8, sv));
+    const md = 0.18 + 0.82 * Math.max(1 - sstep(0.4, 0.8, sv), sstep(1.3, 1.8, sv));
     modelI.forEach((j, q) => fixed.tint(j, LAMP, (q ? 1.7 : 0.05) * md)); if (faceP) faceP.material.uniforms.uDim.value = md;
     fixed.col.needsUpdate = true;
     // each floor an action passes answers: a mark on its cut edge, and the floor's own thing
@@ -494,13 +515,6 @@ async function boot() {
       const sk = laneHit[l] < 99 ? 1 - sstep(1.6, 2.8, laneHit[l]) : 0; settle.put(l, LANES[l], 0.045, 1.6, 0.5, 0.01, 0.5); settle.tint(l, GREEN, 0.1 + sk * 0.5);
     }
     dashes.done(); bars.done(); bays.done(); gates.done(); settle.done();
-    // ---- the record: every 2.4 s one more at the top of its shaft; the column only grows
-    const n = t / 2.4, base = Math.floor(n), sl = sstep(0, 0.35, n - base);
-    for (let i = 0; i < recs.n; i++) {
-      const slot = i + sl - 1, y = TOP - 0.5 - Math.max(slot, 0) * RSTEP, come = clamp(slot + 1);
-      recs.put(i, (SX0 + SX1) / 2 + 0.12, y, -1.0 - (1 - come) * 0.9, 1.72, 0.34, 0.6); recs.aux.array[i * 4] = hash((base - i) * 3.3); recs.tint(i, GREEN, i === 0 ? 0.85 * (1 - sstep(0.45, 1.0, n - base)) : 0);
-    }
-    recs.aux.needsUpdate = true; recs.done();
   }
 
   await slice();
@@ -552,9 +566,9 @@ async function boot() {
         c += b * uBloom;
         vec3 s = texture2D(tStreak, vUv).rgb; c += mix(s, vec3(dot(s, LW)) * vec3(0.86, 1.0, 0.95), 0.35) * uStreak;
         c += dot(b, LW) * vec3(1.0, 0.3, 0.1) * 0.035;                                   // halation
-        float sc = (1.0 - smoothstep(uScrim.x, uScrim.y, vUv.x)) * uScrim.z + (1.0 - smoothstep(uScrim.w * 0.35, uScrim.w + 1e-4, vUv.y)) * step(1e-3, uScrim.w) * 0.9;
-        c *= 1.0 - clamp(sc, 0.0, 0.92);                                                // where the words stand, the room is quieter
-        c *= 1.0 - 0.78 * smoothstep(1.0 - uTop * 2.4, 1.0 - uTop * 0.7, vUv.y);         // and under the page's own bar
+        float sc = (1.0 - smoothstep(uScrim.x, uScrim.y, vUv.x)) * uScrim.z + (1.0 - smoothstep(uScrim.w * 0.82, uScrim.w + 1e-4, vUv.y)) * step(1e-3, uScrim.w) * uScrim.z;
+        c *= 1.0 - clamp(sc, 0.0, 0.99);                                                // where the words stand, the room is quieter
+        c *= 1.0 - 0.97 * smoothstep(1.0 - uTop * 1.6, 1.0 - uTop * 0.98, vUv.y);         // and under the page's own bar
         c *= uExposure * 1.2;
         c *= mix(vec3(0.9, 1.0, 0.965), vec3(1.0), smoothstep(0.02, 0.5, dot(c, LW)));   // the darks lean to the brand's ink green
         c = film(c);
@@ -582,38 +596,53 @@ async function boot() {
     sceneRT = rt(W, H, true); reflRT = rt(W / 2, H / 2, true); bd = []; bu = [];
     for (let i = 0; i < NB; i++) { const k = 2 ** (i + 1); bd.push(rt(W / k, H / k)); bu.push(rt(W / k, H / k)); }
     sk = [rt(W / 4, H / 4), rt(W / 4, H / 4)];
-    devU.uRes.value.set(W, H); camera.aspect = W / H; dirty = true;
+    devU.uRes.value.set(W, H); camera.aspect = W / H; ask();
     const nav = document.querySelector('.nav'); devU.uTop.value = nav && innerHeight ? Math.min(0.14, nav.getBoundingClientRect().height / innerHeight) : 0.08;
   }
 
   await slice();
   // ---------------------------------------------------------------- the camera's line
-  const dwell = (sv) => { const i = Math.floor(sv), f = sv - i, x = clamp((f - 0.16) / 0.68); return i + x * x * x * (x * (x * 6 - 15) + 10); };
+  const dwell = (sv) => { const i = Math.floor(sv), f = sv - i, x = clamp((f - 0.04) / 0.92); return i + x * x * x * (x * (x * 6 - 15) + 10); };
   const cp = new THREE.Vector3(), ct = new THREE.Vector3(), tmp = new THREE.Vector3(); let cfov = 28;
   function camAt(sw, portrait) {                               // every station is a rest: each stretch leaves and arrives level
     const i = Math.min(Math.floor(sw), KEYS.length - 2), a = (portrait && KEYS_P[i]) || KEYS[i], b = (portrait && KEYS_P[i + 1]) || KEYS[i + 1], t = clamp(sw - i);
-    cp.lerpVectors(a.p, b.p, t); ct.lerpVectors(a.t, b.t, t); cfov = lerp(a.f, b.f, t);
+    if (i) { cp.lerpVectors(a.p, b.p, t); ct.lerpVectors(a.t, b.t, t); cfov = lerp(a.f, b.f, t); return; }
+    // from the long lens to the first floor: the distance and the size of the view fall by equal shares, so the approach is even
+    const half = (f) => Math.tan(f * Math.PI / 360), geo = (x, y) => Math.exp(lerp(Math.log(x), Math.log(y), t)), db = b.p.distanceTo(b.t), sa = FR * half(fit.f), sb = db * half(b.f), v = geo(sa, sb), d = geo(FR, db);
+    ct.lerpVectors(a.t, b.t, (sa - v) / (sa - sb)); tmp.copy(b.p).sub(b.t).normalize().lerp(FD, 1 - t).normalize(); cp.copy(ct).addScaledVector(tmp, d); cfov = Math.atan(v / d) * 360 / Math.PI;
   }
 
   await slice();
   // ---------------------------------------------------------------- the page around the picture
   const first = host.querySelector('.ra-first'), open = host.querySelector('.ra-open'), motionBtn = host.querySelector('.ra-motion');
-  const foot = host.querySelector('.ra-foot'), replayBtn = host.querySelector('.ra-replay');
-  const labs = Array.from(host.querySelectorAll('.ra-lab')), tags = Array.from(host.querySelectorAll('.ra-tag'));
-  const LABAT = [new THREE.Vector3(15.1, (B1 + TOP) / 2, 0), new THREE.Vector3(15.1, (B0 + B1) / 2, 0), new THREE.Vector3(15.1, B0 / 2, 0), new THREE.Vector3(-4, 0, 4.5)];
+  const foot = host.querySelector('.ra-foot');
+  const tags = Array.from(host.querySelectorAll('.ra-tag')), marks = Array.from(host.querySelectorAll('.ra-mark')), box = host.querySelector('.ra-labs'), fitEl = host.querySelector('.ra-fit');
+  // the first screen's names: each layer's beside its own floor (the explorer's words), the two halves over theirs, the boundary at its band. A press takes the camera there
+  const span = (cls, text, to) => { const e = document.createElement('span'); e.className = 'ra-lab ' + cls; e.textContent = text; if (to != null) e.addEventListener('click', () => go(to, true)); return e; };
+  const names1 = btns.map((b, i) => { const e = span('ra-lab--n', txt(b.querySelector('.nm')), stationOf(i)), n = document.createElement('i'); n.textContent = txt(b.querySelector('.n')); e.prepend(n); return e; });
+  const heads = [span('ra-lab--h', 'Estimate'), span('ra-lab--h ra-lab--ok', 'Deterministic')], rules = [span('ra-rule', ''), span('ra-rule ra-rule--ok', '')], bLab = span('ra-lab--bd', 'The boundary', BOUND);
+  const labs = [...names1, ...heads, ...rules, bLab];
   let time = 6.0, last = 0, s = 0, sTarget = 0, shown = 0, paused = false, visible = !document.hidden, onScreen = true, started = false, swapping = false;
-  let ptrX = 0, ptrY = 0, ptrSX = 0, ptrSY = 0, ptrOn = 0, frames = 0, slow = 0, warm = 0, crawl = 0;
-  // how far down the screen the headline starts: on a short phone the section has to stand clear above it
-  let firstY = 0, h1Top = 0;
-  const h1El = first && first.querySelector('h1');
-  const measure = () => { h1Top = h1El && CH > 1 ? (h1El.getBoundingClientRect().top - firstY - stage.getBoundingClientRect().top) / CH : 0; };
+  let ptrX = 0, ptrY = 0, ptrSX = 0, ptrSY = 0, ptrOn = 0, frames = 0, slow = 0, warm = 0, crawl = 0, firstY = 0, moved = 0, lastV = -1;
+  // the first screen: the building stands in the page's own box (.ra-fit), whole, whatever the window
+  const fit = { f: 18, cx: 0.7, cy: 0.5, k: 20, slice: 99, t: 0, b: 1e4 }, FT = KEYS[0].t, FD = KEYS[0].p.clone().sub(FT), FR = FD.length(), fx = new THREE.Vector3(), fy = new THREE.Vector3();
+  FD.normalize(); fx.set(FD.z, 0, -FD.x).normalize(); fy.crossVectors(FD, fx);
+  const measure = () => {
+    if (!fitEl) return; const r = fitEl.getBoundingClientRect(), st = stage.getBoundingClientRect(); if (r.width < 40 || r.height < 40) return;
+    const y0 = first ? firstY : 0, narrow = mqNarrow.matches, slim = narrow && r.width < 300, hw = slim ? 4.7 : 12.1; let x0 = 1e9, x1 = -1e9, v0 = 1e9, v1 = -1e9; fit.slice = slim ? hw : 99;
+    for (const x of [-hw, hw]) for (const q of [[0, 2.4], [0, 0], [liftY(TOP, 1), 0], [liftY(TOP, 1), -D]]) { tmp.set(x, q[0], q[1]).sub(FT); const a = tmp.dot(fx), b = tmp.dot(fy); if (narrow || q[1] === 0) { x0 = Math.min(x0, a); x1 = Math.max(x1, a); } v0 = Math.min(v0, b); v1 = Math.max(v1, b); }
+    const h1 = first && first.querySelector('h1'), say = first && first.querySelector('.lede'); if (h1 && say) { fit.t = h1.getBoundingClientRect().bottom - st.top - y0 + 3; fit.b = say.getBoundingClientRect().top - st.top - y0 - 3; }   // what the names may use of a phone's height
+    const k = Math.min(r.width / (x1 - x0), r.height / (v1 - v0)); fit.k = k; fit.f = 2 * Math.atan(CH / (2 * FR * k)) * 180 / Math.PI;
+    fit.cx = (narrow ? r.left - st.left + (x1 - x0) * k / 2 : (r.left + r.right) / 2 - st.left) / CW - (x0 + x1) / 2 * k / CW; fit.cy = ((r.top + r.bottom) / 2 - st.top - y0) / CH + (v0 + v1) / 2 * k / CH;
+  };
   const show = (el, o, y) => { el.style.opacity = o.toFixed(3); el.style.transform = reduced || y == null ? 'none' : `translate3d(0,${y.toFixed(1)}px,0)`; };
 
-  const wRange = document.createRange();
+  const wRange = document.createRange(), list = open && open.querySelector('.arch-list'); let idxTop = 0;      // idxTop: on a phone, where the index begins; the picture has what is above it
   function measureWords(sv) {
     const st = stage.getBoundingClientRect(), nav = document.querySelector('.nav');
     navB = nav ? nav.getBoundingClientRect().bottom - st.top : 0;
     const els = sv < 0.5 ? (first ? [first.querySelector('h1'), first.querySelector('.lede'), first.querySelector('.hero-act a')] : []) : [open && open.querySelector('.ch-title'), open && open.querySelector('.arch-list'), open && open.querySelector('.arch-layer[aria-expanded="true"] .nm'), open && open.querySelector('.arch-bound.ra-at .ab-line'), open && open.querySelector('.arch-panel:not([hidden]) > p')];
+    idxTop = list ? list.getBoundingClientRect().top - st.top : CH * 0.6;
     WR.l = WR.t = 1e9; WR.r = WR.b = -1e9; WR.on = 0;
     for (const el of els) { if (!el) continue; wRange.selectNodeContents(el); const r = el.matches('h1, h2, p, .nm') ? wRange.getBoundingClientRect() : el.getBoundingClientRect(); if (r.width < 2 || r.height < 2) continue; WR.on = 1; WR.l = Math.min(WR.l, r.left - st.left); WR.r = Math.max(WR.r, r.right - st.left); WR.t = Math.min(WR.t, r.top - st.top); WR.b = Math.max(WR.b, r.bottom - st.top); }
   }
@@ -626,35 +655,56 @@ async function boot() {
       const e = (nx.getBoundingClientRect().top - stage.getBoundingClientRect().top) / CH; devU.uEdge.value.set(e, e < 1.35 ? 1 : 0);
       if (foot) { const up = Math.min(0, (e - 1) * CH); foot.style.transform = up < -0.5 ? `translate3d(0,${up.toFixed(1)}px,0)` : ''; }
     }
-    const ho = 1 - sstep(0.03, 0.24, sv), oo = sstep(0.62, 0.9, sv) * (1 - sstep(SMAX - 0.6, SMAX - 0.25, sv));
+    // words leave before the camera travels and come when it has nearly arrived; from floor to floor the index stands still and only its open row changes
+    const ho = 1 - sstep(0.05, 0.24, sv), oo = sstep(0.76, 0.95, sv) * (1 - sstep(SMAX - 0.6, SMAX - 0.25, sv));
     if (first) { show(first, ho, -sv * 90); firstY = reduced ? 0 : -sv * 90; first.classList.toggle('is-gone', ho < 0.05); }
     if (open) { open.style.opacity = oo.toFixed(3); open.classList.toggle('is-gone', oo < 0.5); }
     host.classList.toggle('in-story', sv > 0.5); host.classList.toggle('at-top', sv < 0.2); host.classList.toggle('is-out', sv > SMAX - 0.55);
-    const q0 = 1 - sstep(0.05, 0.3, sv), k1 = sstep(0.5, 0.8, sv) * (1 - sstep(SMAX - 0.6, SMAX - 0.25, sv));
-    if (portrait) devU.uScrim.value.set(0, 0.01, 0, Math.max(0.64 * q0, 0.72 * k1));
-    else devU.uScrim.value.set(lerp(0.16, 0.4, k1), lerp(0.48, 0.66, k1), Math.max(0.5 * q0, 0.93 * k1), 0);
+    const k1 = sstep(0.4, 0.8, sv) * (1 - sstep(SMAX - 0.6, SMAX - 0.25, sv));
+    if (portrait) devU.uScrim.value.set(-1, -0.9, k1, clamp((1 - (idxTop - 8) / CH) / 0.82, 0.3, 0.9));      // night from the index down
+    else devU.uScrim.value.set(0.35, 0.58, k1, 0);
     devU.uFade.value = 0.45 * sstep(SMAX - 0.6, SMAX, sv);
   }
-  // the plate's own labels, set on the section; the words that ride on the two proposals the page's description follows
+  // the first screen's names and marks, set on the section; the words that ride on the two proposals further down
   const HEROTXT = ['Proposal', 'Approved', 'Settled'];
+  const at2 = (x, y, z) => { tmp.set(x, liftY(y, G.uLift.value / HI), z).project(camera); return [(tmp.x * 0.5 + 0.5) * CW, (-tmp.y * 0.5 + 0.5) * CH]; };
+  const set = (el, x, y, o) => { el.style.transform = `translate3d(${x.toFixed(1)}px,${y.toFixed(1)}px,0)`; el.style.opacity = o; };
   let lastHero = -1;
+  // The column of names. Each keeps the height of its own floor while there is room; where a short, narrow window brings
+  // the floors closer together than the words are high, each moves just as far as it must to stand clear of the next, and
+  // the whole column stays between the claim above it and the sentence below it (least squares, by merging neighbours)
+  function column(top, h, gap, lo, hi) {
+    const off = [], run = []; let y = 0;
+    h.forEach((v, i) => { off.push(y); y += v + (gap[i] || 0); run.push({ m: top[i] - off[i], n: 1 }); while (run.length > 1 && run[run.length - 2].m > run[run.length - 1].m) { const b = run.pop(), a = run[run.length - 1]; a.m = (a.m * a.n + b.m * b.n) / (a.n + b.n); a.n += b.n; } });
+    const most = Math.max(lo, hi - y), out = []; run.forEach((r) => { for (let k = 0; k < r.n; k++) out.push(clamp(r.m, lo, most) + off[out.length]); }); return out;
+  }
+  const inColumn = [heads[0], ...names1.slice(0, 4), bLab, heads[1], ...names1.slice(4)], GAPS = [0, 1, 1, 1, 4, 3, 0, 1, 1, 1];
+  // sizes as set now: on a narrow window the words step down where the column or the mark at the Council would not fit
+  function sizeLabs(narrow, x) {
+    const read = () => { labs.concat(marks).forEach((e) => { e._w = e.offsetWidth; e._h = e.offsetHeight; }); }, need = () => inColumn.reduce((a, e, i) => a + e._h + (GAPS[i] || 0), marks[1] ? marks[1]._h + 4 : 0);
+    box.classList.remove('is-low', 'is-slim'); read(); if (!narrow) return;
+    box.classList.toggle('is-low', need() > fit.b - fit.t);
+    const m = wayAt[0]; box.classList.toggle('is-slim', !!marks[0] && at2(m.x, m.y, m.z)[0] + 9 + marks[0]._w > x - 4); read();
+  }
   function placeTags(sv) {
-    const narrow = mqNarrow.matches, ko = 1 - sstep(1.25, 1.5, sv);
-    labs.forEach((el, i) => {
-      let o = ko;
-      if (o > 0.02) {
-        tmp.copy(LABAT[i]).project(camera);
-        if (tmp.z >= 1) o = 0; else {
-          const px = (tmp.x * 0.5 + 0.5) * CW, py = (-tmp.y * 0.5 + 0.5) * CH;
-          if (!el._w) { el._w = el.offsetWidth; el._h = el.offsetHeight; }
-          const right = i === 3 || px + 12 + el._w < CW - 8, lx = right ? px + (i === 3 ? 0 : 12) : px - 12 - el._w, ly = py - el._h / 2;
-          el.style.transform = `translate3d(${lx.toFixed(1)}px,${ly.toFixed(1)}px,0)`;
-          if (WR.on && lx < WR.r + 8 && lx + el._w > WR.l - 8 && ly < WR.b + 8 && ly + el._h > WR.t - 8) o = 0;     // never over the words (a short phone)
-        }
-      }
-      el.style.opacity = o > 0.02 ? o.toFixed(2) : '0';
-    });
-    const kt = sstep(1.4, 1.7, sv) * (1 - sstep(SMAX - 0.6, SMAX - 0.4, sv));
+    const narrow = mqNarrow.matches, ko = 1 - sstep(0.05, 0.24, sv), o1 = ko > 0.02 ? ko.toFixed(2) : '0';
+    box.classList.toggle('is-first', ko > 0.5);
+    if (ko > 0.02) {
+      const ex = Math.min(12.2, fit.slice), P = Z.map((z) => at2(ex, z + CLEAR / 2, 0)), x = Math.max(...P.map((p) => p[0])) + (narrow ? 14 : 26), h = P[1][1] - P[0][1], up = Math.min(h * 0.56, narrow ? 24 : 38), hx = x + (narrow ? 8 : 14);
+      if (!names1[0]._h) sizeLabs(narrow, x);
+      const b = at2(ex, (B0 + B1) / 2, 0), headY = (i) => P[i * 4][1] - up - heads[i]._h / 2, own = (e) => { const i = names1.indexOf(e); return i >= 0 ? P[i][1] - e._h / 2 : e === bLab ? Math.min(b[1] - e._h / 2, headY(1) - e._h - 3) : headY(heads.indexOf(e)); };
+      const settledAt = marks[1] ? at2(wayAt[1].x, wayAt[1].y, wayAt[1].z) : null, under = !!settledAt && settledAt[0] + 14 + marks[1]._w > x;   // the settled proposal's mark reaches under the column: it is part of it
+      const ys = column(inColumn.map(own), inColumn.map((e) => e._h), GAPS, narrow ? fit.t : -1e4, narrow ? fit.b - (under ? marks[1]._h + 4 : 0) : 1e5), yOf = (e) => ys[inColumn.indexOf(e)];
+      if (inColumn.some((e, i) => Math.abs(ys[i] - own(e)) > 1)) for (const g of [1, 7]) for (const k of [1, 2]) ys[g + k] = lerp(ys[g], ys[g + 3], k / 3);   // where names had to move, each four stay evenly spaced
+      inColumn.forEach((e, i) => set(e, e === bLab ? x : hx, ys[i], o1));
+      rules.forEach((e, i) => { const a = yOf(heads[i]), z = yOf(names1[i * 4 + 3]) + names1[0]._h; e.style.height = (z - a).toFixed(0) + 'px'; set(e, x, a, o1); });
+      marks.forEach((e, i) => {
+        const w = wayAt[i], m = at2(w.x, w.y, w.z), y = m[1] - e._h / 2 + (i ? 4 : 0);
+        if (i) set(e, m[0] + 14, under ? Math.max(y, yOf(names1[7]) + names1[7]._h + 2) : y, o1);
+        else set(e, narrow ? Math.min(m[0] + (box.classList.contains('is-slim') ? 5 : 9), x - 4 - e._w) : m[0] - 12 - e._w, y, o1);
+      });
+    } else labs.concat(marks).forEach((e) => { if (e.style.opacity !== '0') e.style.opacity = '0'; });
+    const kt = sstep(0.8, 0.95, sv) * (1 - sstep(SMAX - 0.6, SMAX - 0.4, sv));
     const on = [heroOn * kt, rejOn * kt], at = [tagHero, tagRej];
     if (heroOn && heroTxt !== lastHero && tags[0]) { lastHero = heroTxt; tags[0].lastElementChild.textContent = HEROTXT[heroTxt]; tags[0].classList.toggle('is-ok', heroTxt > 0); tags[0]._w = 0; }
     tags.forEach((el, i) => {
@@ -667,7 +717,7 @@ async function boot() {
           const px = (tmp.x * 0.5 + 0.5) * CW, py = (-tmp.y * 0.5 + 0.5) * CH, minL = narrow ? 8 : CW * 0.42;
           const x = px + 16 + el._w < CW - 12 ? px + 16 : px - 16 - el._w;
           // never left of the words' column, never under the page's bar
-          if (x < minL || (narrow && py > CH * 0.46) || py - 15 < navB + 6 || !Number.isFinite(x + py)) o = 0;
+          if (x < minL || (narrow && py > idxTop - 24) || py - 15 < navB + 6 || !Number.isFinite(x + py)) o = 0;
           else el.style.transform = `translate3d(${x.toFixed(1)}px,${(py - 15).toFixed(1)}px,0)`;
         }
       }
@@ -678,27 +728,15 @@ async function boot() {
   function render(t, sv) {
     const portrait = mqNarrow.matches, sw = dwell(clamp(sv, 0, SMAX - 1e-4));
     camAt(sw, portrait);
-    const idle = reduced ? 0 : 1, far = 1 - sstep(1.1, 1.9, sv), wide = 1 - sstep(0.1, 0.9, sv);
-    cp.x += Math.sin(t * 0.21) * (0.14 + 2.2 * far) * idle + ptrSX * (0.5 + 3.0 * far); cp.y += Math.sin(t * 0.17 + 1.3) * (0.03 + 0.4 * far) * idle + ptrSY * (0.12 + 0.8 * far); ct.x += Math.sin(t * 0.13 + 2.0) * 0.08 * idle;
-    cp.z -= wide * idle * 2.0 * Math.sin(t * 0.05);
+    const idle = reduced ? 0 : 1, wide = 1 - sstep(0, 1, sw), far = 1 - sstep(0.15, 0.85, sw), tall = CW < CH * 0.8, ex = sstep(SMAX - 0.7, SMAX, sv);
+    cp.x += (Math.sin(t * 0.21) * (0.14 + 1.6 * far) * idle + ptrSX * (0.5 + 4.0 * far)); cp.y += (Math.sin(t * 0.17 + 1.3) * (0.03 + 0.5 * far) * idle + ptrSY * (0.12 + 1.6 * far)); ct.x += Math.sin(t * 0.13 + 2.0) * 0.08 * idle * (1 - far);
     cp.y = Math.max(cp.y, 0.5);
-    const tall = CW < CH * 0.8;
-    camera.fov = cfov * (tall ? lerp(1.5, 1.9, far) : lerp(1.22, 1, clamp((CW / CH - 1.25) / 0.35)) * lerp(1, 1.0 + 0.12 * (1 - clamp((CW / CH - 1.25) / 0.35)), far));
+    camera.fov = cfov * lerp(tall ? 1.5 : lerp(1.22, 1, clamp((CW / CH - 1.25) / 0.35)), 1, wide);
     camera.position.copy(cp); camera.up.set(0, 1, 0); camera.lookAt(ct);
-    // where the lens looks is where the picture's weight sits: right of the words; on a phone, above them
-    const ex = sstep(SMAX - 0.7, SMAX, sv), e1 = sstep(0.5, 1.0, sv);
-    const sq = 1 - clamp((CW / CH - 1.25) / 0.35);              // a squarer window: the whole section stands further left, its labels clear at its right
-    let cx = lerp(0.67, 0.68 - 0.07 * sq * (1 - sstep(1.3, 1.9, sv)), e1), cy = 0.5;
-    if (portrait) {
-      cx = 0.5; cy = lerp(0.34, 0.3, e1);
-      if (wide > 0.01 && h1Top > 0.2) {
-        const dist = cp.distanceTo(ct), ground = h1Top - 0.035, avail = Math.max(0.16, ground - devU.uTop.value - 0.025), th = Math.tan((camera.fov * Math.PI) / 360);
-        let vis = 2 * dist * th;
-        if (TOP / vis > avail) { camera.fov = lerp(camera.fov, (Math.atan((th * TOP) / vis / avail) * 360) / Math.PI, wide); vis = 2 * dist * Math.tan((camera.fov * Math.PI) / 360); }
-        cy = lerp(cy, Math.min(cy, ground - ct.y / vis), wide);
-      }
-    }
+    // where the lens looks is where the picture's weight sits: in the page's box, then right of the words; on a phone above them
+    let cx = lerp(portrait ? 0.5 : 0.7, fit.cx, wide), cy = lerp(portrait ? clamp(0.45 * (navB + idxTop) / CH, 0.2, 0.3) : 0.5, fit.cy, wide);
     cx = lerp(cx, portrait ? 0.5 : 0.56, ex); cy = lerp(cy, portrait ? 0.3 : 0.36, ex);
+    G.uLift.value = HI * far; G.uSlice.value = far > 0 && fit.slice < 50 ? lerp(13, fit.slice, far) : 99; G.uSplit.value = 1; G.uFar.value = far;
     camera.setViewOffset(W, H, (0.5 - cx) * W, (0.5 - cy) * H, W, H);
     camera.updateMatrixWorld();
     G.uTime.value = t; G.uCam.value.copy(camera.position); G.uView.value.set(W, H);
@@ -706,16 +744,15 @@ async function boot() {
     G.uFocus.value = camera.position.distanceTo(ct); G.uAp.value = lerp(0.008, 0.03, far);
     G.uFogNF.value.set(lerp(18, 150, far), lerp(120, 520, far));
     agentsPts.material.uniforms.uK.value = lerp(1, 1.7, Math.max(far, ex)); propsPts.material.uniforms.uK.value = lerp(1, 0.5, far);
-    boxU.uLamp.value.set(13.4, lerp(camera.position.y, 15, far), 3); boxU.uLampR.value = lerp(16, 520, far);
-    updateWorld(t, sv);
+    updateWorld(t, sv, far); drawWay(t, 1 - sstep(0.1, 0.5, sv), 1 / fit.k);
     // the floor the camera stands on is wet: what stands on it is drawn once more, turned over (far away, the ground is that floor)
     let P = 0; if (far < 0.5) for (const z of Z) if (camera.position.y > z + 0.4) { P = z; break; }
-    const sf = sv - Math.floor(sv), reflK = sv > 1 && sv < SMAX - 1 ? 1 - sstep(0.26, 0.42, sf) * (1 - sstep(0.5, 0.68, sf)) : 1;
+    const sf = sv - Math.floor(sv), reflK = sv > 0 && sv < SMAX - 1 ? 1 - sstep(0.26, 0.42, sf) * (1 - sstep(0.5, 0.68, sf)) : 1;
     G.uRef.value.set(1, P, P < 0.01 ? TOP + 1 : P + CLEAR + 0.05); roomU.tRefl.value = groundU.tRefl.value = black;
-    for (const m of prints) m.visible = false;
+    for (const m of prints) m.visible = false; way.show(false); slips.show(false); trails.show(false);
     renderer.setRenderTarget(reflRT); renderer.clear(); renderer.render(scene, camera);
-    for (const m of prints) m.visible = true;
-    G.uRef.value.x = 0; roomU.tRefl.value = groundU.tRefl.value = reflRT.texture; roomU.uReflK.value = groundU.uReflK.value = reflK * (portrait ? 1 - 0.7 * wide : 1);
+    for (const m of prints) m.visible = true; way.show(true); slips.show(true); trails.show(true);
+    G.uRef.value.x = 0; roomU.tRefl.value = groundU.tRefl.value = reflRT.texture; roomU.uReflK.value = groundU.uReflK.value = reflK * (1 - (portrait ? 0.8 : 0.55) * wide);
     renderer.setRenderTarget(sceneRT); renderer.clear(); renderer.render(scene, camera);
     brightMat.uniforms.tex.value = sceneRT.texture; brightMat.uniforms.px.value.set(1 / W, 1 / H); pass(brightMat, bd[0]);
     for (let i = 1; i < NB; i++) { downMat.uniforms.tex.value = bd[i - 1].texture; downMat.uniforms.px.value.set(1 / bd[i - 1].width, 1 / bd[i - 1].height); pass(downMat, bd[i]); }
@@ -731,13 +768,11 @@ async function boot() {
   // ---------------------------------------------------------------- the explorer is the index of the descent
   // arch.js keeps its own state (one layer open, or none). The floor the camera stands at is the layer it holds open;
   // a layer the reader opens takes the camera to its floor. Both go through the explorer's own buttons.
-  const isOff = () => host.classList.contains('is-off');
-  const span = () => host.getBoundingClientRect().height - CH;
-  const topOf = (st) => scrollY + host.getBoundingClientRect().top + span() * st / SMAX;
+  const topOf = (st) => { const r = host.getBoundingClientRect(); return scrollY + r.top + (r.height - CH) * st / SMAX; };
   function scrollS() { const r = host.getBoundingClientRect(), sp = r.height - CH; return sp > 0 ? clamp(-r.top / sp) * SMAX : 0; }
   const openNow = () => btns.findIndex((b) => b.getAttribute('aria-expanded') === 'true');
   let held = openNow(), lastSt = -1, travel = -1, travelT = 0;     // held: the open layer as the room last set or saw it
-  const mark = (st) => { if (boundRow) boundRow.classList.toggle('ra-at', st === 6); host.dataset.at = String(st); };
+  const mark = (st) => { if (boundRow) { boundRow.classList.toggle('ra-at', st === BOUND); boundBtn.setAttribute('aria-current', String(st === BOUND)); } host.dataset.at = String(st); };
   function sync(sv) {
     const st = Math.round(sv);
     if (travel >= 0) { if (st === travel || performance.now() > travelT) travel = -1; else return; }
@@ -747,39 +782,38 @@ async function boot() {
     if (want !== now) { held = want; (want >= 0 ? btns[want] : btns[now]).click(); }
   }
   const go = (st, smooth, keep) => { travel = st; travelT = performance.now() + 2600; if (keep) { lastSt = st; mark(st); } scrollTo({ top: topOf(st), behavior: smooth && !reduced ? 'smooth' : 'auto' }); };
-  new MutationObserver(() => {
-    if (isOff()) return;
+  const explorer = new MutationObserver(() => {
     const i = openNow(); if (i === held) return;               // the room's own doing
     held = i;
-    if (i >= 0 && Math.round(scrollS()) !== stationOf(i)) go(stationOf(i), true, true);     // the reader chose a layer: the camera goes to its floor
-  }).observe(host.querySelector('.arch-list') || host, { attributes: true, attributeFilter: ['aria-expanded'], subtree: true });
-  // the site's own in-page links land on a part of the room by these marks (site.js: sceneY)
-  if (boundRow) { boundRow.dataset.sceneAt = (6 / SMAX).toFixed(4); boundRow.addEventListener('click', () => { if (!isOff()) go(6, true); }); }
-  // the explorer's own drawing is not shown while the room is: it rests, and wakes if the room lets go
-  { const am = host.querySelector('.arch-motion'), inst = host.querySelector('.arch'); if (am && inst && !inst.classList.contains('is-paused')) { am.click(); wake = () => { if (inst.classList.contains('is-paused')) am.click(); }; } }
+    if (i >= 0 && Math.round(scrollS()) !== stationOf(i)) go(stationOf(i), true, true);     // the reader chose a layer: the camera goes to its floor (closed it: the index stays, with nothing open)
+  });
 
   function begin() { if (started) return; started = true; host.classList.add('is-on'); }
   // integrate 18 Dec: off screen or hidden the loop asks for no frame at all (verify_budget offscreen_work: 0 rAF at the footer); what can bring the room back wakes it
-  let parked = false;
-  const rouse = () => { if (parked) { parked = false; requestAnimationFrame(loop); } };
+  let parked = false, dead = false, raf = 0;
+  rouse = () => { if (parked && !dead) { parked = false; requestAnimationFrame(loop); } };
+  const nap = () => { cancelAnimationFrame(raf); parked = true; last = 0; };   // paused or calm, at rest: no frame is asked for until ask()
   function loop(now) {
-    if (!visible || !onScreen) { parked = true; last = 0; return; }
-    requestAnimationFrame(loop);
-    if (!visible || !onScreen || api.frozen || isOff()) { last = 0; return; }
+    if (dead) return;
+    if (!visible || (!onScreen && started)) { parked = true; last = 0; return; }   // the first frame is drawn off screen too
+    raf = requestAnimationFrame(loop);
+    if (api.frozen) { last = 0; return; }
     const raw = last ? now - last : 16, dt = last ? Math.min((now - last) / 1000, 0.1) : 0.016; last = now;
-    sTarget = api.hold != null ? api.hold : scrollS();
+    const v = scrollS(); if (Math.abs(v - lastV) > 1e-4) { lastV = v; moved = now; }
+    sTarget = api.hold != null ? api.hold : journey(v, paused || reduced || now - moved > 220);
     sync(sTarget);
-    ptrSX += (ptrX * ptrOn - ptrSX) * (1 - Math.exp(-dt * 3)); ptrSY += (ptrY * ptrOn - ptrSY) * (1 - Math.exp(-dt * 3));
+    if (!paused && !reduced) { ptrSX += (ptrX * ptrOn - ptrSX) * (1 - Math.exp(-dt * 3)); ptrSY += (ptrY * ptrOn - ptrSY) * (1 - Math.exp(-dt * 3)); }   // paused or calm: the picture answers the reader's scroll and nothing else
     if (reduced) {
       // one still per station, crossfaded; no travel, no clock
       const want = Math.min(Math.round(sTarget), SMAX - 1); s = sTarget; updateDom(sTarget);
       if (want !== shown && !swapping) { swapping = true; canvas.style.opacity = '0'; setTimeout(() => { shown = want; dirty = true; swapping = false; canvas.style.opacity = ''; }, 260); }
       if (dirty && !swapping) { render(time, shown); dirty = false; begin(); }
+      if (!dirty && !swapping) nap();
       return;
     }
     const before = s; s += (sTarget - s) * (1 - Math.exp(-dt * 6.5)); if (Math.abs(sTarget - s) < 0.0004) s = sTarget;
-    const moving = Math.abs(s - before) > 1e-5 || Math.abs(ptrSX - ptrX * ptrOn) > 0.002;
-    if (paused && !moving && !dirty) return;
+    const moving = Math.abs(s - before) > 1e-5 || now - moved < 260 || (!paused && Math.abs(ptrSX - ptrX * ptrOn) > 0.002);
+    if (paused && !moving && !dirty) return nap();
     if (!paused) time += dt;
     updateDom(s); render(time, s); dirty = false; begin();
     // hold the frame rate: give up resolution before smoothness
@@ -791,46 +825,60 @@ async function boot() {
 
   await slice();
   // ---------------------------------------------------------------- wiring
-  const api = window.__ra = Object.assign(api0, {
+  const api = Object.assign(api0, {
     hold: null, frozen: false,
     stat() { return { frames, s, time, quality, size: [W, H], open: openNow(), paused, reduced }; },
-    at(v, t) { api.hold = v; s = v; if (t != null) time = t; dirty = true; },
+    at(v, t) { api.hold = v; s = v; if (t != null) time = t; ask(); },
     snap(v, t, q) { if (v != null) { s = v; api.hold = v; } if (t != null) time = t; sync(s); updateDom(s); render(time, s); return canvas.toDataURL('image/jpeg', q || 0.9); },
-    tick(t) { api.frozen = true; s = scrollS(); time = t; sync(s); updateDom(s); render(time, s); begin(); },     // one exact frame (for recording)
-    fps(n = 120) { return new Promise((res) => { const t0 = performance.now(); let k = 0; const f = () => { if (++k >= n) res(Math.round(n * 1000 / (performance.now() - t0))); else requestAnimationFrame(f); }; requestAnimationFrame(f); }); },
+    tick(t) { api.frozen = true; s = journey(scrollS(), true); time = t; sync(s); updateDom(s); render(time, s); begin(); },     // one exact frame (for recording)
   });
-  host.classList.add('is-live'); host.classList.remove('is-off');
+  // let go while the room was being built, or no longer pinned (the guard looks once more): final. The explorer is not
+  // touched before this line: the room has it whole, with the way back (stop, wake), or not at all
+  if (!guard.hold('.ra-first, .ra-open, .ra-foot', (share) => (share * SMAX < 0.5 ? first : open))) { renderer.dispose(); return; }
+  const { on, onP, watch } = guard;                               // listeners and observers that end with the room
+  // The room can be let go while three.js waits for its programs. Losing the context ends that wait; only then may
+  // the renderer forget the programs three.js asks about.
+  let programs; const end = () => renderer.dispose();
+  stop = () => { dead = true; boundBtn.remove(); labs.forEach((e) => e.remove()); renderer.forceContextLoss(); Promise.resolve(programs).then(end, end); delete window.__ra; };
+  window.__ra = api;
+  watch(explorer, host.querySelector('.arch-list') || host, { attributes: true, attributeFilter: ['aria-expanded'], subtree: true });
+  held = openNow();
+  // the boundary's own control, between layer 04 and layer 05 in the index and in the Tab order: a button, so the
+  // keyboard takes the camera there as the pointer does (sceneAt: where site.js's in-page links land in the room)
+  btns.forEach((b) => { const p = b.closest('.arch-h').nextElementSibling; if (p) p.dataset.name = txt(b.querySelector('.nm')); });      // on a phone the open layer's name is set large over its sentence, too
+  if (boundRow) { const l = boundRow.querySelector('.ab-line'); if (l) l.dataset.name = 'The boundary'; boundRow.dataset.sceneAt = (BOUND / SMAX).toFixed(4); boundBtn.type = 'button'; boundBtn.className = 'ra-bound'; boundBtn.setAttribute('aria-label', 'The boundary'); boundRow.prepend(boundBtn); boundBtn.addEventListener('click', () => go(BOUND, true)); }
+  // the explorer's own drawing is not shown while the room is: it rests, and wakes if the room lets go
+  { const am = host.querySelector('.arch-motion'), inst = host.querySelector('.arch'); if (am && inst && !inst.classList.contains('is-paused')) { am.click(); wake = () => { if (inst.classList.contains('is-paused')) am.click(); }; } }
+  box.append(...labs); host.classList.add('is-live');
   resize(); measure();
-  if (window.ResizeObserver) new ResizeObserver(() => { resize(); measure(); labs.concat(tags).forEach((el) => { el._w = 0; }); dirty = true; }).observe(stage); else addEventListener('resize', () => { resize(); measure(); dirty = true; });
-  new IntersectionObserver((es) => { onScreen = es[es.length - 1].isIntersecting; dirty = true; rouse(); }, { rootMargin: '80px' }).observe(host);
-  document.addEventListener('visibilitychange', () => { visible = !document.hidden; last = 0; rouse(); });
-  addEventListener('scroll', () => { dirty = true; }, { passive: true });
-  if (matchMedia('(hover: hover) and (pointer: fine)').matches) {
-    stage.addEventListener('pointermove', (ev) => { const r = stage.getBoundingClientRect(); ptrX = ((ev.clientX - r.left) / r.width) * 2 - 1; ptrY = -(((ev.clientY - r.top) / r.height) * 2 - 1); ptrOn = 1; }, { passive: true });
-    stage.addEventListener('pointerleave', () => { ptrOn = 0; });
-  }
-  const setReduced = () => { reduced = mqReduce.matches; host.classList.toggle('is-calm', reduced); if (motionBtn) motionBtn.hidden = reduced; if (replayBtn) replayBtn.hidden = reduced; dirty = true; if (reduced) { time = 8.6; shown = Math.min(Math.round(scrollS()), SMAX - 1); } };
-  mqReduce.addEventListener('change', setReduced); setReduced();
-  mqNarrow.addEventListener('change', () => { labs.concat(tags).forEach((el) => { el._w = 0; }); dirty = true; });
-  mqTall.addEventListener('change', () => { if (!mqTall.matches) off(); });
-  if (motionBtn) motionBtn.addEventListener('click', () => { paused = !paused; motionBtn.textContent = paused ? 'Resume motion' : 'Pause motion'; motionBtn.setAttribute('aria-pressed', String(paused)); host.classList.toggle('is-paused', paused); });
-  if (replayBtn) replayBtn.addEventListener('click', () => { time = Math.ceil(time / SPER) * SPER + 0.02; if (paused && motionBtn) motionBtn.click(); dirty = true; });
-  canvas.addEventListener('webglcontextlost', (ev) => { ev.preventDefault(); off(); });
+  const sizes = () => { labs.concat(tags, marks).forEach((el) => { el._w = el._h = 0; }); ask(); };
+  if (document.fonts) document.fonts.ready.then(sizes);
+  watch(new ResizeObserver(() => { resize(); measure(); sizes(); }), stage);
+  watch(new IntersectionObserver((es) => { onScreen = es[es.length - 1].isIntersecting; ask(); }, { rootMargin: '80px' }), host);
+  document.addEventListener('visibilitychange', () => { visible = !document.hidden; last = 0; rouse(); }, on);
+  addEventListener('scroll', () => { ask(); }, onP);
+  guard.pointer((x, y, k) => { ptrX = x; ptrY = y; ptrOn = k; });
+  const setReduced = () => { reduced = mqReduce.matches; host.classList.toggle('is-calm', reduced); if (motionBtn) motionBtn.hidden = reduced; ask(); if (reduced) { time = 8.6; shown = Math.min(Math.round(scrollS()), SMAX - 1); } };
+  mqReduce.addEventListener('change', setReduced, on); setReduced();
+  mqNarrow.addEventListener('change', sizes, on);
+  guard.motion(motionBtn, 'Resume motion', (p) => { paused = p; rouse(); });
+  canvas.addEventListener('webglcontextlost', (ev) => { ev.preventDefault(); off(); }, on);
   // keyboard focus finds the part of the room it lands in: the first screen's words, the index, the room again from below
   host.addEventListener('focusin', (e) => {
-    if (isOff() || !e.target.matches(':focus-visible')) return;
+    if (!e.target.matches(':focus-visible')) return;
     const sv = scrollS();
     if (first && first.contains(e.target)) { if (sv > 0.2) go(0, false); }
-    else if (open && open.contains(e.target)) { if (sv < 0.8) go(1, false); else if (sv > SMAX - 0.55) go(SMAX - 1, false); }
+    else if (open && open.contains(e.target)) { if (sv < 0.6) go(1, false); else if (sv > SMAX - 0.55) go(SMAX - 1, false); }
     else if (sv > SMAX - 0.55) go(SMAX - 1, false);
-  });
+  }, on);
   // every program is compiled before the first frame is asked for, without holding the main thread
   const pre = new THREE.Scene(); for (const m of [brightMat, downMat, upMat, blurMat, developMat]) { const q = new THREE.Mesh(tri, m); q.frustumCulled = false; pre.add(q); }
-  await Promise.race([Promise.all([built.catch(() => {}), lit, fontsReady]), new Promise((r) => setTimeout(r, 4000))]);
+  await built; if (dead) return;   // no first frame without the building
+  await Promise.race([Promise.all([lit, fontsReady]), new Promise((r) => setTimeout(r, 4000))]);
   try {
     for (const k of scene.children.slice()) { renderer.compile(k, camera, scene); await slice(); }
     for (const k of pre.children) { renderer.compile(k, fsCam, pre); await slice(); }
-    await Promise.all([renderer.compileAsync(scene, camera), renderer.compileAsync(pre, fsCam)]);
+    await (programs = Promise.all([renderer.compileAsync(scene, camera), renderer.compileAsync(pre, fsCam)]));
   } catch (e) { /* the first frame compiles what is missing */ }
   // the pictures the first frame needs go to the GPU one at a time, each in a task of its own, before that frame is asked for
   const rest = () => new Promise((r) => setTimeout(r, 0));

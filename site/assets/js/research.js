@@ -9,14 +9,12 @@
   const rows = $$('.posts-list .post[data-figure-target]');
   if (plate && stage && rows.length) {
     const cap = $('.rs-cap', plate);
-    const part = k => $('.figcap-' + k, cap);
+    const part = k => $('.figcap-' + k, cap), open = $('.rs-open', plate);
     let current = null, swap = 0, since = 0;
-    const strip = window.matchMedia('(max-width: 759.98px)');
-    let short = false;
-    const write = li => { short = strip.matches; ['t', 'h'].forEach(k => {
-      const d = li.dataset, el = part(k);
-      if (el) el.textContent = (k === 't' && short && d.capS) || d['cap' + k.toUpperCase()] || '';
-    }); };
+    const write = li => {
+      ['t', 'h'].forEach(k => { const el = part(k); if (el) el.textContent = li.dataset['cap' + k.toUpperCase()] || ''; });
+      const b = open && $('b', open); if (b) b.textContent = $('.post-n', li).textContent;
+    };
     const docOf = u => { try { const x = new URL(u, location.href); return x.origin + x.pathname.replace(/(\/index)?(\.html)?\/*$/, ''); } catch (err) { return ''; } };
     const act = window.navigation && navigation.activation;
     let hold = (act && act.navigationType === 'traverse' && act.from && rows.find(li => docOf(li.querySelector('a').href) === docOf(act.from.url))) || null;
@@ -48,6 +46,7 @@
         choose(li);
       });
     });
+    if (open) open.addEventListener('click', () => { const a = current && current.querySelector('a'); if (a) a.click(); });   // the board opens the note it shows
     const touch = window.matchMedia('(hover: none)');
     let onList = false;
     $$('.rs-col .posts-list').forEach(l => {
@@ -61,47 +60,12 @@
       for (const r of rows) { if (r.getBoundingClientRect().top <= line) li = r; else break; }
       choose(li);
     };
-    const shelf = plate.closest('.rs-shelf');
-    let queued = false, held = () => {};
-    const reading = () => {
-      queued = false;
-      const on = window.scrollY > 24 && rows[0].getBoundingClientRect().top < window.innerHeight * 0.78;
-      if (on) held();
-      if (shelf) shelf.classList.toggle('is-reading', on);
-      atLine();
-    };
+    let queued = false;
+    const reading = () => { queued = false; atLine(); };
     const queue = () => { if (!queued) { queued = true; requestAnimationFrame(reading); } };
     window.addEventListener('scroll', queue, { passive: true });
     window.addEventListener('resize', queue, { passive: true });
     requestAnimationFrame(reading);
-
-    const box = $('.rs-caption', plate);
-    let measuredW = -1;
-    const reserve = () => {
-      if (!box || !cap) return;
-      if (!strip.matches || plate.closest('.no-plate')) { plate.style.removeProperty('--rs-c-h'); plate.classList.remove('is-two'); if (short) write(current); measuredW = -1; return; }
-      const w = box.clientWidth; if (w === measuredW) return; measuredW = w;
-      plate.style.setProperty('--rs-c-h', '0px'); plate.classList.remove('is-two');
-      let max = 0, min = Infinity;
-      rows.forEach(li => { write(li); const h = cap.offsetHeight; max = Math.max(max, h); min = Math.min(min, h); });
-      if (max > min * 1.4) plate.classList.add('is-two');
-      write(current);
-      plate.style.setProperty('--rs-c-h', `${Math.ceil(max)}px`);
-    };
-    const rail = plate.closest('.rs-rail');
-    const stripH = () => {
-      if (!shelf || !rail) return;
-      if (strip.matches && !plate.closest('.no-plate')) shelf.style.setProperty('--rs-strip-h', `${Math.ceil(rail.offsetHeight)}px`);
-      else shelf.style.removeProperty('--rs-strip-h');
-    };
-    let rq = false;
-    const queueReserve = () => { if (!rq) { rq = true; requestAnimationFrame(() => { rq = false; reserve(); stripH(); }); } };
-    window.addEventListener('resize', queueReserve, { passive: true });
-    strip.addEventListener('change', queueReserve);
-    const idle = window.requestIdleCallback ? f => window.requestIdleCallback(f, { timeout: 1200 }) : f => setTimeout(f, 300);
-    held = () => { if (strip.matches && measuredW < 0) { reserve(); stripH(); } };
-    idle(queueReserve);
-    if (document.fonts) document.fonts.ready.then(() => idle(() => { measuredW = -1; queueReserve(); }));
   }
 
   const noFigure = st => {
@@ -113,6 +77,17 @@
   document.addEventListener('figure:none', e => noFigure(e.target));
   $$('.figure-stage.no-figure').forEach(noFigure);
 
+  const bar = $('[data-note-bar]'), at = bar && $('[data-note-at]', bar), parts = bar ? $$('li', bar) : [], all = at ? at.textContent : '';
+  if (bar) {
+    bar.addEventListener('click', e => { if (e.target.closest('a')) bar.open = false; });
+    bar.addEventListener('keydown', e => { if (e.key === 'Escape' && bar.open) { bar.open = false; $('summary', bar).focus(); } });
+    bar.addEventListener('focusout', e => { if (bar.open && e.relatedTarget && !bar.contains(e.relatedTarget)) bar.open = false; });
+    document.addEventListener('pointerdown', e => { if (bar.open && !bar.contains(e.target)) bar.open = false; }, { passive: true });
+    // it stays on screen (research.css) only now that a choice closes it: open and unable to close, it would cover the part
+    // chosen. A list opened before this script came stays in the page until it is closed: the reader may have gone on from it
+    const live = () => bar.classList.add('is-live');
+    if (bar.open) bar.addEventListener('toggle', live, { once: true }); else live();
+  }
   const toc = $$('.toc a[href^="#"]');
   if (toc.length) {
     const heads = toc.map(a => document.getElementById(decodeURIComponent(a.hash.slice(1))));
@@ -120,25 +95,42 @@
     const light = id => {
       let any = false;
       lits.forEach(el => { const on = !!id && el.dataset.parts.split(' ').indexOf(id) > -1; el.classList.toggle('is-lit', on); any = any || on; });
-      npStage.classList.toggle('has-lit', any);
+      npStage.classList.toggle('has-lit', any); npStage.closest('.np-rail').classList.toggle('is-named', any);
     };
-    let on = -2, queued = false;
+    let on = -2, queued = false, land = 0, edge = 0;
+    // a part is being read from the place a jump to it lands on (land: the root's scroll-padding and the head's own margin),
+    // however short the window; edge: what stands over the text ends there
+    const measure = () => {
+      const px = (e, k) => parseFloat(getComputedStyle(e)[k]) || 0, h = heads.find(Boolean);
+      edge = px(document.documentElement, 'scrollPaddingTop'); land = edge + (h ? px(h, 'scrollMarginTop') : 0) + 2;
+      if (bar) edge += $('summary', bar).offsetHeight;
+    };
+    // the part the address names, while its head is on screen: in a tall window the next head may stand over the line as well
+    const named = line => {
+      const k = heads.findIndex(h => h && '#' + h.id === location.hash); if (k < 0) return k;
+      const t = heads[k].getBoundingClientRect().top, H = window.innerHeight;
+      return t >= edge && (t < line || (t < H && window.scrollY + H > document.documentElement.scrollHeight - 2)) ? k : -1;
+    };
     function mark() {
       queued = false;
-      const line = window.innerHeight * 0.34;
+      const line = Math.max(window.innerHeight * 0.34, land);
       let k = -1;
       heads.forEach((h, i) => { if (h && h.getBoundingClientRect().top < line) k = i; });
+      const chosen = named(line); if (chosen > -1) k = chosen;
       if (k === on) return;
       on = k;
       toc.forEach((a, i) => {
         a.parentElement.classList.toggle('is-on', i === k);
         if (i === k) a.setAttribute('aria-current', 'location'); else a.removeAttribute('aria-current');
       });
+      if (at) { at.textContent = k < 0 ? all : `${k + 1} of ${toc.length}: ${toc[k].textContent.trim()}`; parts.forEach((li, i) => li.classList.toggle('is-on', i === k)); }
       if (lits.length) light(k > -1 && heads[k] ? heads[k].id : '');
     }
     const queue = () => { if (!queued) { queued = true; requestAnimationFrame(mark); } };
     window.addEventListener('scroll', queue, { passive: true });
-    window.addEventListener('resize', queue, { passive: true });
+    window.addEventListener('hashchange', queue);
+    window.addEventListener('resize', () => { measure(); queue(); }, { passive: true });
+    measure();
     requestAnimationFrame(mark);
   }
 

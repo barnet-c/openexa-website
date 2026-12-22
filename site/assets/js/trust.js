@@ -5,7 +5,7 @@
   const T = root && root.oxaTrace;
   if (!T) return;
   const { X, recs, els, track, view, ui, F } = T;
-  const canEdit = !!ui.edit && !!F.ev && !!F.d, cue = root.querySelector('[data-lt-enter]'), band = document.querySelector('.rt-band');
+  const canEdit = !!ui.edit && !!F.ev && !!F.d, cue = root.querySelector('[data-lt-enter]');
 
   const ORIG = new Map();
   const orig = () => { if (!ORIG.size && recs.length) recs.forEach(r => ORIG.set(r.seq, { ev: r.ev, sub: r.sub, d: r.d, lc: r.lc })); return ORIG; };
@@ -103,9 +103,10 @@
     glideRaf = requestAnimationFrame(step);
   }
 
-  const folded = () => !!more && more.getClientRects().length > 0 && !root.classList.contains('is-open');   // a phone's list showing its first four
   function verify() {
-    if (!folded()) unfold(true);                                    // a phone keeps its first four and the inspector together; the room's band shows all nine (round 2: the jury lost sight of the change)
+    unfold(true);                                                   // the whole chain is in view when it is read: a break shows how far it runs
+    { const bar = parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) || 0, foot = track.getBoundingClientRect().bottom - window.innerHeight + 12, head = root.getBoundingClientRect().top - bar - 8;   // a phone: the nine and the verdict over them share the window
+      if (foot > 0 && head > 0) window.scrollBy({ top: Math.min(foot, head), behavior: T.reduced ? 'auto' : 'smooth' }); }
     if (T.sel !== null) { T.sel = null; T.markSel(); }
     T.following = false; T.inspect();
     armed = null; pending = false; tabs();
@@ -143,7 +144,7 @@
     const li = els.get(r.seq); if (!li) return;
     const ed = isEdited(r), t = T.tone(r.ev), o = orig().get(r.seq);
     r.lc = ed ? 'edited' : (o ? o.lc : r.lc);
-    li.classList.toggle('is-settled', t === ' is-settled'); li.classList.toggle('is-rejected', t === ' is-rejected'); li.classList.toggle('is-edited', ed);
+    li.classList.toggle('is-settled', t === ' is-settled'); li.classList.toggle('is-rejected', t === ' is-rejected'); li.classList.toggle('is-edited', ed); li.classList.toggle('is-approved', r.ev === 'APPROVED');
     T.put(li.querySelector('.lt-ev'), r.ev); T.put(li.querySelector('.lt-sub'), r.sub); T.put(li.querySelector('.lt-lc'), r.lc || '');
     li.setAttribute('aria-label', `${r.id}, ${r.ev}, ${r.d}, ${r.t}${ed ? ', edited' : ''}`);
   }
@@ -202,7 +203,7 @@
   function place(field) {
     const bar = parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) || 0, pad = 12, vh = window.innerHeight;
     const c = (ui.ctrl || root).getBoundingClientRect(), f = field ? (cue && !cue.hidden ? cue : F.d).getBoundingClientRect() : c;
-    const top = band && band.getClientRects().length ? band.getBoundingClientRect().top : c.top;   // the live room: the record's band above the instrument stays in view with it
+    const top = c.top;
     if (top >= bar + pad && f.bottom <= vh - pad) return;
     let dy = top - bar - pad;
     if (field && f.bottom - dy > vh - pad) dy = f.bottom - (vh - pad);
@@ -210,12 +211,11 @@
   }
   const toVerify = () => { ui.verify.focus({ preventScroll: true }); place(false); };
 
-  const more = root.querySelector('[data-lt-more]'), shut = more ? more.textContent : '';
+  const more = root.querySelector('[data-lt-more]');
   function unfold(open) {
-    if (!more || root.classList.contains('is-open') === open) return;
-    root.classList.toggle('is-open', open);
+    if (!more || root.classList.contains('is-folded') !== open) return;
+    root.classList.toggle('is-folded', !open);
     more.setAttribute('aria-expanded', String(open));
-    more.textContent = open ? 'Show the first four records' : shut;
     if (!open) {
       if (replaying) { clearTimeout(replaying); replaying = 0; whole(); }
       const li = T.sel !== null ? els.get(T.sel) : null;
@@ -224,7 +224,7 @@
     }
     T.inspect(); T.state();
   }
-  if (more) more.addEventListener('click', () => unfold(!root.classList.contains('is-open')));
+  if (more) more.addEventListener('click', () => { unfold(true); const li = T.sel !== null ? els.get(T.sel) : track.firstElementChild; li.focus({ preventScroll: true }); T.inWindow(li); });
 
   X.whole = whole;
   X.check = r => {
@@ -232,7 +232,7 @@
     if (a && !a.ok && F.ev) F.ev.classList.remove('is-settled');
     return a;
   };
-  X.built = (r, li) => { if (X.v && li.classList.contains('is-edited')) nowTag(li, at(r)); };
+  X.built = (r, li) => { li.classList.toggle('is-approved', r.ev === 'APPROVED'); if (X.v && li.classList.contains('is-edited')) nowTag(li, at(r)); };
   if (canEdit) { X.edited = isEdited; X.editable = editable; }
   if (root.classList.contains('lt-ready')) whole();
   if (ui.replay) { ui.replay.hidden = false; ui.replay.addEventListener('click', replay); }
@@ -255,8 +255,7 @@
       let li = T.sel !== null ? els.get(T.sel) : null;
       if (!li) { const r = recs.find(x => /^REJECTED/.test(x.ev)) || recs[0]; li = r ? els.get(r.seq) : null; }
       if (!li) return;
-      if (more && more.getClientRects().length) { unfold(false); if (!li.getClientRects().length) unfold(true); }   // a phone: the record being changed stays among the first four, next to its editor (round 2: a replay left all nine open and the editor lost sight of it)
-      else unfold(true);
+      if (matchMedia('(max-width: 900px)').matches) { unfold(false); if (!li.getClientRects().length) unfold(true); }   // a phone: the record being changed stays among the first four, next to its editor
       orig();
       armed = +li.dataset.seq;
       T.select(li, false, true); tabs();
@@ -282,7 +281,7 @@
       if (location.hash !== a.hash) history.pushState(null, '', a.hash);
       ui.edit.focus({ preventScroll: true });
       const still = T.reduced;
-      (band && band.getClientRects().length ? band : root).scrollIntoView({ block: 'start', behavior: still ? 'auto' : 'smooth' });
+      document.getElementById('ledger').scrollIntoView({ block: 'start', behavior: still ? 'auto' : 'smooth' });
       let done = false;
       const go = () => { if (done) return; done = true; window.removeEventListener('scrollend', go); ui.edit.click(); };
       if (still || !('onscrollend' in window)) setTimeout(go, still ? 0 : 700);
@@ -292,18 +291,17 @@
   if (ui.ctrl) ui.ctrl.hidden = false;
 })();
 
-/* the Council chamber (assets/js/room-trust.js, a module with three.js behind it; 17 Dec 2026, in place of the hero plate
-   and its act): asked for only after the page's load, in an idle moment, so the first screen is the room's still until
-   the room draws, and the room never competes with the first screen for the main thread. The layout keeps the room's
-   two stretches (the walk after the first screen, the record's band) from the first paint; where the room cannot start
-   (a window too short for a stage, forced colours, no WebGL 2, the module did not arrive or did not draw in twelve
-   seconds) .rt-off on the root gives them back, the still stays and the ledger is the section it was. */
+/* the room of the first screen (assets/js/room-trust.js, a module with three.js behind it): asked for only after the
+   page's load, in an idle moment, so the first screen is the room's still until the room draws, and the room never
+   competes with the first screen for the main thread. Where it cannot start (a window too short for a stage, forced
+   colours, no WebGL 2, the module did not arrive or did not draw in twelve seconds) .rt-off on the root lets it go for
+   good and the still stays. The layout is the same with and without it. */
 (function () {
   'use strict';
   const w = document.querySelector('[data-room-trust]'), root = document.documentElement;
   if (!w) return;
   let asked = false;
-  const quit = () => { w.classList.add('is-off'); root.classList.remove('rt-live', 'rt-over', 'rt-foot-on'); root.classList.add('rt-off'); };
+  const quit = () => { w.dispatchEvent(new CustomEvent('room:off')); w.classList.add('is-off'); root.classList.remove('rt-live', 'rt-over'); root.classList.add('rt-off'); };
   const can = () => { try { return !!document.createElement('canvas').getContext('webgl2'); } catch (e) { return false; } };
   if (!matchMedia('(min-height: 420px)').matches || matchMedia('(forced-colors: active)').matches) { quit(); return; }
   const load = () => {
@@ -313,7 +311,8 @@
     const add = () => { const s = document.createElement('script'); s.type = 'module'; s.src = at('assets/js/room-trust.js'); s.addEventListener('error', quit); document.head.appendChild(s); };
     // the library is two files; evaluating the first on its own keeps each start-up task short
     import(at('assets/vendor/three/three.core.min.js')).then(() => setTimeout(add, 0), add);
-    setTimeout(() => { if (!root.classList.contains('rt-live')) quit(); }, 12000);
+    // twelve seconds to be live, as long again to have drawn its first frame (a tab that is not shown draws none: left alone)
+    setTimeout(() => { if (!root.classList.contains('rt-live')) quit(); else setTimeout(() => { if (!document.hidden && !w.classList.contains('is-on')) quit(); }, 12000); }, 12000);
   };
   const idle = () => (window.requestIdleCallback ? requestIdleCallback(() => load(), { timeout: 1500 }) : setTimeout(load, 200));
   if (document.readyState === 'complete') setTimeout(idle, 350); else addEventListener('load', () => setTimeout(idle, 350), { once: true });

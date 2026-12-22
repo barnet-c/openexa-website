@@ -10,7 +10,8 @@ sample (no tight wall-clock timings: those live in tools/verify_budget.py). Ever
 share one homepage at 1440, each setting its own preconditions), and a failure names the check, the page, the viewport
 and the offending values; the run goes on to the next check and exits non-zero if any failed.
     python tools/verify_v9.py [http://127.0.0.1:8125] [--only name1,name2] [--list] [--swiftshader | --gpu]
-                              [--cpu-throttle N] [--cores N] [--check-timeout S] [--shards .github/workflows/checks.yml]
+                              [--cpu-throttle N] [--cores N] [--check-timeout S] [--notes]
+                              [--shards .github/workflows/checks.yml]
 The site's CSP has no 'unsafe-eval': conditions are polled with page.evaluate (until()), never wait_for_function(<string>).
 
 Round 2: CI (.github/workflows/checks.yml) runs this file in shards, one job per `--only` group, each with its own
@@ -49,7 +50,7 @@ BASE = "http://127.0.0.1:8125"  # the URL argument replaces it
 # lab took 0.5 s or more a frame on CI's 4 vCPUs, and Halt's drain and the record button's trip ran out of time there.
 SWIFTSHADER_ARGS = ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--disable-accelerated-2d-canvas"]
 GPU_ARGS = ["--use-angle=d3d11", "--enable-gpu", "--ignore-gpu-blocklist"]  # the real GPU (Windows; local comparison only)
-MODE = {"gl": "swiftshader", "throttle": 1.0, "cores": None, "check_timeout": 600.0}
+MODE = {"gl": "swiftshader", "throttle": 1.0, "cores": None, "check_timeout": 600.0, "notes": False}
 LIMITS = {"page_type_sizes": 1200}  # checks that run long on CI by design (s); the rest use the default
 OUT = Path(str(SHOTS / 'v9'))
 OUT.mkdir(exist_ok=True)
@@ -66,6 +67,37 @@ async def until(pg, expr, timeout=10000, every=100):
         v = await pg.evaluate(expr)
         if v or waited >= timeout: return v
         await pg.wait_for_timeout(every); waited += every
+def patience(ms):
+    """the limit (ms) of a wait that fails its check when it runs out: ms on a laptop, longer under --cpu-throttle, and at
+    least four times ms on the software renderer. CI asks for no throttle and is itself several times slower than a
+    laptop. A wait ends when its signal comes, so a sound page pays nothing for it."""
+    return int(ms * max(1.0 if MODE["gl"] == "gpu" else 4.0, MODE["throttle"]))
+
+
+# 18 Dec 2026. Security Architecture asks whether this machine can draw its room in a worker, off the
+# main thread, so the answer (the room; or the still and the ordinary page, on a software renderer such as CI's) now comes
+# a moment after 'load' where it came just before it (measured here on SwiftShader: 30 to 600 ms after). A check that acts
+# at 'load' had that answer, and six of them (interior, readout_end, pill_focus, platform_spec, platform_lab,
+# lab_gate_labels) scrolled or measured a page that then let go of its pinned height under them. So every goto that waits
+# for 'load' waits for the answer as well: the room is marked data-room-can, or the page is .is-off (or was never armed).
+ROOM_ANSWERED = "(() => { const r = document.querySelector('[data-room-arch]'); return !r || r.classList.contains('is-off') || r.hasAttribute('data-room-can') || !(window.OXA && window.OXA.room); })()"
+from playwright.async_api import Page as _Page, Error as _PlaywrightError
+_page_goto = _Page.goto
+async def _goto_answered(self, url, **kw):
+    res = await _page_goto(self, url, **kw)
+    if kw.get("wait_until", "load") == "load":
+        answered, end = False, time.monotonic() + patience(15000) / 1000
+        while not answered:
+            try: answered = await until(self, ROOM_ANSWERED, patience(15000), 75)
+            except _PlaywrightError as e:
+                if self.is_closed(): raise AssertionError(f"{url}: page closed while waiting for the renderer") from e
+                # insights.html sends its visitor on as soon as it has loaded: the page that takes its place is asked instead
+                if "Execution context was destroyed" not in str(e) or time.monotonic() > end: raise
+                await self.wait_for_load_state("load")
+                continue
+            if not answered: raise AssertionError(f"{url}: no answer from the Security Architecture renderer probe")
+    return res
+_Page.goto = _goto_answered
 # every 'oxa:settled' / 'oxa:rejected' (swarm lab) and 'oxa:recorded' (ledger trace) on the page, with the time it was heard
 EVENTS = """(() => { const ev = window.__oxaEv = {settled: [], rejected: [], recorded: []};
   document.addEventListener('oxa:settled', e => ev.settled.push(Object.assign({at: performance.now()}, e.detail)));
@@ -104,6 +136,46 @@ RECORD = """(() => { const el = document.getElementById('oxa-sessions'); if (!el
     confirmed: S.filter(x => /confirm/i.test(f(x, 'confirmation')) && !/pending|awaiting|unconfirm|^not\\b/i.test(f(x, 'confirmation'))).length }; })()"""
 # a statement pasted at the top of a function body: frames(n) = a promise for n animation frames
 FRAMES = "const frames = n => new Promise(r => { const f = k => k ? requestAnimationFrame(() => f(k - 1)) : r(); f(n); });"
+# Three signals for a check that counts frames or callbacks and wants none. A fixed wait before such a count says "by
+# now the loop has heard"; on the software renderer the frame that carries the news can come later than any fixed
+# wait (lc_hero_once: a count that started 0.8 s after a scroll caught a frame drawn at 1.1 s, 2 CI runs of 3).
+# DRAWN waits for the next n animation frames. TOLD waits first for the observers' notice of an instant scroll or
+# load. One task tells every observer of a document, including a new observer's first reading. The following frames
+# give a loop that just left the screen a chance to take its last callback and park.
+DRAWN = "([n, ms]) => { " + FRAMES + " return new Promise(res => { const t = setTimeout(() => res(false), ms); frames(n).then(() => { clearTimeout(t); res(true); }); }); }"
+TOLD = "([n, ms]) => { " + FRAMES + """
+  return new Promise(res => {
+    const io = new IntersectionObserver(() => { io.disconnect(); frames(n).then(() => { clearTimeout(t); res(true); }); });
+    const t = setTimeout(() => { io.disconnect(); res(false); }, ms);
+    io.observe(document.documentElement);
+  }); }"""
+
+
+async def wait_frames(pg, tag, *, notice=False):
+    """A quiet count needs a working frame clock. A stalled clock cannot prove that a loop stopped."""
+    n, ms = 2 if notice else 3, patience(10000)
+    if not await pg.evaluate(TOLD if notice else DRAWN, [n, ms]):
+        signal = "TOLD (observer notice and two frames)" if notice else "DRAWN (three animation frames)"
+        raise AssertionError(f"{tag}: timed out waiting for {signal} after {ms / 1000:g} s")
+
+
+# ROOM_LEFT([room, hook, ms, to]): scrolls `to` (a selector) to the middle of the screen, or to the footer without one,
+#   and answers with the room's frame counter (window[hook].frames) at the moment the room is told that it has left the
+#   screen: every room of the hall hears it from an IntersectionObserver on its host with an 80 px margin, and this one
+#   watches the same element with the same margin (-1 if nobody is told within ms). From there the room may draw nothing.
+ROOM_LEFT = """([room, hook, ms, to]) => new Promise((res) => { const io = new IntersectionObserver((es) => { if (es[es.length - 1].isIntersecting) return; io.disconnect(); res(window[hook].frames); }, { rootMargin: '80px' });
+  io.observe(document.querySelector(room)); setTimeout(() => { io.disconnect(); res(-1); }, ms);
+  if (to) document.querySelector(to).scrollIntoView({ block: 'center', behavior: 'instant' }); else scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' }); })"""
+
+
+def room_ran(tag, runs, part):
+    """May this check leave out `part`, which needs the page's room? Only where the renderer cannot draw the room, and then
+    the log says what was not tried; on a real GPU a room that stood down is a failure. (22 Dec 2026:
+    with every room's script refused on a GPU, six checks left that part out in silence and still reported it.)"""
+    assert runs or MODE["gl"] == "swiftshader", (tag, "on a real GPU the room must run; not tested without it", part)
+    if not runs: print(f"{tag}: the room is not drawn by this renderer; not tried: {part}", flush=True)
+    return runs
+
 
 # ---------------------------------------------------------------- run modes: every page throttled, every context tracked
 OPEN = []      # the real contexts the running check opened; the runner closes whatever it leaves open
@@ -193,6 +265,18 @@ class CheckTimeout(Exception):
     pass
 
 
+# What a long check has finished so far, with the seconds each part took. A check that walks many pages calls note()
+# after each one; if the check then runs into its limit, the timeout names its last parts beside the line it stopped
+# on. (18 Dec 2026: CI stopped draw_rest at 600 s "at r = await pg.evaluate(DRAW_REST)", which is every one of its 24
+# walks: the log could not say which pages had been slow.) --notes prints each part as it is finished.
+NOTES = []
+
+
+def note(text):
+    NOTES.append(text)
+    if MODE["notes"]: print(f"  · {text}", flush=True)
+
+
 async def bounded(aw, what, limit=20):
     """an input dispatch (CDP touch, a tap) that must answer within `limit` s: CI's run hung 25 minutes in overture_tap,
     the first check that dispatches touches; a stuck dispatch now fails at once with its name instead of eating the job"""
@@ -204,6 +288,7 @@ async def bounded(aw, what, limit=20):
 
 async def run_one(c, b):
     """run one check under the hard limit; on a hang, name the line it hung on and cancel it"""
+    NOTES.clear()
     task = asyncio.ensure_future(c(b))
     limit = max(MODE["check_timeout"], LIMITS.get(c.__name__, 0))
     done, _ = await asyncio.wait({task}, timeout=limit)
@@ -213,7 +298,8 @@ async def run_one(c, b):
         where = f" at {Path(f.f_code.co_filename).name}:{f.f_lineno} `{linecache.getline(f.f_code.co_filename, f.f_lineno).strip()[:140]}`"
     task.cancel()
     await asyncio.wait({task}, timeout=20)
-    raise CheckTimeout(f"timed out after {limit:.0f} s{where}")
+    so_far = f"; finished before that ({len(NOTES)} part(s), the last ones): {'; '.join(NOTES[-8:])}" if NOTES else ""
+    raise CheckTimeout(f"timed out after {limit:.0f} s{where}{so_far}")
 
 
 async def close_leftovers():
@@ -291,9 +377,33 @@ CHECKS = []
 def check(fn): CHECKS.append(fn); return fn
 
 
+# the 404: what it says of the address, and what lies over it (the caption, the row of links, the edge)
+NF_SAYS = r"""() => { const q = s => document.querySelector(s), box = r => [r.left, r.top, r.right, r.bottom].map(Math.round), hit = (a, b) => a[2] > b[0] && b[2] > a[0] && a[3] > b[1] && b[3] > a[1];
+  const shown = e => { let o = 1; for (let n = e; n; n = n.parentElement) o *= +getComputedStyle(n).opacity; return o > .95 && e.getBoundingClientRect().width > 8; };
+  const lines = e => { const n = document.createRange(); n.selectNodeContents(e); return [...n.getClientRects()].map(box); };
+  const live = !q('.rc').matches('.is-off'), says = live ? [...q('.nf-tag').children] : [q('.notfound-log')], cap = box(q('.rc-cap').getBoundingClientRect()), row = box(q('.nf-more').getBoundingClientRect()), all = says.flatMap(lines);
+  return { live, shown: says.every(shown), text: says.map(e => e.textContent).join(' ').replace(/\s+/g, ' '), cap, lines: all, under: all.filter(l => hit(l, cap) || hit(l, row) || l[0] < 0 || l[2] > innerWidth || l[3] > q('.rc').getBoundingClientRect().bottom) }; }"""
+
+
+async def notfound_reason(b, bad):
+    """22 Dec 2026: the 404 says why the address stopped, clear of the caption, the links and the edge, on every
+    phone. At 320 x 568 the caption lay over 'Reason: unknown route.'"""
+    said = []
+    for w, h in ((320, 520), (320, 568), (360, 560), (375, 553), (390, 664), (390, 844), (760, 568), (1024, 600)):
+        ctx, pg = await open_page(b, "unknown-path/very-long-address-missing-abcdefghijk", w, h, touch=w < 500, reduced=True)
+        ok = await until(pg, f"document.querySelector('.rc').matches('.is-off, .is-on') && ({NF_SAYS})().shown", patience(20000))
+        await pg.wait_for_timeout(300); g = await pg.evaluate(NF_SAYS); await ctx.close()
+        if not ok or "unknown route" not in g["text"] or g["under"]: bad.append(f"404@{w}x{h}: the reason the address stopped is not in the clear {g}")
+        said.append(f"{w}x{h} {'in the ring' if g['live'] else 'under the words'}")
+    print("notfound_reason: clear of the caption at", ", ".join(said))
+
+
 @check
 async def pages(b):
     """every page at 1440 and 390: 0 console errors, no horizontal overflow and no empty gutter, no forbidden strings, the team only on Company"""
+    bad404 = []
+    await notfound_reason(b, bad404)
+    assert not bad404, "\n  ".join(bad404)
     report = {}
     for w, h in ((1440, 1000), (390, 844)):
         ctx = await b.new_context(viewport={"width": w, "height": h})
@@ -483,8 +593,8 @@ async def home(b):
 
 
 # 17 Dec 2026 (proof, the evidence room): Proof's first screen is a room of the hall (assets/js/room-proof.js). Where
-# the room is pinned, the chart is its second station, one screen down; where it is not (no WebGL, a window too short
-# to pin, no JavaScript) the chart stands in the hero as before. A check that asks something of the chart first brings
+# the room is pinned, the chart is its first station, drawn on the room's wall (22 Dec); where it is not (no WebGL, a
+# window too short to pin, no JavaScript) the chart stands in the hero as before. A check that asks something of the chart first brings
 # it on screen the way a reader does, by scrolling; every state is then asked of it as before.
 PROOF_ROOM = "document.querySelector('[data-room=proof]')"
 async def proof_room_state(pg):
@@ -493,26 +603,28 @@ async def proof_room_state(pg):
     assert await until(pg, f"(() => {{ const h = {PROOF_ROOM}; return !h || h.classList.contains('is-live') || h.classList.contains('is-off'); }})()", 20000 * max(1.0, MODE["throttle"])), "proof: the room neither went live nor let go"
     await pg.wait_for_timeout(400)
     return await pg.evaluate(f"(() => {{ const h = {PROOF_ROOM}, s = h && h.querySelector('.rp-stage'); return !h || !s || getComputedStyle(s).position !== 'sticky' ? '' : h.classList.contains('is-on') ? 'live' : 'pinned'; }})()")
-# to a station of the pinned room (0 the first screen, 1 the chart, 2 the verification, 3 the cost): the page's own
-# data-scene-at names where the cost stands (station 3), so a station is a third of that for each step
-PROOF_STATION = "(k) => { const h = " + PROOF_ROOM + ", r = h.getBoundingClientRect(), f = parseFloat(document.querySelector('#economics').dataset.sceneAt) / 3; scrollTo({ top: scrollY + r.top + (r.height - innerHeight) * f * k, behavior: 'instant' }); }"
+# to a station of the pinned room (0 the record, 1 the documents, 2 the cost): the page's own
+# data-scene-at names where the cost stands (station 2), so a station is half of that for each step
+PROOF_STATION = "(k) => { const h = " + PROOF_ROOM + ", r = h.getBoundingClientRect(), f = parseFloat(document.querySelector('#economics').dataset.sceneAt) / 2; scrollTo({ top: scrollY + r.top + (r.height - innerHeight) * f * k, behavior: 'instant' }); }"
 # to a station, and wait until the room has drawn it there (under software GL the CPU draws the room a few times a second)
 PROOF_AT = "async (k) => { (" + PROOF_STATION + ")(k); const r = window.__rp, t0 = performance.now(); if (!r) return false; let f0 = -1; while (performance.now() - t0 < 30000) { await new Promise(q => setTimeout(q, 60)); if (Math.abs(r.s - k) < 0.004) { if (f0 < 0) f0 = r.frames; else if (r.frames > f0 + 1) return true; } } return false; }"
+# the room held between two stations (a reader who stops there is carried to the nearer one), once it has drawn it
+PROOF_HELD = "async (v) => { const r = window.__rp, f = r.frames, t0 = performance.now(); r.at(v); while (r.frames < f + 2 && performance.now() - t0 < 30000) await new Promise(q => setTimeout(q, 40)); }"
 async def proof_chart_on_screen(pg):
-    """Settle the room, then bring the chart on screen if the room is pinned (its second station). Returns the room's state."""
+    """Settle the room, then bring the chart on screen if the room is pinned (its first station). Returns the room's state."""
     st = await proof_room_state(pg)
     if st:
-        await pg.evaluate(PROOF_STATION, 1)
-        assert await until(pg, "(() => { const f = document.querySelector('#performance .pf-record'); return !!f && f.classList.contains('is-here') && getComputedStyle(f).clipPath === 'none'; })()", 6000), "proof: one screen down, the chart is not whole on the room's stage"
+        await pg.evaluate(PROOF_STATION, 0)
+        assert await until(pg, "(() => { const f = document.querySelector('#performance .pf-record'); return !!f && f.classList.contains('is-here') && getComputedStyle(f).clipPath === 'none'; })()", 6000), "proof: at the top of the page the chart is not whole on the room's stage"
     return st
 async def proof_room_cost(pg, tag, reduced, st):
-    """Proof 02 where the room is pinned: the index's blocks stand on the room's table and the room plays the scene the
+    """Proof 02 where the room is pinned: the index is the room's two towers of a hundred courses and the room plays the scene the
     page's rows played (scroll_scenes): with motion every block is whole as the cost station comes, the count of whole
     blocks never rises on the way, and it ends on the still picture (what the agentic stack keeps); under reduced motion
     the still picture at once. The words say the same either way: 'Eliminated' on the rows that are gone."""
     bad = []
-    if st == "live": await pg.evaluate(PROOF_AT, 3)
-    else: await pg.evaluate(PROOF_STATION, 3)
+    if st == "live": await pg.evaluate(PROOF_AT, 2)
+    else: await pg.evaluate(PROOF_STATION, 2)
     await pg.wait_for_timeout(700)
     em = await pg.evaluate("[...document.querySelectorAll('#economics .pf-ck > div')].map(d => { const e = d.querySelector('.cost-db em'); return e && e.getClientRects().length && getComputedStyle(e).visibility !== 'hidden' ? e.textContent.trim() : null; })")
     if st != "live": return bad, f"{tag}: the room pinned on its poster; words only ({sum(1 for x in em if x)} rows read Eliminated)"
@@ -521,33 +633,34 @@ async def proof_room_cost(pg, tag, reduced, st):
     if sum(1 for x in em if x) != z["gone"]: bad.append(f"{tag}: {z['gone']} components are gone on the table; the words say Eliminated on {sum(1 for x in em if x)} rows")
     if z["whole"] != z["kept"] or z["open"] != z["total"] - z["kept"]: bad.append(f"{tag}: at the cost station the table is not the still picture ({z['whole']} whole of {z['total']}; the agentic stack keeps {z['kept']})")
     if reduced:
-        await pg.evaluate(PROOF_AT, 2.7); await pg.wait_for_timeout(600)
+        await pg.evaluate(PROOF_STATION, 1.7); await pg.wait_for_timeout(900)
         m = await pg.evaluate("window.__rp.cost")
         if m["whole"] not in (z["kept"], z["total"]): bad.append(f"{tag}: under reduced motion the table shows {m['whole']} whole blocks on the way (the whole index or the still picture, nothing between)")
         return bad, f"{tag}: the room's table is the still picture at once ({z['whole']} of {z['total']} whole)"
     seq = []
     for k in range(9):
-        await pg.evaluate(PROOF_AT, 2.5 + 0.5 * k / 8)
+        await pg.evaluate(PROOF_HELD, 1.6 + 0.4 * k / 8)
         seq.append((await pg.evaluate("window.__rp.cost"))["whole"])
+    await pg.evaluate("window.__rp.hold = null")
     if seq[0] != z["total"]: bad.append(f"{tag}: as the cost station comes the table does not hold the whole index ({seq[0]} of {z['total']} whole)")
     if any(y > x for x, y in zip(seq, seq[1:])): bad.append(f"{tag}: the count of whole blocks rises on the way down ({seq})")
     if seq[-1] != z["kept"]: bad.append(f"{tag}: the scene does not end on the still picture ({seq[-1]} whole; {z['kept']} kept)")
     if len(set(seq)) < 4: bad.append(f"{tag}: nothing drained between the station coming and reached ({seq})")
     return bad, f"{tag}: the room's table drains {seq[0]} -> {seq[-1]} whole blocks over {len(set(seq))} steps"
 async def proof_room_trail(pg, tag, st):
-    """Proof 01 where the room is pinned: the three records are the room's leaves and its thread stands on a session's
+    """Proof 01 where the room is pinned: the three records are the room's sheets and its thread stands on a session's
     row (plate_scenes): the record's last until one is chosen in the chart, then the chosen one; the page's record line
     names the same session."""
     bad = []
     n = await pg.evaluate("JSON.parse(document.getElementById('oxa-sessions').textContent).sessions.length")
     line = "(() => { const s = document.querySelector('[data-proof-rec] > span'); return s ? s.textContent.trim() : null; })()"
-    await pg.evaluate(PROOF_STATION, 2); await pg.wait_for_timeout(900)
+    await pg.evaluate(PROOF_STATION, 1); await pg.wait_for_timeout(900)
     day0 = await pg.evaluate(line)
     if not await pg.evaluate("(() => { const c = document.querySelector('#verification > .container'); return c.classList.contains('is-here') && getComputedStyle(c).clipPath === 'none'; })()"): bad.append(f"{tag}: at the verification station its words are not whole on the stage")
     if st == "live" and await pg.evaluate("window.__rp.row") != n - 1: bad.append(f"{tag}: before a session is chosen the thread is on row {await pg.evaluate('window.__rp.row')} (the record's last, {n - 1})")
-    await pg.evaluate(PROOF_STATION, 1); await pg.wait_for_timeout(700)
+    await pg.evaluate(PROOF_STATION, 0); await pg.wait_for_timeout(700)
     await pg.evaluate("document.querySelectorAll('#performance .pf-lane')[3].click()"); await pg.wait_for_timeout(300)
-    await pg.evaluate(PROOF_STATION, 2); await pg.wait_for_timeout(900)
+    await pg.evaluate(PROOF_STATION, 1); await pg.wait_for_timeout(900)
     day = await pg.evaluate(line)
     if day != "Day 04": bad.append(f"{tag}: Day 04 chosen in the chart; the record line reads {day!r}")
     if st == "live" and await pg.evaluate("window.__rp.row") != 3: bad.append(f"{tag}: Day 04 chosen in the chart; the thread is on row {await pg.evaluate('window.__rp.row')} (3)")
@@ -581,10 +694,9 @@ async def interior(b):
     await expect(pg.locator("#performance .pf-cap-r")).to_contain_text("Day 03")
     await expect(pg.locator("#performance .pf-cap-r")).to_be_visible()
     await expect(pg.locator("#performance .pf-cap a")).to_be_visible()
-    # the evidence room follows the chart: the session in hand is the one stack it lights, and its name rides on it
+    # the evidence room follows the chart: the session in hand is the one whose light stands out on the wall
     if room == "live":
         assert await until(pg, "window.__rp && window.__rp.sel === 2", 3000), "proof: Day 03 is in hand in the chart; the room lights session " + str(await pg.evaluate("window.__rp && window.__rp.sel"))
-        await expect(pg.locator(".rp-tag")).to_contain_text("Day 03")
     assert await pg.locator("#performance .pf-cap-r").get_attribute("aria-hidden") == "true"
     assert abs(await pg.evaluate("document.querySelector('#performance .figure-cap--stack.pf-cap').getBoundingClientRect().height") - cap0) < 0.5, "proof: the caption's readout changed its height"
     # hc13r (integrate; home's HOME-1 took the chart off Home §03, where its keyboard was checked until hc12): the chart is a
@@ -957,23 +1069,144 @@ GAP_MOTION = r"""(() => { const m = document.querySelector('[data-gap-motion]'),
 DESK_HEAD = "(() => Math.round(document.querySelector('.desk-head').getBoundingClientRect().height))()"
 
 
+# Request access as it stands: the path that is chosen, the letter on the page, the email behind the button
+ACCESS_STATE = """() => { const q = s => document.querySelector(s), t = e => e ? e.textContent.replace(/[\\s\\u2060]+/g, ' ').trim() : '', m = q('[data-mailto]'), b = q('[data-letter-body]');
+  const shown = e => !!e && e.getClientRects().length > 0, c = q('input[name=interest]:checked');
+  return { path: c ? c.value : '', subject: t(q('[data-letter-subject]')), letter: b.textContent, open: !q('form[data-access]').hidden, ready: q('.form-ok').classList.contains('show'), final: q('[data-letter]').classList.contains('is-final'),
+    link: m.getAttribute('href') || '', title: t(q('[data-result-title]')), note: t(q('[data-form-note]')), noteTop: Math.round(q('[data-form-note]').getBoundingClientRect().top), buttonTop: Math.round(q('button[type=submit]').getBoundingClientRect().top),
+    take: [...document.querySelectorAll('[data-take]')].filter(shown).map(e => e.dataset.take), focus: document.activeElement.value || document.activeElement.className, on: (() => { const e = c && c.closest('.opt').getBoundingClientRect(); return !!e && e.height > 0 && e.top >= 0 && e.bottom <= innerHeight; })() }; }"""
+
+
+async def access_whole(b, inbox, attest):
+    """22 Dec 2026: a letter that does not fit a mail link is never cut. It used to be: a long organization and
+    role in Japanese (nine encoded characters a letter), no message at all, and the prepared email lost half the attestation,
+    the reply address and the signature. Now the note before the button says so before the press; the result shows the whole
+    letter, copies it whole, and its email has the address and the subject and no half of a body. Just within the limit the
+    link carries the whole letter; one character more and it is the other way. Without a clipboard the text is selected."""
+    ctx, pg = await open_page(b, "access.html#investors", 390, 844, touch=True)
+    try: await ctx.grant_permissions(["clipboard-read", "clipboard-write"], origin=BASE)
+    except Exception: pass
+    async def fill(name, org, role, msg, tick=True):
+        for sel, v in (("#name", name), ("#email", "anna@example.org"), ("#org", org), ("#role", role), ("#msg", msg)): await pg.fill(sel, v)
+        await pg.select_option("#assets", index=3)
+        await pg.locator('input[name="accredited"]').set_checked(tick)
+        return await pg.evaluate(ACCESS_STATE)
+    async def press():
+        await pg.locator('button[type="submit"]').click(); await expect(pg.locator("form[data-access]")).to_be_hidden()
+        return await pg.evaluate(ACCESS_STATE)
+    org, role = "国際金融市場における資産運用業務および投資調査に関する共同研究開発推進委員会東京事務局" * 2, "国際金融市場における資産運用業務および投資調査に関する共同研究開発推進委員会東京事務局長兼代表取締役執行役員研究開発担当責任者"
+    cases = (("a long organization and role in Japanese, no message", "山田杏奈", org, role, ""),
+             ("a message of 1,200 characters", "Test Person", "Example Partners", "Managing Director", ("Custody — timeline — mandate. " * 40)[:1200]),
+             ("half an emoji at the end of the message", "Test Person", "Example Partners", "", "🖋" * 200 + "\ud83d"))
+    for what, name, o, r, msg in cases:
+        before = await fill(name, o, r, msg)
+        assert "too long for a link to your mail app" in before["note"] and "Nothing is sent until you send it." in before["note"] and before["noteTop"] < before["buttonTop"], (what, "the page does not say before the press that the letter is too long for a mail link", before["note"])
+        g = await press()
+        assert g["link"].startswith(f"mailto:{inbox}?subject=") and "&body=" not in g["link"] and len(g["link"]) <= 1900, (what, "the email of a long letter is not the address and the subject alone", g["link"][:200], len(g["link"]))
+        whole = [name, o, r, msg.replace("\ud83d", "")[:400], attest, "Please reply to anna@example.org."]
+        assert all(x in g["letter"] for x in whole) and g["letter"].endswith("\n\n" + name), (what, "the letter on the page is not whole", g["letter"][-260:])
+        assert g["take"] == ["letter", "address"] and "copy" in g["title"].lower(), (what, "the text cannot be copied", g["take"], g["title"])
+        await pg.locator('[data-take="letter"]').click()
+        assert await until(pg, "/^Copied|is selected/.test(document.querySelector('[data-result-body]').textContent)", patience(3000)), (what, "nothing says that the text was copied")
+        if "Copied" in await pg.locator("[data-result-body]").inner_text():
+            got = (await pg.evaluate("navigator.clipboard.readText()")).replace("\r\n", "\n")
+            assert got.replace("\ufffd", "\ud83d") == g["letter"].replace("\ufffd", "\ud83d"), (what, "what was copied is not the letter", got[-200:])
+        await pg.evaluate("Object.defineProperty(navigator, 'clipboard', { value: undefined, configurable: true })")
+        await pg.locator('[data-take="letter"]').click(); await pg.wait_for_timeout(100)
+        sel = await pg.evaluate("[getSelection().toString().replace(/\\r/g, '').trim().length, document.querySelector('[data-letter-body]').textContent.trim().length, document.querySelector('[data-result-body]').textContent]")
+        assert abs(sel[0] - sel[1]) <= 6 and "selected" in sel[2], (what, "without a clipboard the text is not selected", sel)
+        await pg.evaluate("delete navigator.clipboard")
+        assert inbox not in await pg.evaluate("document.body.innerText"), "the inbox address is visible"
+        await pg.locator("[data-form-edit]").click()
+        assert not (await pg.evaluate(ACCESS_STATE))["take"], (what, "the form is open again and the buttons that copy the old letter still show")
+    # the limit itself: the longest message whose link still holds the whole letter, then one letter more
+    lo, hi = 0, 1200
+    while lo < hi:
+        mid = (lo + hi + 1) // 2
+        if "too long" in (await fill("Test Person", "E" * 110, "", "a" * mid))["note"]: hi = mid - 1
+        else: lo = mid
+    st = await fill("Test Person", "E" * 110, "", "a" * lo); assert "Nothing is sent until you send it." in st["note"] and "too long" not in st["note"], st["note"]
+    g = await press(); body = urllib.parse.unquote(g["link"].split("&body=", 1)[1])
+    assert len(g["link"]) == 1900 and body.replace("\r\n", "\n") == g["letter"] and attest in body and body.endswith("\r\n\r\nTest Person") and "Please reply to anna@example.org." in body and g["title"] == "Your draft is ready.", ("the longest letter a link holds is not whole in it", len(g["link"]), body[-200:], g["take"])
+    await pg.locator("[data-form-edit]").click()
+    assert "too long" in (await fill("Test Person", "E" * 110, "", "a" * (lo + 1)))["note"], "one letter over the limit is not said"
+    await ctx.close()
+    return f"over 1,900 encoded characters ({len(cases)} letters) the page says so first, shows the letter whole and copies it; at 1,900 the link holds all of it"
+
+
+async def access_one_path(b):
+    """22 Dec 2026: the path that is chosen, the letter and the prepared email never disagree. A link to another
+    path while a draft is ready opens the form on that path, with its choice focused and on screen, and takes the old email
+    back; so does a link to the path the address already names, when another was chosen by hand. After Back and after a
+    reload the letter is written from the entries the browser has put back."""
+    def agree(what, g, path):
+        ok = g["path"] == path and g["subject"].endswith("· " + path)
+        if g["ready"]: ok = ok and urllib.parse.quote(path) in g["link"]
+        else: ok = ok and g["open"] and not g["final"] and not g["link"].startswith("mailto:")
+        assert ok, (what, f"the path, the letter and the email do not agree on {path!r}", {k: g[k] for k in ("path", "subject", "link", "open", "ready", "final")})
+    follow = "(id) => { document.querySelectorAll('footer details').forEach(d => { d.open = true; }); document.querySelector(`footer a[href$='#${id}']`).click(); }"
+    for w, h in ((390, 844), (1440, 900)):
+        errs = []; ctx, pg = await open_page(b, "access.html", w, h, touch=w < 500, errs=errs)
+        async def pick(v): await pg.evaluate("v => document.querySelector(`input[value='${v}']`).click()", v)
+        await pick("Qualified investor"); await pg.fill("#name", "Robin Example"); await pg.fill("#email", "robin@example.org"); await pg.fill("#msg", "This matters")
+        await pg.locator('button[type="submit"]').click(); g = await pg.evaluate(ACCESS_STATE); agree(f"{w}: prepared", g, "Qualified investor"); assert g["ready"], g
+        await pg.evaluate(follow, "managers"); await pg.wait_for_timeout(patience(300)); g = await pg.evaluate(ACCESS_STATE)
+        agree(f"{w}: a link to another path while the draft is ready", g, "Manager platform")
+        assert g["focus"] == "Manager platform" and g["on"], (w, "the choice of the path that was followed is not focused and on screen", g["focus"], g["on"])
+        assert "This matters" in g["letter"] and "Robin Example" in g["letter"], (w, "what was typed is lost", g["letter"])
+        await pick("Qualified investor"); await pg.locator('button[type="submit"]').click()
+        await pg.evaluate(follow, "managers"); await pg.wait_for_timeout(patience(300))
+        agree(f"{w}: a link to the path the address already names", await pg.evaluate(ACCESS_STATE), "Manager platform")
+        await pick("Platform partnership"); await pg.goto(f"{BASE}/company.html", wait_until="load"); await pg.go_back(wait_until="load"); await pg.wait_for_timeout(patience(500))
+        g = await pg.evaluate(ACCESS_STATE); agree(f"{w}: after Back", g, await pg.evaluate("document.querySelector('input[name=interest]:checked').value"))
+        typed = await pg.evaluate("[document.querySelector('#name').value, document.querySelector('#msg').value]")
+        assert all(v in g["letter"] for v in typed if v) and ("your name" in g["letter"]) == (not typed[0]), (w, "after Back the letter is not written from the fields", typed, g["letter"][:160])
+        if typed[0]: assert g["path"] == "Platform partnership", (w, "Back put the entries back and the path of the address replaced the one chosen by hand", g["path"])
+        await pg.reload(wait_until="load"); await pg.wait_for_timeout(patience(500)); g = await pg.evaluate(ACCESS_STATE)
+        agree(f"{w}: after a reload", g, await pg.evaluate("document.querySelector('input[name=interest]:checked').value"))
+        assert not errs, errs
+        await ctx.close()
+    return "a followed path, Back and a reload leave the choice, the letter and the email agreed"
+
+
 @check
 async def access(b):
     """the access form: every linked path preselects its choice (on load and on hashchange); the draft goes to the
     data-contact inbox with the path in its subject and a letter for a body (greeting, who and what, the reply address,
-    the name last; the attestation only when the box is ticked; no 'key: value' lines); the whole mailto URL stays within
-    1,900 characters, a long message shortened with its note; the result panel takes focus and shows the letter
-    addressed to 'OpenEXA' (the inbox is never visible text); edit restores the input; on a phone the four choices are
+    the name last; the attestation only when the box is ticked; no 'key: value' lines); the mailto URL holds the whole
+    letter or, over 1,900 encoded characters, none of it (access_whole); the result panel takes focus and shows the letter
+    addressed to 'OpenEXA' (the inbox is never visible text); edit restores the input; on a phone the six choices are
     shown by name (the path list above is not drawn), a link to a path lands on its choice and the letter's ask line says
     what that path asks for (v2x cut, 1 Nov: the four descriptions left the page at every width); on a phone held
     sideways (844x390) the letter beside the form fits the screen and the line being typed stays in view (v2x r2)"""
+    # 22 Dec 2026 (quality round): opened without a path, no kind of request is chosen for the reader; the letter keeps its
+    # blank for it, a press says what is missing (the choices as one field, the first of them focused) and the note on
+    # what the button does stands before the button, over it or beside it. On a phone the first field to type in is on the
+    # first screen, and the letter stands under the form (access_phone)
+    for w, h in ((1440, 900), (390, 844)):
+        ctx = await b.new_context(viewport={"width": w, "height": h}, has_touch=w < 500, is_mobile=w < 500)
+        pg = await ctx.new_page(); errs0 = []
+        pg.on("pageerror", lambda e: errs0.append(str(e)))
+        await pg.goto(f"{BASE}/access.html", wait_until="load"); await pg.wait_for_timeout(500)
+        a0 = await pg.evaluate("""(() => { const q = s => document.querySelector(s), R = s => q(s).getBoundingClientRect(), n = R('#name'), m = R('#msg'), l = R('[data-letter]'), nt = R('[data-form-note]'), b = R('button[type=submit]');
+          return { picked: document.querySelectorAll('input[name=interest]:checked').length, ask: q('[data-letter-body] [data-slot=ask]').textContent.replace(/\\s+/g, ' '), name: Math.round(n.bottom), vh: innerHeight,
+            before: nt.bottom <= b.top + 1 || (nt.right <= b.left + 1 && nt.top < b.bottom && nt.bottom > b.top), under: b.bottom <= l.top + 1 && m.bottom <= nt.top + 1, note: q('[data-form-note]').textContent.replace(/\\s+/g, ' ').trim(), noteSize: parseFloat(getComputedStyle(q('[data-form-note]')).fontSize) }; })()""")
+        assert a0["picked"] == 0 and a0["ask"] == "… (choose a request)", (w, "a kind of request is chosen for the reader", a0)
+        assert a0["name"] <= a0["vh"], (w, "the first field to type in is below the first screen", a0)
+        assert a0["before"] and "your own mail" in a0["note"] and "Nothing is sent" in a0["note"] and a0["noteSize"] >= 16, (w, "what the button does is not said, readably, before it", a0)
+        if w < 500: assert a0["under"], (w, "the letter does not stand under the form", a0)
+        await pg.locator('button[type="submit"]').click(); await pg.wait_for_timeout(200)
+        no = await pg.evaluate("[document.querySelector('#interest').getAttribute('aria-invalid'), (document.querySelector('#interest-err') || {}).textContent, document.activeElement.name, document.querySelector('form[data-access]').hidden]")
+        assert no == ["true", "Choose what you are requesting.", "interest", False], (w, "a press without a kind of request", no)
+        assert not errs0, errs0
+        await ctx.close()
     ctx = await b.new_context(viewport={"width": 1440, "height": 900})
     pg = await ctx.new_page(); errs = []
     pg.on("pageerror", lambda e: errs.append(str(e)))
     await pg.goto(f"{BASE}/access.html#managers", wait_until="load")
     await expect(pg.locator('input[value="Manager platform"]')).to_be_checked()
-    # v2x tests pass (30 Oct): the other three paths, by hashchange (the footer, /for-investors and the pages link to them)
-    for hid, val in (("partners", "Platform partnership"), ("investors", "Qualified investor"), ("lifecycles", "Bring a lifecycle"), ("managers", "Manager platform")):
+    # v2x tests pass (30 Oct): the other paths, by hashchange (the footer, /for-investors and the pages link to them)
+    for hid, val in (("partners", "Platform partnership"), ("investors", "Qualified investor"), ("documents", "Confirmations and ledger"), ("compliance", "Compliance review"), ("lifecycles", "Bring a lifecycle"), ("managers", "Manager platform")):
         await pg.evaluate(f"location.hash = '{hid}'")
         await expect(pg.locator(f'input[name="interest"][value="{val}"]')).to_be_checked()
     inbox = await pg.evaluate("document.body.dataset.contact")
@@ -1002,18 +1235,15 @@ async def access(b):
     await pg.locator("[data-form-edit]").click()
     await expect(pg.locator("#name")).to_have_value("Test Person")
     await expect(pg.locator("#name")).to_be_focused()
-    # a long message (1,200 characters, the field's limit; dashes and spaces grow 3-9x when encoded) with the box ticked
-    await pg.locator("#msg").fill(("Custody — timeline — mandate. " * 40)[:1200])
-    await pg.locator('input[name="accredited"]').check()
-    await pg.locator('button[type="submit"]').click()
-    await expect(pg.locator("form[data-access]")).to_be_hidden()
-    href = await pg.locator("[data-mailto]").get_attribute("href")
-    body = urllib.parse.unquote(href.split("&body=", 1)[1])
-    assert len(href) <= 1900, ("the mailto URL is longer than 1,900 characters", len(href))
-    assert "[shortened to fit an email link: paste the rest here]" in body and attest in body and body.endswith("\r\n\r\nTest Person") and "Please reply to t@example.com." in body, ("long draft", len(href), body[-300:])
     assert not errs, errs
     await ctx.close()
-    # a phone: the four choices by name; a link to a path (/for-investors) lands on its choice; the letter says what it asks
+    long_said = await access_whole(b, inbox, attest)
+    path_said = await access_one_path(b)
+    assert attest == ATTEST, ("the attestation is not worded as it was", attest)
+    docs_said = await access_documents(b, inbox)
+    await access_door(b)
+    phone_said = await access_phone(b)
+    # a phone: the six choices by name; a link to a path (/for-investors) lands on its choice; the letter says what it asks
     ctx = await b.new_context(viewport={"width": 390, "height": 844}, has_touch=True, is_mobile=True, device_scale_factor=2)
     pg = await ctx.new_page()
     pg.on("pageerror", lambda e: errs.append(str(e)))
@@ -1025,7 +1255,7 @@ async def access(b):
         names: [...document.querySelectorAll('.seg .opt label')].filter(l => l.getClientRects().length > 0 && getComputedStyle(l).visibility !== 'hidden').map(l => l.textContent.trim()),
         ask: ((document.querySelector('[data-letter-body] [data-slot=ask]') || {}).textContent || '').trim(),
         top: Math.round(opt.top), bottom: Math.round(opt.bottom), vh: innerHeight, sw: document.documentElement.scrollWidth }; })()""")
-    assert ph["paths"] == 0 and ph["names"] == ["Bring a lifecycle", "Manager platform", "Platform partnership", "Qualified investor"], ("phone: the path list should fold into the four choices", ph)
+    assert ph["paths"] == 0 and ph["names"] == ["Bring a lifecycle", "Manager platform", "Platform partnership", "Qualified investor", "Confirmations and ledger", "Compliance review"], ("phone: the six choices by name", ph)
     assert "qualified-investor path" in ph["ask"], ("phone: the letter does not say what the chosen path asks for", ph)
     assert ph["bottom"] > 0 and ph["top"] < ph["vh"] and ph["sw"] <= 391, ("phone: #investors did not land on its choice", ph)
     assert not errs, errs
@@ -1048,9 +1278,125 @@ async def access(b):
     assert s2["here"] == "email" and s2["inView"], ("844x390: after typing the email, the line being filled is not inside the letter's body and the screen", side)
     assert not errs, errs
     await ctx.close()
-    print(f"access: four paths preselect (load + hashchange); the draft to the data-contact inbox is a letter (attestation only when ticked), "
-          f"{len(href)} of 1,900 characters with a long message shortened; the panel shows it to 'OpenEXA', focus moves, no inbox on screen; "
-          f"edit restores; 390: the four choices by name, #investors lands on its choice and the letter says what it asks; 844x390: the letter fits the screen and keeps the typed line in view")
+    print(f"access: six paths preselect (load + hashchange); the draft to the data-contact inbox is a letter (attestation only when ticked), "
+          f"the panel shows it to 'OpenEXA', focus moves, no inbox on screen; {long_said}; {path_said}; {docs_said}; {phone_said}; "
+          f"edit restores; 390: the six choices by name, #investors lands on its choice and the letter says what it asks; 844x390: the letter fits the screen and keeps the typed line in view")
+
+
+ATTEST = "I am, or represent, an accredited investor or a regulated financial institution, and I understand that nothing on this site is an offer of securities."
+
+
+async def access_documents(b, inbox):
+    """22 Dec 2026: a reader whom Proof or Trust has invited to ask for documents finds that request chosen. Proof's
+    'Request the confirmations and the ledger' and Trust's 'Review this with your compliance team' each lead to a kind of
+    their own: chosen and on screen on arrival, with its own subject and its own sentence in the letter. The three documents
+    are the three Proof shows, by its own headings; the page says who they are for in the site's words and names no other.
+    What a kind does not need is not asked and not in the letter, also when a range had been picked before; and every
+    prepared letter can be copied, word for word, with the address."""
+    for w, h in ((390, 844), (1440, 900)):
+        for page, invite, hid, kind, says in (("evidence.html", "Request the confirmations and the ledger.", "documents", "Confirmations and ledger", ["the broker’s confirmations", "the reconciliation reports", "the agents’ own record", "the ten sessions"]),
+                                              ("trust.html", "Review this with your compliance team.", "compliance", "Compliance review", ["review OpenEXA with our compliance team"])):
+            tag, errs = f"{page}@{w}", []; ctx, pg = await open_page(b, page, w, h, touch=w < 500, errs=errs)
+            try: await ctx.grant_permissions(["clipboard-read", "clipboard-write"], origin=BASE)
+            except Exception: pass
+            band = await pg.evaluate("""() => { const c = document.querySelector('.cta-band'), t = e => e.textContent.replace(/\\s+/g, ' ').trim(); return { h: t(c.querySelector('h2')), href: c.querySelector('a.btn').getAttribute('href'), docs: [...document.querySelectorAll('.pf-doc h3')].map(t) }; }""")
+            assert band["h"] == invite and band["href"] == f"access.html#{hid}", (tag, "the invitation does not lead to its own request", band)
+            if page == "evidence.html": assert len(band["docs"]) == 3 and all(any(d.lower().replace("broker ", "") in s.lower() for s in says) for d in band["docs"]), (tag, "the letter does not ask for the documents Proof shows", band["docs"], says)
+            await pg.evaluate("document.querySelector('.cta-band a.btn').click()"); await pg.wait_for_url(f"**/access.html#{hid}", wait_until="load"); await pg.wait_for_timeout(patience(500))
+            g = await pg.evaluate(ACCESS_STATE)
+            assert g["path"] == kind and g["on"] and g["subject"] == f"OpenEXA documents · {kind}" and all(s in g["letter"].replace("\u00a0", " ") for s in says), (tag, "the request made there is not chosen here, on screen, with its own subject and sentence", g)
+            READ = "() => { const v = s => { const e = document.querySelector(s); return !!e && e.getClientRects().length > 0; }; const a = document.querySelector('[data-only=documents]'); return { assets: v('#assets'), who: v('[data-only=documents]') ? a.innerText.replace(/\\s+/g, ' ').trim() : '', letter: document.querySelector('[data-letter-body]').textContent }; }"
+            pick = lambda v: pg.evaluate("v => document.querySelector(`input[value='${v}']`).click()", v)
+            r = await pg.evaluate(READ); assert r == {**r, "assets": False, "who": "Available to Qualified institutions and partners, on request"} and "Assets" not in r["letter"], (tag, "a request for documents is asked for its assets, or does not say whom the documents are for", r)
+            await pick("Qualified investor"); await pg.select_option("#assets", index=3); r = await pg.evaluate(READ); assert r["assets"] and not r["who"] and "Assets we are considering" in r["letter"], (tag, "an investor is not asked for the assets", r)
+            await pick("Platform partnership"); r = await pg.evaluate(READ); assert not r["assets"] and not r["who"] and "Assets" not in r["letter"], (tag, "a partner is asked for assets", r)
+            await pick(kind); await pg.fill("#name", "Robin Example"); await pg.fill("#email", "robin@example.org"); await pg.locator('button[type="submit"]').click()
+            g = await pg.evaluate(ACCESS_STATE); body = urllib.parse.unquote(g["link"].split("&body=", 1)[-1])
+            assert g["link"].startswith(f"mailto:{inbox}?subject=" + urllib.parse.quote(f"OpenEXA documents · {kind}")) and all(s in body for s in says) and "Assets" not in body and body.replace("\r\n", "\n") == g["letter"], (tag, "the prepared email is not the request", g["link"][:300])
+            assert g["take"] == ["letter", "address"], (tag, "the prepared letter cannot be copied", g["take"])
+            for take, want in (("letter", g["letter"]), ("address", inbox)):
+                await pg.locator(f'[data-take="{take}"]').click()
+                assert await until(pg, "/copied|did not copy|selected/i.test(document.querySelector('[data-result-body]').textContent)", patience(3000)), (tag, f"nothing says what became of the {take}")
+                if "opied" in await pg.locator("[data-result-body]").inner_text():
+                    got = (await pg.evaluate("navigator.clipboard.readText()")).replace("\r\n", "\n"); assert got == want, (tag, f"what was copied is not the {take}", got[-160:])
+                await pg.wait_for_timeout(60)
+            assert inbox not in await pg.evaluate("document.body.innerText"), (tag, "the inbox address is visible")
+            assert not errs, (tag, errs); await ctx.close()
+    return "Proof's and Trust's invitations arrive chosen, with a subject and a sentence of their own, no question about assets, and the letter and the address to copy"
+
+
+async def access_door(b):
+    """The letter stands in the door the room draws round it (or the still shows), so the two scroll as one: held in the
+    window, the letter left the door and the drawn sheet came out over its heading. And before a request is chosen the
+    letter's sentence says what is missing."""
+    for w, h in ((1440, 900), (1280, 720), (1024, 768)):
+        ctx, pg = await open_page(b, "access.html", w, h)
+        top = "() => { const r = document.querySelector('.access-letter .sticky').getBoundingClientRect(), c = document.querySelector('.access-letter').getBoundingClientRect(); return [r.top + scrollY, r.top - c.top]; }"
+        at = []
+        for y in (0, 60, 130, 220):
+            await pg.evaluate("y => scrollTo({ top: y, behavior: 'instant' })", y); await wait_frames(pg, f"access {w} at {y}"); at.append(await pg.evaluate(top))
+        assert all(abs(a[0] - at[0][0]) <= 1 for a in at), (w, "the letter leaves its door while the page scrolls", at)
+        said = " ".join((await pg.locator("[data-letter-body]").inner_text()).split())
+        assert "I would like to … (choose a request)." in said.replace("\u00a0", " "), (w, "the letter before a choice", said[:160])
+        await ctx.close()
+
+
+async def access_phone(b):
+    """22 Dec 2026: on a phone the form is one piece. In the order they are read, the kinds, the fields, the attestation, the
+    note and the button follow each other with never more than 72 px between two of them (a letter stood there, almost a
+    screen), and the letter comes after the button. Each kind is a row of its own, as wide as the form and 44 px high or
+    more, that takes the tap from edge to edge; the button is a row too. The attestation says whom it is for."""
+    for w, h in ((390, 844), (320, 568), (430, 932)):
+        ctx, pg = await open_page(b, "access.html", w, h, touch=True)
+        r = await pg.evaluate("""() => { const q = s => document.querySelector(s), B = e => e.getBoundingClientRect(), f = B(q('form[data-access]')), opts = [...document.querySelectorAll('.seg .opt')], tap = [];
+          for (const o of opts) { o.scrollIntoView({ block: 'center', behavior: 'instant' }); const r = B(o); for (const x of [r.left + 6, r.left + r.width / 2, r.right - 6]) for (const y of [r.top + 5, r.bottom - 5]) { const t = document.elementFromPoint(x, y); if (!t || !o.querySelector('label').contains(t)) tap.push([o.id, Math.round(x), Math.round(y), t && t.className]); } }
+          scrollTo({ top: 0, behavior: 'instant' });
+          const parts = [['kinds', q('.seg')], ...['#name', '#email', '#org', '#role', '#assets', '#msg'].map(s => [s, q(s).closest('.f')]), ['attestation', q('.f-attest')], ['note', q('[data-form-note]')], ['button', q('button[type=submit]')], ['letter', q('.letter-h')]].map(([n, e]) => [n, Math.round(B(e).top), Math.round(B(e).bottom)]);
+          const at = q('#attest-for'), c = q('.f-check span');
+          return { tap, rows: opts.map(o => { const r = B(o); return [o.id, Math.round(f.width - r.width), Math.round(r.height), Math.round(r.left - f.left)]; }), parts, button: [Math.round(f.width - B(q('button[type=submit]')).width), Math.round(B(q('button[type=submit]')).height)],
+            who: at && at.getClientRects().length ? at.textContent.replace(/\\s+/g, ' ') : '', over: at ? B(at).bottom <= B(c).top : false, size: parseFloat(getComputedStyle(c).fontSize) }; }""")
+        assert not r["tap"] and all(d <= 4 and hh >= 44 and l <= 2 for _, d, hh, l in r["rows"]), (w, "a kind is not a full row that takes the tap", r["tap"][:4], r["rows"])
+        gaps = [(p[0], n[0], n[1] - p[2]) for p, n in zip(r["parts"], r["parts"][1:])]
+        assert all(-1 <= g <= 72 for _, _, g in gaps), (w, "the form is not one piece in reading order", gaps)
+        assert r["button"][0] <= 2 and r["button"][1] >= 44, (w, "the button is not a row", r["button"])
+        assert r["who"] == "For investors and regulated institutions" and r["over"] and r["size"] >= 16, (w, "the attestation does not say whom it is for, or is hard to read", r["who"], r["size"])
+        await ctx.close()
+    return "at 390, 320 and 430 the form is one piece from the kinds (six full rows) to the button, the letter under it"
+
+
+# where a link takes the press: three points along every line of it, at its top and its foot; what is missed, and what lies there
+TAKES = """(sel) => { const e = document.querySelector(sel), nav = document.querySelector('.nav').getBoundingClientRect().bottom, miss = [];
+  for (const r of [...e.getClientRects()].filter(r => r.width > 8 && r.height > 8)) for (const y of [r.top + 4, r.bottom - 4]) for (const k of [.1, .5, .9]) {
+    const x = r.left + r.width * k, t = y >= nav && y < innerHeight ? document.elementFromPoint(x, y) : null;
+    if (!t || (t !== e && !e.contains(t))) miss.push([Math.round(x), Math.round(y), t ? t.className || t.nodeName : 'off the screen or under the bar']); }
+  return miss; }"""
+
+
+async def company_reach(b):
+    """22 Dec 2026: the first screen's way to the team and the story's last step take the press along every line,
+    on short phones and short laptops too, and the keyboard brings the last step whole. At 320 x 568 it lay under the
+    caption and off the clipped stage, at 1280 x 600 the caption lay over 'Meet the team'; the check above only asked
+    whether the story was shown. Larger letters (a reader's own setting) let go of the pinned stage instead."""
+    async def one(w, h, zoom):
+        tag, errs = f"company.html@{w}x{h}" + (f" letters {zoom}" if zoom else ""), []
+        ctx, pg = await open_page(b, "company.html", w, h, touch=w < 500, errs=errs)
+        if zoom: await pg.evaluate("z => { document.documentElement.style.fontSize = z; dispatchEvent(new Event('resize')); }", zoom)
+        await until(pg, "document.querySelector('[data-room]').matches('.is-off, .is-on')", patience(20000)); await pg.wait_for_timeout(patience(500))
+        miss = await pg.evaluate(TAKES, ".co-team")
+        assert not miss, (tag, "'Meet the team' is not whole on the first screen", miss)
+        await pg.evaluate("document.querySelector('.co-team').focus()"); await pg.keyboard.press("Tab")
+        ok = await until(pg, f"document.activeElement.matches('.story-link') && +getComputedStyle(document.querySelector('.rc-story')).opacity > .98 && !({TAKES})('.story-link').length", patience(8000))
+        g = await pg.evaluate("({ on: document.activeElement.className, room: document.querySelector('[data-room]').className })")
+        assert ok, (tag, "the keyboard reached the story's last step and a line of it cannot be pressed", await pg.evaluate(TAKES, ".story-link"), g)
+        assert not errs, (tag, errs)
+        await ctx.close()
+        return f"{w}x{h}{' ' + zoom if zoom else ''} {'ordinary' if 'is-off' in g['room'] else 'pinned'}"
+    bad, said = [], []
+    for w, h, zoom in ((320, 568, ""), (320, 520, ""), (375, 553, ""), (390, 664, ""), (1280, 600, ""), (1366, 580, ""), (1440, 900, ""), (390, 664, "130%")):
+        async def run(): said.append(await one(w, h, zoom))
+        await gathered(bad, f"company.html@{w}x{h}", run)
+    assert not bad, "\n  ".join(bad)
+    print("company_reach: every line of 'Meet the team' and of the story's last step takes the press:", ", ".join(said))
 
 
 @check
@@ -1083,7 +1429,8 @@ async def company(b):
     # page still says where the work goes next. hc15 (company, the director's 4.3): "How we build" (dark) moved between the
     # story and the team, so the page alternates dark, paper-2, dark, paper and its close arrives from paper: why, how, who
     ch = await pg.evaluate("[...document.querySelectorAll('main section[data-chapter]')].map(s => s.dataset.n + ' ' + s.dataset.chapter)")
-    assert ch == ["01 The story so far", "02 How we build", "03 The team"], ("company chapters", ch)
+    # 22 Dec 2026: the team moved up, straight after the story: an investor asks who is behind this before how it is built
+    assert ch == ["01 The story so far", "02 The team", "03 How we build"], ("company chapters", ch)
     # hc15 (the same item): the grounds alternate, so no two dark bands touch and the close ("Put us to work.") arrives
     # from paper, as on the other pages (read from the computed grounds, a transparent band showing the body's)
     tones = await pg.evaluate("""(() => { const lum = (c) => { const m = c.match(/[0-9.]+/g); if (!m || (m.length > 3 && +m[3] === 0)) return null;
@@ -1094,8 +1441,9 @@ async def company(b):
     # bands are read from main's children: the room, How we build, the team, the close. The rule holds for the flat
     # bands: after the room no two dark bands touch, and the close still arrives from paper (the team's band). The room
     # itself is followed by a dark band, as Home's hall is (it was: five sections, strictly alternating).
+    # 22 Dec 2026: the room, the team, How we build (on the second paper now), the close: the room is followed by paper.
     assert len(tones) == 4 and tones[0] == "dark" and tones[-1] == "dark" and tones[-2] == "paper" and not any(a == b == "dark" for a, b in zip(tones[1:], tones[2:])), ("company grounds", tones)
-    line = await pg.evaluate("(() => { const p = document.querySelector('#story .story-h + p.ch-line'); return p ? p.textContent.replace(/\\s+/g, ' ').trim() : null; })()")
+    line = await pg.evaluate("(() => { const p = document.querySelector('.rc-story p.ch-line'); return p ? p.textContent.replace(/\\s+/g, ' ').trim() : null; })()")
     assert line == "Finance is the first industry. Others are on the roadmap.", ("company §01: the chapter's line after its heading", line)
     assert await pg.locator(".crew--team > li").count() == 3 and await pg.locator(".crew--advisors > li").count() == 10  # 30 Nov 2026 (owner): Dr. Tim Leung moved to the advisors, last
     names_team = await pg.locator(".crew--team > li h3").all_inner_texts()
@@ -1127,6 +1475,29 @@ async def company(b):
     hero = await pg.evaluate("""(() => { const h = document.querySelector('main h1'), em = h && h.querySelector('em'); if (!em) return null;
       const a = getComputedStyle(h), e = getComputedStyle(em); return { text: h.textContent.replace(/\\s+/g, ' ').trim(), h: a.color, em: e.color, style: e.fontStyle }; })()""")
     assert hero and hero["text"] == "Making agentic lifecycles secure from start to settlement." and hero["em"] == hero["h"] and hero["style"] == "normal", ("company hero", hero)  # owner, 16 Nov: no display italics
+    # 22 Dec 2026 (quality round): what an investor must find on the first screen, before any scroll: what the company
+    # does and in which field, what is live, with the way to its proof, and the people (their portraits on the link to
+    # the team). And the four steps of the story: the one that is live names the activity
+    fs = await pg.evaluate("""(() => { const q = s => document.querySelector(s), t = e => e ? e.textContent.replace(/\\s+/g, ' ').trim() : '', f = q('.rc-first');
+      return { lead: t(q('.co-lead')), live: t(q('.co-live')), to: [...f.querySelectorAll('.co-live a')].map(a => a.getAttribute('href')), team: [q('.co-team').getAttribute('href'), f.querySelectorAll('.co-faces img').length, [...f.querySelectorAll('.co-faces img')].every(i => i.getAttribute('alt') === '')],
+        steps: [...document.querySelectorAll('.rc-story .timeline .step')].map(t) }; })()""")
+    assert "financial" in fs["lead"] and "agents" in fs["lead"] and "live on real capital" in fs["live"] and "ETF creation and redemption" in fs["live"].replace("\u00a0", " ") and "evidence.html" in fs["to"] and "ten documented proof-of-concept sessions" in fs["live"], ("company first screen: what it does and what is live, with its limit beside it", fs)
+    assert fs["team"] == ["#team", 3, True], ("company first screen: the way to the team, with its three portraits", fs["team"])
+    assert len(fs["steps"]) == 4 and "ETF" in fs["steps"][2] and "live on real" in fs["steps"][2].replace("\u00a0", " "), ("company story: the step that is live names its activity", fs["steps"])
+    # and what can be pressed there takes the press, on the first screen and at the story (two texts share the stage: the one
+    # that is not shown must not lie over the one that is); the keyboard brings the place of the link it reaches
+    assert await until(pg, f"({ROOM_UP})('[data-room=\"company\"]')", int(40000 * max(1.0, MODE["throttle"]))), "company: the room neither started nor let go"
+    if room_ran("company.html@1440x900", await pg.evaluate("document.querySelector('[data-room=\"company\"]').matches('.is-live.is-on')"), "that the links of its two texts take the press, and Tab brings the story"):
+        hit = "(sel) => [...document.querySelectorAll(sel)].map(e => { const r = e.getClientRects()[0], t = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return !!t && (t === e || e.contains(t)); })"
+        for sel, at in ((".rc-first a", 0), (".rc-story a", 0.86)):
+            await pg.evaluate("(v) => { const h = document.querySelector('[data-room]'); scrollTo({ top: h.offsetTop + (h.offsetHeight - innerHeight) * v, behavior: 'instant' }); }", at)
+            shown = "+getComputedStyle(document.querySelector('%s')).opacity > 0.98" % sel.split(" ")[0]
+            assert await until(pg, shown, patience(8000)), ("company: its words do not come", sel)
+            got = await pg.evaluate(hit, sel)
+            assert got and all(got), ("company: a link that is shown does not take the press", sel, got)
+        await pg.evaluate("scrollTo({ top: 0, behavior: 'instant' })"); await pg.focus(".co-team"); await pg.keyboard.press("Tab")
+        assert await until(pg, "document.activeElement.matches('.story-link') && +getComputedStyle(document.querySelector('.rc-story')).opacity > 0.98", patience(8000)), "company: the keyboard reached the story's link and the story did not come"
+    await company_reach(b)
     # lab (31 Oct): §03 draws its idea, one loop of gates and the four constants; it runs on screen (a record is written
     # within a pass), has Pause motion, and pointing at a constant marks it. v2x cut, owner's-eye fix (1 Nov): the
     # register codes C-01...C-04 left the list and the plate (label noise); the four constants are their lines, in order,
@@ -1292,18 +1663,45 @@ async def resolution(b):
 # a2 (system's request): the draw-ins rest whole at any scale. Every [pathLength] element shown at rest, after the page
 # has been scrolled through (each reveal drawn) and the 404's walk waited out: its stroke-dasharray, its vector-effect and
 # its on-screen scale (getScreenCTM). From award/a2-design/dashprobe.py and work/system-a2/dashprobe_a2.py.
-# 18 Dec 2026 (rooms, integrate): each step waits for two frames drawn at its place before its 250 ms, and the page's
-# height is read again at every step (a room that starts during the walk may change it). A reveal is an
-# IntersectionObserver's, which reads the page only in a frame; on the software renderer at 3840, in the first page a
-# browser opens, Platform's room drew no frame for seconds at a time while the timed walk went on, so it passed the
-# draw-ins unseen and they stayed hidden ("Platform@3840: no [pathLength] element read"; probe: 0 of 6 shown, 6 of 12
-# steps without a frame; with this walk 6 of 6 in 3 of 3, beside four busy CPU workers)
+# 18 Dec 2026 (rooms, integrate): each step waits for two frames drawn at its place, and the page's height is read
+# again at every step (a room that starts during the walk may change it). A reveal is an IntersectionObserver's, which
+# reads the page only in a frame; on the software renderer at 3840, in the first page a browser opens, Platform's room
+# drew no frame for seconds at a time while the timed walk went on, so it passed the draw-ins unseen and they stayed
+# hidden ("Platform@3840: no [pathLength] element read").
+# 18 Dec 2026 (CI): on the runner the check ran past its 600 s. Three things, measured (software GL, 4x CPU throttle):
+#  1. The walk's time went to the rooms, which this check does not read. With a room on screen every frame the walk
+#     waited for was a frame of three.js on the CPU, and the room's start-up (its programs compiled in software) held
+#     the main thread, so the walk's own timers came late: 440 s for the 24 walks, of which 93 s opening pages (Home at
+#     3840: 25 s, its room trying to start and standing down at its nine-second limit), 70 s waiting for frames and
+#     about 115 s of late timers. Each room is held still for this check (ROOMS_STILL): it starts, keeps its pinned
+#     height and its poster, and draws no frame, so a frame here is a frame of the page.
+#  2. The walk scrolled with scrollTo(0, y). The pages set `scroll-behavior: smooth`, so that was a smooth scroll and
+#     the "two frames at its place" were drawn while the page was still travelling; what carried the reveals was the
+#     250 ms that followed each step (with the pause taken out, Home's eight drawings stayed hidden at 2048, 2560 and
+#     3840, and nothing said so: Home may read none). Each step now jumps (behavior: 'instant'), its two frames are
+#     drawn at its place, and the pause is gone.
+#  3. A drawing whose band the walk passed unseen was skipped without a word (only a page with no drawing read at all
+#     failed). Now the walk goes back to every band that still waits and gives it up to 8 s of frames on screen; a
+#     drawing still waiting after that is a named failure.
+# The same 248 drawings are read. On one laptop the check took 440 s before and takes 210 s (software GL, 4x throttle),
+# 139 s unthrottled and 106 s on its GPU; 84 s of each are the 24 waits of 3.5 s.
 DRAW_REST = r"""async () => {
+  const hold = window.__holdRooms || (() => []);
   const drawn = () => new Promise(r => { const t = setTimeout(r, 8000); requestAnimationFrame(() => requestAnimationFrame(() => { clearTimeout(t); r(); })); });
-  for (let y = 0; y < document.documentElement.scrollHeight; y += innerHeight * .6) { scrollTo(0, y); await drawn(); await new Promise(r => setTimeout(r, 250)); }
-  scrollTo(0, document.documentElement.scrollHeight); await drawn(); await new Promise(r => setTimeout(r, 3500));
-  const out = { n: 0, ns: 0, bad: [] };
+  const go = async y => { hold(); scrollTo({ top: y, behavior: 'instant' }); await drawn(); };
+  let steps = 0;
+  for (let y = 0; y < document.documentElement.scrollHeight; y += innerHeight * .6) { await go(y); steps++; }
+  await go(document.documentElement.scrollHeight);
+  // a drawing still waiting for its reveal: laid out, inside a band that the page has not shown yet
+  const band = e => e.getClientRects().length ? e.closest('.will-reveal:not(.is-in), .will-draw:not(.is-in)') : null;
+  const waiting = () => [...new Set([...document.querySelectorAll('[pathLength]')].map(band).filter(Boolean))];
+  let again = 0;
+  for (const b of waiting()) { again++; b.scrollIntoView({ block: 'center', behavior: 'instant' });
+    for (const t0 = performance.now(); !b.classList.contains('is-in') && performance.now() - t0 < 8000;) await drawn(); }
+  await go(document.documentElement.scrollHeight); await new Promise(r => setTimeout(r, 3500));
+  const out = { n: 0, ns: 0, bad: [], steps, again, held: hold().slice(), lost: [] };
   document.querySelectorAll('[pathLength]').forEach(e => {
+    const w = band(e); if (w) { out.lost.push((e.getAttribute('class') || e.tagName) + ' in .' + String(w.getAttribute('class')).trim().split(/\s+/).slice(0, 2).join('.')); return; }
     const cs = getComputedStyle(e);
     if (cs.display === 'none' || cs.visibility === 'hidden') return;
     const m = e.getScreenCTM(); if (!m) return;
@@ -1318,6 +1716,17 @@ DRAW_REST = r"""async () => {
   });
   return out;
 }"""
+# Every room of the hall publishes its hooks on one window property (world.js __nw, room-arch.js __ra, room-lifecycles.js
+# __lr, room-proof.js __rp, room-research.js __rr, room-company.js __rc, room-trust.js __rt) with a `frozen` flag: while
+# it is set the room's loop draws nothing (the flag its own tick() sets, for recording a film frame by frame). An init
+# script for a check that does not read the room: the flag is set the moment the hooks are published, before the first
+# frame, so the room starts (.is-live: its pinned height, its poster, its words) and never draws. window.__holdRooms()
+# sets it again on anything that looks like such hooks (a room added later under another name) and answers with the
+# names held. Not for a check of a room: there the room must run.
+ROOMS_STILL = r"""(() => { const W = window, held = W.__held = [];
+  const hold = (k, x) => { if (x && typeof x === 'object' && typeof x.frozen === 'boolean') { x.frozen = true; if (!held.includes(k)) held.push(k); } };
+  for (const k of ['__nw', '__ra', '__lr', '__rp', '__rr', '__rc', '__rt']) { let v; Object.defineProperty(W, k, { configurable: true, enumerable: true, get() { return v; }, set(x) { v = x; hold(k, x); } }); }
+  W.__holdRooms = () => { for (const k of Object.getOwnPropertyNames(W)) { if (!/^__[a-z]{2,3}$/.test(k)) continue; let x = null; try { x = W[k]; } catch (_) {} hold(k, x); } return held; }; })();"""
 # hc13r (integrate; home's HOME-1): Home's drawn trace was Proof's chart in its §03, which left Home; Proof is read where
 # that chart draws now, and Home is still read (a [pathLength] it draws again is held to the rule) without requiring one
 # 17 Dec 2026 (rooms/lifecycles): Lifecycles' drawn strokes were its hero plate's rings and its lane's six drawings; the
@@ -1339,21 +1748,33 @@ async def draw_rest(b):
     stroke-dasharray (a dash sized for the 1920 drawing stopped the line at 1/scale of its length above 1920). Never
     vacuous: [pathLength] elements are read on every page, and non-scaling ones above 1:1 at 2560 and 3840. hc13r: Proof
     is read too (the chart Home drew in §03 draws only there now); Home is still read but may draw none. 17 Dec 2026:
-    so may Lifecycles (its plate and lane drawings are the page's room now)."""
-    bad, seen, wide = [], 0, 0
+    so may Lifecycles (its plate and lane drawings are the page's room now).
+    18 Dec 2026 (CI): the page's room is held still while the page is walked (ROOMS_STILL: it keeps its place and its
+    poster and draws no frame; the drawings read here are not the room's). The walk jumps from place to place (the
+    pages scroll smoothly by style: scrollTo(0, y) was still travelling when its two frames were drawn) and waits for
+    two frames at each. And no drawing is passed over: the walk returns to every band that still waits for its reveal,
+    and a drawing whose band is never revealed is a failure with its name (it used to be skipped unsaid)."""
+    bad, seen, wide, took, held, again = [], 0, 0, [], set(), 0
     for w in (1440, 2048, 2560, 3840):
         h = round(w * 9 / 16)
         for path, label in DRAW_PAGES:
-            ctx, pg = await open_page(b, path, w, h, loaded=path != "this-page-does-not-exist")
+            t0 = time.monotonic()
+            ctx, pg = await open_page(b, path, w, h, loaded=path != "this-page-does-not-exist", init=ROOMS_STILL)
+            t1 = time.monotonic()
             r = await pg.evaluate(DRAW_REST)
             await ctx.close()
-            seen += r["n"]
+            took.append((time.monotonic() - t0, f"{label}@{w}"))
+            note(f"{label}@{w} {time.monotonic() - t0:.0f} s (opened in {t1 - t0:.0f}, {r['steps']} steps)")
+            seen += r["n"]; again += r["again"]; held |= {f"{label} {k}" for k in r["held"]}
             if w >= 2560: wide += r["ns"]
             if not r["n"] and label not in DRAW_MAY_BE_EMPTY: bad.append(f"{label}@{w}: no [pathLength] element read")
+            if r["lost"]: bad.append(f"{label}@{w}: {len(r['lost'])} drawing(s) still wait for their reveal after the walk and 8 s on screen ({', '.join(sorted(set(r['lost']))[:4])})")
             bad += [f"{label}@{w}: .{c} at scale {sc} rests with stroke-dasharray {da} (animation {an})" for c, sc, da, an in r["bad"][:6]]
     assert seen and wide, f"draw_rest: vacuous ({seen} [pathLength] elements read, {wide} non-scaling at 2560/3840)"
     assert not bad, f"draw_rest: {len(bad)} problems:\n  " + "\n  ".join(bad[:20])
-    print(f"draw_rest: {seen} [pathLength] elements read over {len(DRAW_PAGES)} pages at 1440/2048/2560/3840 ({wide} non-scaling at 2560+), every one at rest whole")
+    slow = max(took)
+    print(f"draw_rest: {seen} [pathLength] elements read over {len(DRAW_PAGES)} pages at 1440/2048/2560/3840 ({wide} non-scaling at 2560+), every one at rest whole "
+          f"({len(took)} walks in {sum(t for t, _ in took):.0f} s, the longest {slow[1]} {slow[0]:.0f} s; rooms held still: {', '.join(sorted(held)) or 'none'}; {again} band(s) needed a second visit)")
 
 
 NAV_H = """(() => { const v = getComputedStyle(document.documentElement).getPropertyValue('--nav-h'), n = document.querySelector('header.nav, .nav');
@@ -1601,6 +2022,13 @@ async def phone(b):
     # v2x r3: open_page waits until every script home.js lists has run (the instruments start after the first paint)
     errs = []
     ctx, pg = await open_page(b, "index.html", 390, 844, errs=errs)
+    # 21 Dec 2026: on a phone the film stands beside the headline; pressed, its player takes the width and its written
+    # words stand under it
+    if await room_ready(pg, "index.html@390"):
+        await pg.locator(".hero a.hv-media[data-film]").click()
+        play = await until(pg, "(() => { const v = document.querySelector('.hero-video.is-playing video'), a = document.querySelector('.hero-video .hv-cap a'); if (!v) return null; const r = v.getBoundingClientRect(), k = a.getBoundingClientRect(); return r.width >= 340 && k.width > 40 && k.top >= r.bottom - 1 && k.bottom < innerHeight ? [r.width, k.top] : null; })()", 5000)
+        await pg.evaluate("(() => { const v = document.querySelector('.hero-video video'); if (v) v.pause(); })()")
+        assert play, "390: the film's player and its written words are not on the first screen after a press"
     # the swarm lab is Home's chapter 02 (#lc01), below the pinned security section
     await pg.evaluate("document.querySelector('#lc01').scrollIntoView({block: 'center', behavior: 'instant'})")
     await expect(pg.locator("#lc01 [data-swarm-live]")).to_be_visible()
@@ -1704,7 +2132,9 @@ def cubic(e):
 
 
 LINK_PAGES = ["index", "platform", "lifecycles", "evidence", "trust", "company", "access", "research"]
-LINKS = "(() => [...document.querySelectorAll('main a[href]')].filter(a => { const r = a.getBoundingClientRect(), cs = getComputedStyle(a); return r.width > 0 && r.height > 0 && cs.visibility !== 'hidden' && !a.closest('[hidden]'); }).length)()"
+# 22 Dec 2026: a room's own way out of its pinned tour (Lifecycles' "Skip to the simulation") is a second link to a place the
+# page links in plain sight, and there is no tour without the room: it is not counted as a link the reader would lose
+LINKS = "(() => [...document.querySelectorAll('main a[href]')].filter(a => { const r = a.getBoundingClientRect(), cs = getComputedStyle(a); return r.width > 0 && r.height > 0 && cs.visibility !== 'hidden' && !a.closest('[hidden]') && !a.matches('.lr-skip'); }).length)()"
 POSTS = "(() => [...document.querySelectorAll('li.post a')].filter(a => { const r = a.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(a).visibility !== 'hidden'; }).length)()"
 
 
@@ -2001,6 +2431,10 @@ async def nav_handoff(b):
 
 
 # ---- the ledger panel never moves the page (LG2)
+FOLD = r"""(() => { const l = document.querySelector('[data-ledger=replay]'), m = l.querySelector('[data-lt-more]'), t = l.querySelector('.lt-track'), d = l.querySelector('[data-f="d"]').getBoundingClientRect(), bar = document.querySelector('.nav').getBoundingClientRect().bottom;
+  return { more: !!m && m.getClientRects().length > 0, shown: [...t.children].filter(x => x.getClientRects().length).length, high: t.getBoundingClientRect().bottom - l.getBoundingClientRect().top, bar, edit: d.top > bar && d.bottom < innerHeight }; })()"""
+
+
 @check
 async def ledger_height(b):
     """a ledger being written never moves the page: on Trust, with the excerpt [data-ledger=replay] centred and Replay
@@ -2008,19 +2442,19 @@ async def ledger_height(b):
     shifts in that time (no input after the press) sum to < 0.01, at 1440 (a horizontal strip) and at 390 (a column).
     v2x cut, owner's-eye fix (1 Nov): until then this read Home's running stream ([data-ledger=live]), which left the site
     with Home's agent log; Trust's replay is the one ledger still written while the reader watches.
-    hc3 (proof, HC3 item 5): on phones (<= 600 px) the replay shows its first four records and a "Show all nine records"
-    control ([data-lt-more], aria-expanded) from the first paint; at 1440 there is no fold. At 390 the check asserts the
-    fold is drawn and closed, opens it (input: the page grows once, by the reader's press), then asks its question of the
-    open column: writing the nine records again never moves the page."""
+    22 Dec 2026 (quality round): a phone shows all nine records from the first paint, in one window under the page's bar
+    (until then its first four, so a reader never saw whether anything settled). The fold ([data-lt-more]) is drawn only
+    while a record is being changed, so the record and its editor share the window; it is asserted there, and that a
+    failing verification opens the list again."""
     bad = []
     for w, h, orient in ((1440, 900, "horizontal"), (390, 844, "vertical")):
         ctx, pg = await open_page(b, "trust.html", w, h)
         await pg.evaluate("document.querySelector('[data-ledger=replay]').scrollIntoView({block: 'center', behavior: 'instant'})")
         if not await until(pg, "(() => { const l = document.querySelector('[data-ledger=replay]'), r = l.querySelector('[data-lt-replay]'); return l.classList.contains('lt-ready') && r && !r.hidden; })()", 8000 if MODE["throttle"] <= 1 else 30000):
             bad.append(f"trust.html@{w}x{h}: the excerpt did not mount with its Replay control"); await ctx.close(); continue
-        fold = await pg.evaluate("(() => { const m = document.querySelector('[data-ledger=replay] [data-lt-more]'); if (!m || !m.getClientRects().length) return null; const was = m.getAttribute('aria-expanded'); if (was === 'false') m.click(); return was; })()")
-        if orient == "vertical" and fold != "false": bad.append(f"trust.html@{w}x{h}: the phone replay's fold ([data-lt-more]) is {'not drawn' if fold is None else 'aria-expanded=' + repr(fold)} at load (drawn and closed expected)")
-        if orient == "horizontal" and fold is not None: bad.append(f"trust.html@{w}x{h}: the replay draws a fold ([data-lt-more]) at {w} px (phones only)")
+        fold = await pg.evaluate(FOLD)
+        if fold["more"] or fold["shown"] != 9: bad.append(f"trust.html@{w}x{h}: {fold['shown']} of the nine records shown at load{', the rest behind a control' if fold['more'] else ''} (all nine expected)")
+        if fold["high"] > h - fold["bar"]: bad.append(f"trust.html@{w}x{h}: the nine records and their controls are {fold['high']:.0f} px high, more than the window under the bar ({h - fold['bar']:.0f})")
         await pg.wait_for_timeout(1200)
         o = await pg.evaluate("(() => { const t = document.querySelector('[data-ledger=replay] .lt-track'); return t && t.getAttribute('aria-orientation'); })()")
         if o != orient: bad.append(f"trust.html@{w}x{h}: the excerpt's track is {o!r}, expected {orient!r}")
@@ -2039,9 +2473,77 @@ async def ledger_height(b):
         lsh = await pg.evaluate("window.__lsh")
         cls = sum(x[1] for x in lsh)
         if cls >= 0.01: bad.append(f"trust.html@{w}x{h}: layout shifts during the replay sum to {cls:.4f} (budget < 0.01): {sorted(lsh, key=lambda x: -x[1])[:4]}")
+        if orient == "vertical":
+            await pg.locator("[data-ledger=replay] [data-lt-edit]").click(); await pg.wait_for_timeout(1200)
+            f2 = await pg.evaluate(FOLD)
+            if not f2["more"] or f2["shown"] != 4 or not f2["edit"]: bad.append(f"trust.html@{w}x{h}: while a record is changed, the list folds to four with its editor in the window: {f2}")
+            await pg.keyboard.type("x"); await pg.keyboard.press("Enter"); await pg.wait_for_timeout(400)
+            f3 = await pg.evaluate(FOLD)
+            if f3["more"] or f3["shown"] != 9: bad.append(f"trust.html@{w}x{h}: Verify does not open the nine again: {f3}")
         await ctx.close()
     assert not bad, "ledger_height:\n  " + "\n  ".join(bad)
-    print("ledger_height: Trust's replay writes its nine records again with body.scrollHeight constant (±1 px) and layout shifts < 0.01, at 1440 (strip, no fold) and 390 (column, its four-record fold drawn closed at load, opened first)")
+    print("ledger_height: Trust's replay writes its nine records again with body.scrollHeight constant (±1 px) and layout shifts < 0.01, at 1440 (row) and 390 (column), all nine in one window from the start; a phone folds only while a record is changed")
+
+
+# ---- 22 Dec 2026: the record the keys reach stays in the window
+LEDGER_HELD = """(() => { const t = document.querySelector('[data-ledger=replay] .lt-track'), a = document.activeElement, bar = document.querySelector('header.nav').getBoundingClientRect().bottom, out = { rec: 0, who: a.tagName + ' ' + a.textContent.trim().slice(0, 24), y: scrollY, bar, H: innerHeight };
+  if (a.parentElement !== t) return out;
+  const r = a.getBoundingClientRect(), x = r.left + r.width / 2, hit = y => { const e = document.elementFromPoint(x, y); return !!e && a.contains(e); };
+  return Object.assign(out, { rec: [...t.children].indexOf(a) + 1, top: r.top, foot: r.bottom, sel: a.getAttribute('aria-selected') === 'true', hit: [r.top + 3, r.top + r.height / 2, r.bottom - 3].every(hit) }); })()"""
+
+
+@check
+async def ledger_keys(b):
+    """Trust's nine records by keyboard: wherever Home, End and the arrows take the focus, that record is whole in the
+    window, clear of the page's bar, and selected; and the page moves by no more than that takes (the focus used to move
+    without the page: at 320 x 568 Home left it 189 px above the window). At 320 x 568, 390 x 844 and 844 x 390, where the
+    records stand in a column, and at 1440 x 900, where they are a strip: Tab in from Verify, Home, End, Home, down the nine
+    and up again; then, with the page scrolled on by the reader so that the record is half under the bar or gone, one more
+    key. With motion on at 320 x 568: Home pressed while the page still glides after the Tab. And while a record is being
+    changed the column is folded: 'Show all' puts the focus on a record, by the same rule."""
+    bad, said = [], []
+    async def held(pg, tag, key, y0=None, want=None):
+        r = await pg.evaluate(LEDGER_HELD)
+        if not r["rec"]: bad.append(f"{tag} {key}: the focus is on {r['who']!r}, not on a record"); return r
+        if want and r["rec"] != want: bad.append(f"{tag} {key}: the focus is on record {r['rec']} ({want} expected)")
+        if r["top"] < r["bar"] or r["foot"] > r["H"] or not r["hit"]: bad.append(f"{tag} {key}: record {r['rec']} has the focus at {r['top']:.0f} to {r['foot']:.0f} px, the window is free from {r['bar']:.0f} to {r['H']}")
+        if not r["sel"]: bad.append(f"{tag} {key}: record {r['rec']} has the focus and is not the selected one")
+        if y0 is not None:                                              # the scroll positions at which the record is whole; the page goes to the nearest, and at most 1rem (its focus ring's room) further
+            lo, hi = r["foot"] + r["y"] - r["H"], r["top"] + r["y"] - r["bar"]
+            near = min(max(y0, lo), hi)
+            if abs(r["y"] - near) > 17: bad.append(f"{tag} {key}: the page moved from {y0:.0f} to {r['y']:.0f}; {near:.0f} shows record {r['rec']} whole")
+        return r
+    async def walk(w, h, reduced=True):
+        tag = f"trust.html@{w}x{h}{'' if reduced else ' with motion'}"
+        ctx, pg = await open_page(b, "trust.html#ledger", w, h, touch=w < 1000, reduced=reduced)
+        assert await until(pg, "!!document.querySelector('[data-ledger=replay].lt-ready [data-lt-verify]:not([hidden])')", patience(15000)), (tag, "the records did not mount")
+        await pg.wait_for_timeout(600)
+        vert = await pg.evaluate("document.querySelector('[data-ledger=replay] .lt-track').getAttribute('aria-orientation')") == "vertical"
+        if vert != (w <= 900): bad.append(f"{tag}: the records stand {'in a column' if vert else 'in a strip'}")
+        on, back = ("ArrowDown", "ArrowUp") if vert else ("ArrowRight", "ArrowLeft")
+        await pg.focus("[data-lt-verify]"); await pg.keyboard.press("Tab")
+        if not reduced:                                                 # the browser's own glide to the record is under way
+            await pg.keyboard.press("Home"); await pg.wait_for_timeout(1500); await held(pg, tag, "Tab, and Home at once", want=1)
+            await ctx.close(); return
+        r, n = await held(pg, tag, "Tab"), 1
+        for key, want in [("Home", 1), ("End", 9), ("Home", 1), *((on, k) for k in range(2, 10)), *((back, k) for k in range(8, 0, -1))]:
+            await pg.keyboard.press(key); await pg.wait_for_timeout(60); r = await held(pg, tag, key, r["y"], want); n += 1
+        for how, px in (("half under the bar", r["top"] - r["bar"] + (r["foot"] - r["top"]) / 2), ("a window further down", h)):
+            await pg.evaluate("(d) => scrollBy({ top: d, behavior: 'instant' })", px); await pg.wait_for_timeout(120)
+            y0 = await pg.evaluate("scrollY")
+            await pg.keyboard.press(on); await pg.wait_for_timeout(60); r = await held(pg, tag, f"{on}, the record {how}", y0); n += 1
+        if vert:
+            await pg.locator("[data-ledger=replay] [data-lt-edit]").click(); await pg.wait_for_timeout(500)
+            more = pg.locator("[data-ledger=replay] [data-lt-more]")
+            if not await more.is_visible(): bad.append(f"{tag}: the column is not folded while a record is changed: 'Show all' was not tried")
+            else:
+                await more.focus(); await pg.evaluate("(() => { const r = document.activeElement.getBoundingClientRect(), bar = document.querySelector('header.nav').getBoundingClientRect().bottom; scrollBy({ top: r.top - bar - 12, behavior: 'instant' }); })()"); await pg.wait_for_timeout(120)
+                await pg.keyboard.press("Enter"); await pg.wait_for_timeout(120); await held(pg, tag, "'Show all'"); n += 1
+        said.append(f"{w}x{h} {'column' if vert else 'strip'}: {n} stops")
+        await ctx.close()
+    for a in ((320, 568), (390, 844), (844, 390), (1440, 900), (320, 568, False)): await gathered(bad, f"trust.html@{a[0]}x{a[1]}", lambda: walk(*a))
+    assert not bad, f"ledger_keys: {len(bad)} faults:\n  " + "\n  ".join(bad[:24])
+    print(f"ledger_keys: Home, End, the arrows and 'Show all' leave the record they reach whole and clear of the bar, the page moved no further than that ({'; '.join(said)}; with motion, Home during the glide of the Tab before it)")
 
 
 # ---- the swarm lab and the ledger (SW1, SW2, LG4, LG3)
@@ -2307,7 +2809,7 @@ LANE_STEPS = """(() => { const mark = document.querySelector('#lc01'), room = do
   const items = ol ? [...ol.querySelectorAll(':scope > li')] : [], gates = items.filter(li => !li.classList.contains('lr-bound')), bound = items.findIndex(li => li.classList.contains('lr-bound'));
   const txt = el => (el ? el.textContent : '').replace(/\\s+/g, ' ').trim();
   const shown = el => { const s = getComputedStyle(el); return s.display !== 'none' && s.visibility !== 'hidden'; };
-  const foot = room && room.querySelector('.lr-foot'), cap = room && room.querySelector('.lr-cap');
+  const foot = room && room.querySelector('.lr-foot'), cap = room && room.querySelector('.lr-sc');   // 18 Dec 2026: each still has its own label (.lr-sc); the one line after the seventh (.lr-cap) is gone
   return { wall: document.querySelectorAll('.wall').length, lane: !!ol && !!mark && room.contains(mark),
     steps: gates.map(li => [txt(li.querySelector('.lr-n b')).replace(/^0/, ''), txt(li.querySelector('h3'))]),
     lines: gates.map(li => txt(li.querySelector('.lr-p'))), bound: bound, boundText: bound >= 0 ? [...items[bound].querySelectorAll('.lr-h span')].map(txt) : [],
@@ -2590,7 +3092,9 @@ async def platform_spec(b):
     assert all(hh and abs(hgt - h0) <= 1 for hh, hgt in hov), f"platform_spec platform.html@1440x900: pointing at each layer gives [has-hot, height] {hov} (want has-hot, height {h0} throughout)"
     shown = []
     for k, (name, job) in enumerate(m["layers"]):
-        x, y = await mid(f"#arch0-b{k + 1}"); await pg.mouse.click(x, y)
+        # (beside the room the floor the camera stands at is open already: layer 01 at the index's own address, 22 Dec)
+        if await pg.get_attribute(f"#arch0-b{k + 1}", "aria-expanded") != "true":
+            x, y = await mid(f"#arch0-b{k + 1}"); await pg.mouse.click(x, y)
         got = await until(pg, f"""(() => {{ const norm = s => (s || '').replace(/\\s+/g, ' ').trim(), p = document.querySelector('#arch0-p{k + 1}'), h = document.querySelectorAll('#architecture h3.arch-h')[{k}];
           return p && h && !p.hidden && p.getClientRects().length > 0 && p.previousElementSibling === h && !!p.closest('.arch-list')
             && document.querySelector('#arch0-b{k + 1}').getAttribute('aria-expanded') === 'true' && norm(p.textContent) === {json.dumps(job)} ? norm(h.querySelector('.nm').textContent) : ''; }})()""", 3000)
@@ -2633,12 +3137,16 @@ async def platform_spec(b):
         # 17 Dec 2026 (rooms/arch): where the room runs the explorer's own Pause is not shown (the room has its own, in the
         # stage's foot); the control before layer 01 in the Tab order is then the first screen's link
         await pg.wait_for_timeout(900); await pg.focus("[data-room-arch] .ra-first a[href='#architecture']")
+    # (beside the room, 22 Dec: Tab into the index takes the camera to layer 01's floor, so its row is open)
+    first = "true" if await pg.evaluate("document.querySelector('[data-room-arch]').matches('.is-live.is-on')") else "false"
     keys = []
     for k in ("Tab", "ArrowDown", "Enter", "Escape"):
-        await pg.keyboard.press(k); await pg.wait_for_timeout(500 if k == "Enter" else 250)
+        await pg.keyboard.press(k); await pg.wait_for_timeout(1500 if k == "Tab" and first == "true" else 500 if k == "Enter" else 250)
         keys.append(await pg.evaluate("[document.activeElement.id, document.activeElement.getAttribute('aria-expanded'), !!document.querySelector('#arch0-p2') && !document.querySelector('#arch0-p2').hidden]"))
+    seen = await pg.evaluate("(() => { const r = document.activeElement.getBoundingClientRect(); let o = 1; for (let e = document.activeElement; e; e = e.parentElement) o *= +getComputedStyle(e).opacity; return o > .9 && r.top >= 0 && r.bottom <= innerHeight; })()")
     await ctx.close()
-    assert keys == [["arch0-b1", "false", False], ["arch0-b2", "false", False], ["arch0-b2", "true", True], ["arch0-b2", "false", False]], f"platform_spec platform.html@900x900: Tab, ArrowDown, Enter, Escape from Pause give [focus, aria-expanded, panel 02 shown] {keys}"
+    assert seen, "platform_spec platform.html@900x900: after Escape the focus is on a row that is not on screen"
+    assert keys == [["arch0-b1", first, False], ["arch0-b2", "false", False], ["arch0-b2", "true", True], ["arch0-b2", "false", False]], f"platform_spec platform.html@900x900: Tab, ArrowDown, Enter, Escape from Pause give [focus, aria-expanded, panel 02 shown] {keys}"
     sizes = []
     for w, h, touch in ((844, 390, True), (320, 256, False)):
         ctx, pg = await open_page(b, "platform.html", w, h, dpr=2 if touch else 1, touch=touch)
@@ -4035,68 +4543,159 @@ async def desk_say(b):
     print(f"desk_say: the line under the gates never empties once it has spoken, the ledger never moves ({'; '.join(notes)})")
 
 
-STRIP = r"""(() => { const rail = document.querySelector('.rs-rail'), plate = document.querySelector('.rs-plate'), cap = document.querySelector('.rs-cap');
-  if (!rail || !cap) return null; const t = cap.querySelector('.figcap-t'), hd = cap.querySelector('.figcap-h');
-  const cur = document.querySelector('.posts-list .post.is-current');
-  const lines = el => { const rg = document.createRange(); rg.selectNodeContents(el); const ys = []; for (const r of rg.getClientRects()) if (r.width > 1 && !ys.some(y => Math.abs(y - r.bottom) < 4)) ys.push(r.bottom); return ys.length; };
-  return { rail: Math.round(rail.getBoundingClientRect().height * 2) / 2, vh: innerHeight, lines: lines(cap), two: !!(plate && plate.classList.contains('is-two')),
-    t: t ? t.textContent : '', h: hd ? hd.textContent : '', w: [cap, t, hd].map(e => e ? Math.round(e.getBoundingClientRect().width * 10) / 10 : 0), face: document.fonts.check('13px "IBM Plex Sans"'), s: cur ? cur.dataset.capS || '' : null, full: cur ? cur.dataset.capT || '' : null, noplate: !!document.querySelector('.no-plate') }; })()"""
-STRIP_ROWS = r"""[...document.querySelectorAll('.posts-list .post')].map(li => [li.dataset.capS || '', li.dataset.capT || '', (li.querySelector('a') || li).textContent.trim().replace(/\s+/g, ' ').slice(0, 30)])"""
+ROWS = r"""(() => { const seen = e => !!e && e.checkVisibility({ visibilityProperty: true, opacityProperty: true }) && e.getBoundingClientRect().height > 1;
+  const rail = document.querySelector('.rs-rail'), over = [...document.querySelectorAll('.rr *')].filter(e => ['fixed', 'sticky'].includes(getComputedStyle(e).position) && seen(e) && !e.closest('.rr-stage') && e.getBoundingClientRect().height < innerHeight * .9).map(e => e.className);
+  return { rail: seen(rail) && getComputedStyle(rail).display !== 'none', over, rows: [...document.querySelectorAll('.posts-list .post')].map(li => { const f = li.querySelector('.post-fig'), u = f && f.querySelector('use'), r = f ? f.getBoundingClientRect() : null, g = u ? u.getBoundingClientRect() : null, d = li.querySelector('.post-d'), h = li.querySelector('h3'), hr = h.getBoundingClientRect();
+      return { n: li.querySelector('.post-n').textContent.trim(), fig: seen(f), drawn: !!g && getComputedStyle(f).strokeLinecap === 'square' && g.width > 12 && g.height > 4 && g.left >= r.left - 1 && g.right <= r.right + 1 && g.top >= r.top - 1 && g.bottom <= r.bottom + 1,
+        clash: !!r && r.width > 0 && r.left < hr.right - .5 && r.right > hr.left + .5 && r.top < hr.bottom - .5 && r.bottom > hr.top + .5, d: d ? d.textContent.replace(/\s+/g, ' ').trim() : '', dseen: seen(d), href: li.querySelector('a').getAttribute('href'), live: (li.querySelector('.post-live') || {}).textContent || '' }; }) }; })()"""
 
 
 @check
-async def research_strip(b):
-    """hc23 (integrate, standing in for tests; the director's HC23 4.8, done by research): under 760 px the Research index
-    docks its plate as one 56 px running foot. With touch at 412 x 915, 390 x 844, 360 x 780 and 320 x 640, a row at the
-    reading line (rows 1, 5 and 10): `.rs-rail` is 56 px (+-1), the caption shows that row's short phrase (data-cap-s) and
-    its hedge, on one line from 390 px and on two under it, where every hedge takes the second line (`.rs-plate.is-two`, one
-    form while the list scrolls); every row carries a data-cap-s whose every word is a word of its own caption or that
-    word's stem (data-cap-t; the first six letters, as build_research.py's STRIP assert: the phrase is the caption's,
-    nothing new); from 760 px (1024 x 768) the plate shows the full caption. Before hc23 the strip was 120-154 px (14% of
-    a 390 x 844 screen) with the caption on two or three lines."""
+async def research_rows(b):
+    """22 Dec 2026 (quality round; in place of research_strip, whose 56 px strip pinned to a phone's foot left the page):
+    choosing a note. At 1440 x 900 and, with touch, at 600, 412, 390, 360 and 320 px every row of the Research index says
+    what its note covers, in the note's own one-line description (its <meta name="description">'s words), and the one note
+    that reports live sessions (09) is marked. Under 760 px each row carries its own drawing, whole inside its box and clear
+    of the title, and nothing is pinned over the list. At 1024 x 768, with the third row pointed at: the figure's caption
+    and its opener name that row's note, and where the room runs a press on the board's opener leads to that note's address.
+    The opener is waited for until a reader could press it (drawn, in the window, the press lands on it); until 22 Dec 2026
+    the check read the words 2.5 s after the scroll and pressed only if the board was there by then, and reported the press
+    either way. Where the renderer cannot draw the room there is no board: a skip, said in the log."""
     bad, notes = [], []
-    word = lambda s: re.findall(r"[\w’'-]+", s.lower())
-    ctx, pg = await open_page(b, "research.html", 390, 844, touch=True)
-    rows = await pg.evaluate(STRIP_ROWS)
-    await ctx.close()
-    if len(rows) < 10: bad.append(f"research.html: {len(rows)} rows in the list (10 expected)")
-    for s, t, name in rows:
-        if not s: bad.append(f"research.html: the row {name!r} has no data-cap-s"); continue
-        extra = [x for x in word(s) if not any(c.startswith(x[:6]) for c in word(t))]
-        if extra: bad.append(f"research.html: the row {name!r}'s phone phrase {s!r} has words not in its caption {t!r}: {extra}")
-    for w, h, dpr in ((412, 915, 2.625), (390, 844, 3), (360, 780, 3), (320, 640, 2)):
-        ctx, pg = await open_page(b, "research.html", w, h, dpr=dpr, touch=True)
-        await pg.wait_for_timeout(800)
-        r = None
-        for n in (1, 5, 10):
-            await pg.evaluate(f"(() => {{ const li = document.querySelectorAll('.posts-list .post')[{n - 1}]; window.scrollTo(0, li.getBoundingClientRect().top + scrollY - innerHeight * 0.4 + 30); }})()")
-            await pg.wait_for_timeout(1400)
-            r = await pg.evaluate(STRIP); tag = f"research.html@{w}x{h} row {n}"
-            # 17 Dec 2026 (integrate, the rooms): the caption is written two frames and 140 ms after the scroll (research.js).
-            # Under software GL the CPU draws the reading room behind the list at a phone's pixel ratio, a frame can take
-            # longer than the fixed wait, and the caption read then is still the row before (1 pass of 3 runs). The check
-            # is of what the caption says, not of a room's frame rate (judged with --gpu only): there it is given time to land
-            waited = 1400
-            while MODE["gl"] != "gpu" and r and not r["noplate"] and r["s"] is not None and r["t"] != r["s"] and waited < 8000 * max(1.0, MODE["throttle"]):
-                await pg.wait_for_timeout(200); waited += 200; r = await pg.evaluate(STRIP)
-            if not r: bad.append(f"{tag}: no .rs-rail / .rs-cap"); continue
-            if r["noplate"]: bad.append(f"{tag}: no plate (WebGL off?)"); continue
-            if abs(r["rail"] - 56) > 1: bad.append(f"{tag}: the strip is {r['rail']:g} px tall (56 expected; {r['rail'] / r['vh'] * 100:.1f}% of the screen)")
-            want = 2 if w < 390 else 1
-            if r["lines"] != want: bad.append(f"{tag}: the caption runs on {r['lines']} line(s), {want} expected ({r['t']!r} · {r['h']!r}; widths of the row, the phrase, the hedge {r['w']} px, the text face loaded: {r['face']})")
-            if (w < 390) != r["two"]: bad.append(f"{tag}: .rs-plate.is-two is {r['two']} at {w} px")
-            if r["s"] is not None and r["t"] != r["s"]: bad.append(f"{tag}: the caption reads {r['t']!r}, the row's phrase is {r['s']!r}")
-            if not r["h"]: bad.append(f"{tag}: the caption has no hedge")
-        if r: notes.append(f"{w}: {r['rail']:g} px, {r['lines']} line(s)")
+    from html import unescape
+    norm = lambda t: re.sub(r"\s+", " ", t.replace("\u00a0", " ").replace("\u2060", "")).strip()
+    for w, h, dpr in ((1440, 900, 1), (600, 900, 2), (412, 915, 2.625), (390, 844, 3), (360, 780, 3), (320, 640, 2)):
+        ctx, pg = await open_page(b, "research.html", w, h, dpr=dpr, touch=w < 700)
+        for k in (0, 1, 0):                                                                          # both lists have come in (they fade in as they are reached)
+            await pg.evaluate("(k) => document.querySelectorAll('.posts-list')[k].scrollIntoView({ block: 'start', behavior: 'instant' })", k); await pg.wait_for_timeout(1000)
+        r = await pg.evaluate(ROWS); tag = f"research.html@{w}x{h}"
+        if len(r["rows"]) != 10: bad.append(f"{tag}: {len(r['rows'])} rows (10 expected)")
+        for x in r["rows"]:
+            if not x["d"] or not x["dseen"]: bad.append(f"{tag} row {x['n']}: does not say what the note covers")
+            if w < 760 and not (x["fig"] and x["drawn"]): bad.append(f"{tag} row {x['n']}: its drawing is {'cut or empty' if x['fig'] else 'not shown'}")
+            if w < 760 and x["clash"]: bad.append(f"{tag} row {x['n']}: the drawing stands on the title")
+            if w >= 760 and x["fig"]: bad.append(f"{tag} row {x['n']}: a row's own drawing beside the board (drawn twice)")
+        if [x["n"] for x in r["rows"] if x["live"]] != ["09"]: bad.append(f"{tag}: the live-sessions mark is on {[x['n'] for x in r['rows'] if x['live']]} (09 only)")
+        if w < 760 and (r["rail"] or r["over"]): bad.append(f"{tag}: something is pinned over the list: {r['over'] or ['.rs-rail']}")
+        if w == 1440:
+            for x in r["rows"]:
+                m = re.search(r'<meta name="description" content="([^"]*)"', (SITE / x["href"]).read_text(encoding="utf-8"))
+                if not m or norm(unescape(m[1])) != norm(x["d"]): bad.append(f"{tag} row {x['n']}: {x['d']!r} is not the note's own description")
+        notes.append(str(w))
         await ctx.close()
     ctx, pg = await open_page(b, "research.html", 1024, 768)
-    await pg.evaluate("document.querySelectorAll('.posts-list .post')[2].scrollIntoView({block: 'center', behavior: 'instant'})")
-    await pg.wait_for_timeout(1400)
-    r = await pg.evaluate(STRIP)
+    tag, slow, opened = "research.html@1024x768", max(1.0, MODE["throttle"]), "no board on this renderer, its opener not tried"
+    assert await until(pg, f"({ROOM_UP})('.rr')", int(40000 * slow)), (tag, "the room neither started nor let go")
+    board = room_ran(tag, await pg.evaluate("document.querySelector('.rr').matches('.is-live.is-on')"), "that the board's opener leads to the note it shows")
+    row = pg.locator(".posts-list .post").nth(2)
+    await row.evaluate("e => e.scrollIntoView({ block: 'center', behavior: 'instant' })")
+    box = await row.locator("h3").bounding_box()
+    await pg.mouse.move(box["x"] + 8, box["y"] + box["height"] / 2)
+    want = await row.evaluate("e => ({ n: e.querySelector('.post-n').textContent, href: e.querySelector('a').getAttribute('href'), cap: e.dataset.capT })")
+    says = """(() => { const c = document.querySelector('.posts-list .post.is-current'), t = document.querySelector('.rs-cap .figcap-t'), o = document.querySelector('.rs-open b'); return { row: c && c.querySelector('.post-n').textContent, cap: t && t.textContent, opener: o && o.textContent }; })()"""
+    same = f"(() => {{ const q = {says}; return q.row === {json.dumps(want['n'])} && q.opener === q.row && q.cap === {json.dumps(want['cap'])}; }})()"
+    if not await until(pg, same, patience(5000)): bad.append(f"{tag}: note {want['n']} is pointed at, and the board and its row disagree: {await pg.evaluate(says)}")
+    elif board:
+        # the point a reader would press, or null: the board sways with the camera, so it is pressed where it is, not waited for
+        at = """(() => { const o = document.querySelector('.rs-open'), r = o.getBoundingClientRect(), x = r.x + r.width / 2, y = r.y + r.height / 2;
+          return r.width > 40 && r.height > 16 && r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight && o.checkVisibility({ visibilityProperty: true, opacityProperty: true }) && o.contains(document.elementFromPoint(x, y)) ? [x, y] : null; })()"""
+        o, end = await until(pg, at, patience(12000)), re.compile(r"/" + re.escape(want["href"].removesuffix(".html")) + r"(\.html)?$")
+        if not o: bad.append(f"{tag}: the board's opener for note {want['n']} never came where a reader could press it: {await pg.evaluate('(() => { const o = document.querySelector(`.rs-open`), r = o.getBoundingClientRect(); return [document.querySelector(`.rr`).className, r.x, r.y, r.width, r.height].join(` `); })()')}")
+        else:
+            await pg.mouse.click(*o)
+            try: await pg.wait_for_url(end, timeout=patience(15000), wait_until="commit")
+            except Exception: bad.append(f"{tag}: the board shows note {want['n']} ({want['href']}); a press on its opener led to {pg.url}")
+            opened = f"a press on its opener leads to {want['href']}"
     await ctx.close()
-    if r and r["full"] is not None and r["t"] != r["full"]: bad.append(f"research.html@1024x768: the caption reads {r['t']!r}, the full caption {r['full']!r} expected from 760 px")
-    assert not bad, "research_strip:\n  " + "\n  ".join(bad)
-    print(f"research_strip: the phone strip is one 56 px running foot with the row's own phrase and hedge ({'; '.join(notes)}); the full caption from 760 px")
+    assert not bad, "research_rows:\n  " + "\n  ".join(bad)
+    print(f"research_rows: at {', '.join(notes)} px every note says what it covers, 09 is marked, phones carry each note's own drawing and pin nothing; at 1024 px the figure names the row pointed at (note {want['n']}): {opened}")
+
+
+# ---- 22 Dec 2026: a note's list of parts takes the reader to the part, and says which one it is
+# the list the window shows: the bar's menu, or the margin's from 961 px
+NOTE_LIST = """(() => { const bar = document.querySelector('.note-bar').getClientRects().length > 0, a = [...document.querySelectorAll(bar ? '.note-bar li a' : '.toc a')]; return { bar, ids: a.map(x => x.hash.slice(1)), names: a.map(x => x.textContent.trim()) }; })()"""
+# the part `id` after it was chosen: every line of its head answers at its own place (nothing lies over it), its top under
+# whatever stands over the page, and what the list says is being read
+PART_AT = r"""(id) => { const h = document.getElementById(id), b = document.querySelector('.note-bar'), g = document.createRange(), over = [document.querySelector('header.nav'), b].filter(e => e.getClientRects().length && /fixed|sticky/.test(getComputedStyle(e).position)); g.selectNodeContents(h);
+  const lines = [...g.getClientRects()].filter(r => r.width > 1), hit = r => { const e = document.elementFromPoint(Math.min(innerWidth - 2, r.left + 6), r.top + r.height / 2); return !!e && (e === h || h.contains(e)); };
+  const cur = [...document.querySelectorAll('.toc a')].findIndex(a => a.getAttribute('aria-current') === 'location'), at = document.querySelector('[data-note-at]').textContent;
+  return { clear: lines.length > 0 && lines.every(hit), top: Math.round(h.getBoundingClientRect().top), under: Math.round(Math.max(0, ...over.map(e => e.getBoundingClientRect().bottom))), H: innerHeight, at, cur, open: b.open, here: location.hash === '#' + id }; }"""
+
+
+@check
+async def note_parts(b):
+    """A research note's list of parts (22 Dec 2026: at 320 x 568 every part chosen in the new menu
+    was named as the one before it; without JavaScript the open menu stayed over the part it had led to, at every size).
+    With touch at 320 x 568 and 390 x 844, with and without JavaScript, all ten notes: a part is chosen in the menu, every
+    part of the two longest notes and the first and last of the others. The whole head of the part must be on screen under
+    everything that stands over the page; with JavaScript the menu is closed and the bar reads "6 of 8: <the part>". The
+    same for a phone held sideways (844 x 390), and where a short part ends high in a tall window (960 x 1400 with the menu,
+    1440 x 2000 with the list in the margin, whose marked row is the part chosen). By keyboard, Tab out of the open menu
+    closes it, so the link it reaches is not under it. And with research.js still on its way: a part chosen then stays
+    uncovered when the script comes."""
+    bad, done = [], [0]
+    files = sorted(f.stem for f in (SITE / "research").glob("*.html"))
+    async def choose(pg, tag, i, js):
+        lst = await pg.evaluate(NOTE_LIST); ids, names = lst["ids"], lst["names"]
+        if lst["bar"] and not await pg.evaluate("document.querySelector('.note-bar').open"): await pg.locator(".note-bar > summary").click()
+        await pg.locator(".note-bar li a" if lst["bar"] else ".toc a").nth(i).click()
+        said = f"{i + 1} of {len(ids)}: {names[i]}"
+        fine = lambda r: r["clear"] and r["top"] >= r["under"] and r["here"] and (not js or (not r["open"] and r["cur"] == i and r["at"] == said))
+        end = time.monotonic() + patience(3000) / 1000
+        while not fine(r := await pg.evaluate(PART_AT, ids[i])) and time.monotonic() < end: await pg.wait_for_timeout(60)
+        done[0] += 1
+        why = [w for w, no in ((f"it is covered (its top at {r['top']}, {r['under']} px of the {r['H']} px window are taken)", not r["clear"] or r["top"] < r["under"]), ("the address is not the part's", not r["here"]),
+                               ("the menu is still open", js and r["open"]), (f"the page says {r['at']!r}, row {r['cur'] + 1} of the margin's list", js and (r["cur"] != i or r["at"] != said))) if no]
+        if why: bad.append(f"{tag}: part {i + 1} of {len(ids)} chosen: {'; '.join(why)}")
+    async def one(note, w, h, js, every=False):
+        tag = f"research/{note[:2]}@{w}x{h}{'' if js else ' no JavaScript'}"
+        ctx, pg = await open_page(b, f"research/{note}.html", w, h, touch=w < 1000, reduced=True, js=js)
+        if js and not await until(pg, HOME_ENGINES, patience(15000)): bad.append(f"{tag}: the page's scripts did not all run")
+        n = len((await pg.evaluate(NOTE_LIST))["ids"])
+        if n < 2: bad.append(f"{tag}: its list has {n} parts")
+        for i in range(n) if every or n >= 6 else (0, n - 1): await choose(pg, tag, i, js)
+        await ctx.close()
+        return n
+    sizes = {}
+    async def phone(note, w, h, js): sizes[note] = await one(note, w, h, js)
+    jobs = [lambda a=(f, w, h, js): phone(*a) for w, h in ((320, 568), (390, 844)) for js in (True, False) for f in files]
+    long = files[1]
+    jobs += [lambda a=a: one(*a, True) for a in ((long, 844, 390, True), (files[6], 960, 1400, True), (files[9], 960, 1400, True), (files[6], 1440, 2000, True), (files[9], 1440, 2000, True))]
+    async def keys():
+        ctx, pg = await open_page(b, f"research/{long}.html", 320, 568, touch=True, reduced=True)
+        assert await until(pg, HOME_ENGINES, patience(15000)), f"research/{long[:2]}@320x568: the page's scripts did not all run"
+        await pg.focus(".note-bar > summary"); await pg.keyboard.press("Enter")
+        opened, r = await pg.evaluate("document.querySelector('.note-bar').open"), None
+        for _ in range(14):
+            await pg.keyboard.press("Tab"); await pg.wait_for_timeout(80)
+            r = await pg.evaluate("""(() => { const a = document.activeElement, r = a.getClientRects()[0], b = document.querySelector('.note-bar'), e = r && document.elementFromPoint(r.left + 6, r.top + r.height / 2); return { inMenu: b.contains(a), open: b.open, name: a.textContent.trim().slice(0, 40), top: r && Math.round(r.top), clear: !!e && (e === a || a.contains(e)) }; })()""")
+            if not r["inMenu"]: break
+        if not opened or r["inMenu"]: bad.append(f"research/{long[:2]}@320x568: the menu was not left by 14 Tabs (opened by Enter: {opened}; {r})")
+        elif r["open"] or not r["clear"]: bad.append(f"research/{long[:2]}@320x568: Tab out of the open menu reaches {r['name']!r} under it ({r})")
+        await ctx.close()
+    async def late():
+        tag, gate = f"research/{long[:2]}@320x568, research.js late", asyncio.Event()
+        ctx = await b.new_context(viewport={"width": 320, "height": 568}, has_touch=True, is_mobile=True, reduced_motion="reduce"); pg = await ctx.new_page(); held = []
+        async def hold(route, _request=None): held.append(1); await gate.wait(); await route.continue_()
+        await pg.route("**/js/research.js*", hold)
+        await pg.goto(f"{BASE}/research/{long}.html", wait_until="commit"); await pg.locator(".note-bar li a").first.wait_for(state="attached")
+        for _ in range(100):
+            if held: break
+            await pg.wait_for_timeout(100)
+        if not held: bad.append(f"{tag}: the script was never asked for, nothing was tested"); await ctx.close(); return
+        await pg.locator(".note-bar > summary").click(); id = (await pg.evaluate(NOTE_LIST))["ids"][1]
+        await pg.locator(".note-bar li a").nth(1).click(); await pg.wait_for_timeout(400)
+        r0 = await pg.evaluate(PART_AT, id); gate.set()
+        came = await until(pg, "document.querySelector('.toc a[aria-current]') !== null", patience(10000)); await pg.wait_for_timeout(200)
+        r1 = await pg.evaluate(PART_AT, id)
+        if not came or not r0["clear"] or not r1["clear"]: bad.append(f"{tag}: part 2 is {'clear' if r0['clear'] else 'covered'} before the script and {'clear' if r1['clear'] else 'covered'} after it came ({came}): {r1}")
+        await pg.evaluate("document.querySelector('.note-bar').scrollIntoView({ block: 'center', behavior: 'instant' })")
+        await pg.locator(".note-bar > summary").click()
+        if not await until(pg, "getComputedStyle(document.querySelector('.note-bar')).position === 'sticky' && !document.querySelector('.note-bar').open", patience(3000)): bad.append(f"{tag}: the list, closed by hand, does not become the bar that stays")
+        await ctx.close()
+    await side_by_side([lambda j=j: gathered(bad, "note_parts", j) for j in [*jobs, keys, late]])
+    assert not bad, f"note_parts: {len(bad)} faults:\n  " + "\n  ".join(sorted(bad)[:24])
+    print(f"note_parts: {done[0]} parts chosen in {len(files)} notes ({', '.join(f'{k[:2]}: {v}' for k, v in sorted(sizes.items()))} parts) at 320x568 and 390x844 with and without JavaScript, 844x390, 960x1400 and 1440x2000: each is on screen, uncovered, and named; Tab closes the menu it leaves; a part chosen before research.js came stays uncovered")
 
 
 # ---- hc24 (integrate, standing in for tests): the close on the H1 step, its globe on Home only (HC24 4.1, 4.2: system);
@@ -4393,7 +4992,7 @@ async def halt_toggle(b):
 
 # 17 Dec 2026 (rooms/arch): Platform's first screen and §01 are one pinned three.js room (the building in section;
 # assets/js/room-arch.js). What a check reads of it: the stage, the room's station (window.__ra.stat().s: 0 the first
-# screen, 1 the index, 2-5 layers 01-04, 6 the boundary, 7-10 layers 05-08, 11 the hand-over), the explorer's open layer
+# screen, 1-4 layers 01-04, 5 the boundary, 6-9 layers 05-08, 10 the hand-over), the explorer's open layer
 # and the still that stands in when the room does not run (.is-off: no WebGL, a software renderer, a short window).
 # 17 Dec 2026 (integrate): named for its page. Security Architecture's room and the Home's (ROOM, below) each read
 # their own room's state; under one name the later one answered for both once the branches met.
@@ -4420,8 +5019,11 @@ ROOM_SEAM = r"""(() => { const h = document.querySelector('[data-room-arch]'), a
 
 
 async def room_to(pg, r, st, wait=1500):
-    """the page scrolled to the room's station st (0-11), as a visitor's own scroll would; the room's reading once it has settled"""
-    await pg.evaluate(f"window.scrollTo({{top: {round(r['a'] + (r['z'] - r['a']) * st / 11)}, behavior: 'instant'}})"); await pg.wait_for_timeout(wait)
+    """the page scrolled to the room's station st (0-10), as a visitor's own scroll would; the room's reading once it has settled.
+    The camera eases a step in every drawn frame, so on a busy machine it can still be on its way after `wait`: it gets
+    a few seconds more, and the reading is then judged as it stands."""
+    await pg.evaluate(f"window.scrollTo({{top: {round(r['a'] + (r['z'] - r['a']) * st / 10)}, behavior: 'instant'}})"); await pg.wait_for_timeout(wait)
+    await until(pg, "(() => { const s = window.__ra && window.__ra.stat ? window.__ra.stat().s : null; return s === null || Math.abs(s - " + str(st) + ") < 0.02; })()", patience(5000))
     return await pg.evaluate(ARCH_ROOM)
 
 
@@ -4477,7 +5079,7 @@ async def scroll_scenes(b):
     17 Dec 2026 (rooms/arch): Platform's hero plate (the stack that parted on scroll, --st-p) left the page; its first
     screen and §01 are one pinned three.js room whose camera the page's scroll moves. Platform's half holds the same two
     things of the new scene, at 960 x 900, 1440 x 900 and 390 x 844 (touch), each with motion and reduced: the scene
-    follows the page's own scroll (window.scrollTo to station 3 takes the room to station 3 with layer 02 open and its
+    follows the page's own scroll (window.scrollTo to station 3 takes the room to station 3 with layer 03 open and its
     words shown, back to the top returns it to 0, the stage stuck at the top) and reduced motion turns the travel off
     (the stage and the words still follow, the room draws one still a station and nothing at rest). Where the room does
     not run (a software renderer such as CI's SwiftShader: .is-off) the first screen is its still: the poster loaded,
@@ -4487,11 +5089,12 @@ async def scroll_scenes(b):
         for reduced in rms:
             tag = f"platform.html@{w}x{h}{' reduced' if reduced else ''}"
             ctx, pg = await open_page(b, "platform.html", w, h, dpr=dpr, touch=touch, reduced=reduced)
-            await until(pg, ROOM_SETTLED, 15000); await pg.wait_for_timeout(900)
+            assert await until(pg, ROOM_SETTLED, patience(20000)), (tag, "room neither drew nor stood down")
+            await pg.wait_for_timeout(900)
             r0 = await pg.evaluate(ARCH_ROOM)
             if not r0: bad.append(f"{tag}: no room on the first screen ([data-room-arch])"); await ctx.close(); continue
             if not r0["poster"]: bad.append(f"{tag}: the first screen's still (the room's poster) did not load")
-            if r0["off"]:
+            if not room_ran(tag, not r0["off"], "that the room follows the page's scroll"):
                 # no room on this renderer: the still and the words, nothing pinned, nothing following the scroll
                 await pg.evaluate("window.scrollTo({top: Math.ceil(innerHeight * .3) + 2, behavior: 'instant'})"); await pg.wait_for_timeout(500)
                 r1 = await pg.evaluate(ARCH_ROOM); await ctx.close()
@@ -4501,11 +5104,14 @@ async def scroll_scenes(b):
                 notes.append(f"room {w}{' reduced' if reduced else ''}: off on this renderer, the still")
                 continue
             r1 = await room_to(pg, r0, 3)
+            if reduced:
+                await wait_frames(pg, f"{tag} at station 3")
+                r1 = await pg.evaluate(ARCH_ROOM)
             f1 = r1["frames"]; await pg.wait_for_timeout(600); r1b = await pg.evaluate(ARCH_ROOM)
             r2 = await room_to(pg, r0, 0)
             await ctx.close()
             if r1["pos"] != "sticky" or abs(r1["stTop"]) > 1: bad.append(f"{tag}: at station 3 the stage is {r1['pos']} at {r1['stTop']:.0f} px (stuck at the top)")
-            if r1["open"] != [1] or not r1["panel"]: bad.append(f"{tag}: at station 3 (layer 02's floor) the explorer has {r1['open']} open, panel shown {r1['panel']} (layer 02, its words shown)")
+            if r1["open"] != [2] or not r1["panel"]: bad.append(f"{tag}: at station 3 (layer 03's floor) the explorer has {r1['open']} open, panel shown {r1['panel']} (layer 03, its words shown)")
             if reduced:
                 if not r1["calm"]: bad.append(f"{tag}: the room does not know reduced motion")
                 if r1["frames"] - r0["frames"] > 3: bad.append(f"{tag}: {r1['frames'] - r0['frames']} frames drawn from the first screen to station 3 under reduced motion (one still a station: no travel)")
@@ -4573,7 +5179,8 @@ async def scroll_scenes(b):
             if covered[0] <= covered[-1]: bad.append(f"{tag}: nothing drained between the first row entering and the last row risen ({covered})")
             notes.append(f"cost {path.split('.')[0]} {w}: {a['rows'][0]['cp']:.2f} -> {min(r['cp'] for r in z['rows']):.2f}, covered units {covered[0]} -> {covered[-1]} in {len(set(covered))} steps")
     assert not bad, "scroll_scenes:\n  " + "\n  ".join(bad[:24])
-    print(f"scroll_scenes: Platform's room follows the page's scroll and the cost index (Proof §02, Home §03) empties as it rises, unit by unit, never blended; reduced motion keeps them still ({'; '.join(notes)})")
+    did = "Platform's room follows the page's scroll" if any(x.startswith("room") and "off on" not in x for x in notes) else "Platform's still stands where its room does not run"
+    print(f"scroll_scenes: {did} and the cost index (Proof §02, Home §03) empties as it rises, unit by unit, never blended; reduced motion keeps them still ({'; '.join(notes)})")
 
 
 # ---- hc26r (system): SYS-1, one scroll-scene primitive (site.css v2:scenes, site.js); SYS-2, the drawing travels
@@ -4752,7 +5359,7 @@ async def scenes(b):
                     while want is not None and y > 0 and abs(r["p"] - want) > 0.01 and waited < 4000 * max(1.0, MODE["throttle"]):
                         await pg.wait_for_timeout(150); waited += 150
                         r = (await pg.evaluate(REAL_SCENES))[k]
-                    if s0.get("hall"):
+                    if s0.get("hall") or (s0.get("room") and name == "evidence"):   # Proof's room too, since 22 Dec: two parts are never on screen together
                         # 17 Dec 2026 (integrate, the rooms): Platform's room hands its words over as the Home's hall does
                         # (world.js's own `show`: they dim and rise with the room's travel; on its own branch this check had
                         # not been run with --gpu, and under software GL the room stands down to its still). The hall's rule
@@ -4812,12 +5419,19 @@ async def vt_fig(b):
         src = await pg.evaluate("(() => { const a = document.querySelector('a.research-card[href*=\"01-compounding\"]'); return a ? { src: !!a.querySelector('.vt-src') || a.matches('.vt-src') } : null; })()")
         if not src: bad.append("index.html: no §06 card for note 01"); await ctx.close(); continue
         if not src["src"] and not reduced: bad.append("index.html §06 card 01: no .vt-src on its mark (home's marker, SYS-2)")
-        await pg.evaluate("document.querySelector('a.research-card[href*=\"01-compounding\"]').scrollIntoView({block: 'center', behavior: 'instant'})"); await pg.wait_for_timeout(1200)
+        # 18 Dec 2026: the room's frame count was first read a fixed 1.2 s after the scroll, on the word that the room had
+        # heard by then that it is off screen (the wait that failed lc_hero_once on CI at 0.8 s). It is read at the notice
+        # itself now (ROOM_LEFT), and from there through the 1.2 s, the screenshot and 0.3 s more not one frame may be drawn.
+        CARD = "a.research-card[href*=\"01-compounding\"]"
+        if live: frames = await pg.evaluate(ROOM_LEFT, ["#world", "__nw", 8000, CARD])
+        else: await pg.evaluate(f"document.querySelector('{CARD}').scrollIntoView({{block: 'center', behavior: 'instant'}})")
+        await pg.wait_for_timeout(1200)
         card = pg.locator("#research[data-n='06'] a.research-card[href*='01-compounding']")
         await expect(card).to_be_in_viewport(ratio=1)
         if live:
             assert await pg.evaluate("document.querySelector('#world').getBoundingClientRect().bottom <= 0")
-            frames = await pg.evaluate("__nw.frames")
+            assert frames >= 0, "8 s after the scroll to Research no IntersectionObserver has been told that Home's room is off screen"
+            assert await pg.evaluate("__nw.frames") == frames, ("Home kept drawing behind Research after it was told that it is off screen", frames, await pg.evaluate("__nw.frames"))
             await pg.screenshot(path=str(OUT / f"home-research-{'calm' if reduced else 'live'}.png"))
             await pg.wait_for_timeout(300)
             assert await pg.evaluate("__nw.frames") == frames, "Home kept drawing behind Research"
@@ -4855,7 +5469,8 @@ async def vt_fig(b):
 
 # ---- hc30r (system; RETHINK-hc30 SYS-2, under EVOLVE's "Owner, 8 Nov" motion conditions): the page turn is the boundary.
 # The recorder runs in the page you reach (pagereveal) and reads, frame by frame, the transition's pseudo-elements and the
-# first band's own animations; JUMP_REC does the same for an in-page jump (a same-document transition)
+# first band's own animations, and at the turn's ready (before any task after its first frame) the window's animation
+# (`first`); JUMP_REC does the same for an in-page jump (a same-document transition)
 TURN_REC = r"""(() => { const ids = new WeakMap(); let nid = 0; const idOf = a => { if (!ids.has(a)) ids.set(a, ++nid); return ids.get(a); };
   const rec = (R, vt) => { const root = document.documentElement, cs = n => getComputedStyle(root, n);
   const f = () => { const an = document.getAnimations().filter(a => a.effect && /^::view-transition/.test(a.effect.pseudoElement || ''));
@@ -4875,7 +5490,8 @@ TURN_REC = r"""(() => { const ids = new WeakMap(); let nid = 0; const idOf = a =
     if (an.length || (R.k = (R.k || 0) + 1) < 4) requestAnimationFrame(f); else R.done = true; };
   requestAnimationFrame(f); };
   window.__turnRec = () => { const R = window.__turn = { vt: true, f: [], types: [], names: [], H: innerHeight }; rec(R, null); };
-  addEventListener('pagereveal', e => { const R = window.__turn = { vt: !!e.viewTransition, f: [], types: [], names: [], H: innerHeight }; if (e.viewTransition) rec(R, e.viewTransition); else R.done = true; }); })()"""
+  const first = (R, vt) => { R.first = null; vt.ready.then(() => { const g = document.getAnimations().find(a => a.effect && a.effect.pseudoElement === '::view-transition-image-pair(root)'); R.first = g ? g.animationName : ''; }, () => { }); };
+  addEventListener('pagereveal', e => { const R = window.__turn = { vt: !!e.viewTransition, f: [], types: [], names: [], H: innerHeight }; if (e.viewTransition) { first(R, e.viewTransition); rec(R, e.viewTransition); } else R.done = true; }); })()"""
 GREENS = ("rgb(79, 203, 147)", "rgb(30, 122, 90)")
 
 
@@ -4905,6 +5521,7 @@ def turn_issues(tag, r, *, back=False, jump=""):
     down = back or jump == "up"
     want = "vt-hold" if down else "vt-edge"
     if any(x["g"] != want for x in f if x["g"]): bad.append(f"{tag}: the window's animation is {sorted({x['g'] for x in f if x['g']})} ({want}: the rule runs {'down from the bar' if down else 'up from the foot'})")
+    if "first" in r and r["first"] != want: bad.append(f"{tag}: the turn's first frame runs {r['first']!r} ({want}): it must start the right way, not be put right a frame later")
     ty = [x["ty"] for x in f if x["p"] is not None and 0.02 < x["p"] < 0.98]
     if ty and not all((v < 0) if down else (v > 0) for v in ty): bad.append(f"{tag}: the window sits at {ty[:4]} px mid-turn ({'above' if down else 'below'} its place expected)")
     if ty and any(abs(v) > H + 2 for v in ty): bad.append(f"{tag}: the window is further than one screen from its place ({ty[:4]})")
@@ -4924,7 +5541,8 @@ async def page_turn(b):
     which waits for the turn; third sitting: an entrance a script starts during the turn, as figure.js's swap of
     Company's still for its canvas, is finished in the frame it is first seen, so "still running" reads: the same
     animation live in two successive frames. The recorder's frame callback runs before the page's and saw such a swap
-    once, in the run where the script booted after the midpoint). Back turns the other way (type `back`, the rule down from the bar). A hero drawing that
+    once, in the run where the script booted after the midpoint). Back turns the other way (type `back`, the rule down from the bar) from its first frame, read at the turn's
+    ready, also when site.js is held until that frame has been read (as a slow phone does at random). A hero drawing that
     nothing travels to keeps no name of its own (Platform -> Lifecycles: no `fig` in the turn). A click on the bar during
     a turn lands. An in-page jump (Platform, the chapter list's last row, then Back to top) takes the same rule, up for
     down and down for up. Leaving Home at the top, the first screen is whole in the snapshot: the root has
@@ -4953,6 +5571,32 @@ async def page_turn(b):
     r = await pg.evaluate("window.__turn")
     bad += turn_issues("platform -> Back to evidence at 1440", r, back=True)
     if r and "back" not in (r.get("types") or []): bad.append(f"platform -> Back to evidence at 1440: the turn's types are {r.get('types')} ('back' expected)")
+    # Back again with site.js held until the turn's first frame has been read: what a slow main thread or a slow network
+    # does at random (the first frame comes before the page's own scripts have run), made certain. turn.js alone, the
+    # one render-blocking script, must turn the page the right way from the first frame.
+    await pg.click(".nav-links a[href*='platform']"); await pg.wait_for_url("**/platform*"); await until(pg, "!!(window.__turn && window.__turn.done)", 6000, 20); await pg.wait_for_timeout(400)
+    held = []
+    async def hold(route):
+        t0, first = time.monotonic(), None
+        try:
+            while time.monotonic() - t0 < patience(10000) / 1000:
+                try:
+                    first = await pg.evaluate("/evidence/.test(location.pathname) && window.__turn && window.__turn.first")
+                    if first: break
+                except _PlaywrightError:  # the old document may still be giving way to the new one
+                    if pg.is_closed(): break
+                await asyncio.sleep(0.02)
+        finally:
+            held.append((first, round(time.monotonic() - t0, 2)))
+            await route.continue_()
+    await pg.route("**/assets/js/site.js", hold)
+    await pg.go_back(wait_until="commit"); await pg.wait_for_url("**/evidence*"); await until(pg, "!!(window.__turn && window.__turn.done)", patience(12000), 20)
+    r = await pg.evaluate("window.__turn"); await pg.unroute("**/assets/js/site.js", hold)
+    bad += turn_issues("platform -> Back to evidence at 1440, site.js late", r, back=True)
+    if not held: bad.append("platform -> Back to evidence at 1440, site.js late: site.js was not requested (served from a cache?), so it was not held")
+    for first, seconds in held:
+        if not first: bad.append(f"platform -> Back to evidence at 1440: no first animation observed before releasing site.js after {seconds} s")
+        else: notes.append(f"Back with site.js held {seconds} s: first frame {first}")
     # a hero drawing nothing travels to keeps no name; a click during the turn lands
     await pg.goto(f"{BASE}/platform.html", wait_until="load"); await until(pg, LOADED, 15000); await pg.wait_for_timeout(600)
     await pg.click(".nav-links a[href*='lifecycles']"); await pg.wait_for_url("**/lifecycles*"); await until(pg, "!!(window.__turn && window.__turn.f.length)", 6000, 5)
@@ -5001,9 +5645,9 @@ async def page_turn(b):
                 assert await until(pg, f"__nw.frames > {frames}"), "Home stopped before the live departure"
         await pg.evaluate("""addEventListener('pageswap', () => {
           const hero = """ + HERO + """;
-          const visible = selector => {
+          const visible = (selector, least = 120) => {
             const el = document.querySelector(selector);
-            if (!el || el.getBoundingClientRect().width < 120) return false;
+            if (!el || el.getBoundingClientRect().width < least) return false;
             let o = 1;
             for (let e = el; e; e = e.parentElement) {
               const c = getComputedStyle(e);
@@ -5012,7 +5656,7 @@ async def page_turn(b):
             }
             return o >= .99;
           };
-          sessionStorage.setItem('__mark', JSON.stringify({hero, film: visible('.hero .hv-media img'),
+          sessionStorage.setItem('__mark', JSON.stringify({hero, film: visible('.hero .hv-media img', 80),
             canvas: visible('.is-live.is-on .nw-cv'), poster: visible('.is-off .nw-poster'),
             name: getComputedStyle(document.documentElement).viewTransitionName }));
         })""")
@@ -5112,8 +5756,8 @@ async def stack_scene(b):
     at no station is a text of the first screen or the explorer half shown (opacity between 0 and 1; was: no HTML text
     fades at .2, .5, the hold, .9); stations 1, 3, 6 and 9 show at most four type sizes (was: at .3, the hold, .9); the
     explorer has no card frame (was: at 1). The ways in: "Take the stack apart" and the address #architecture land on the
-    index (station 1; was: the travel's end); pressing a layer in the index takes the page to that layer's floor with it
-    open, and pressing the boundary row to station 6; Tab from the hero's link reaches the explorer with the room at the
+    first layer (station 1); pressing a layer in the index takes the page to that layer's floor with it
+    open, and pressing the boundary row to station 5; Tab from the hero's link reaches the explorer with the room at the
     index or beyond; Shift+Tab back into the hero returns to station 0. Under reduced motion the stage pins and the words
     follow (was: nothing pins; the room's calm version is one still a station, which scroll_scenes holds).
     Where the room does not run (a software renderer such as CI's SwiftShader, no WebGL: .is-off), at 1440 x 900 and at
@@ -5127,7 +5771,7 @@ async def stack_scene(b):
     if not r0: await ctx.close(); assert False, "stack_scene: no room on platform.html ([data-room-arch])"
     if not r0["poster"]: bad.append("platform.html@1440: the first screen's still (the room's poster) did not load")
     if r0["rows"] != 8: bad.append(f"platform.html@1440: the explorer has {r0['rows']} layer rows (8)")
-    if r0["off"]:
+    if not room_ran("platform.html@1440x900", not r0["off"], "the pinned travel through the ten stations"):
         await ctx.close()
         for w, h in ((1440, 900), (999, 900)):
             ctx, pg = await open_page(b, "platform.html", w, h)
@@ -5146,9 +5790,9 @@ async def stack_scene(b):
         assert not bad, "stack_scene:\n  " + "\n  ".join(bad[:24])
         print("stack_scene: on this renderer Platform's room stands down (.is-off): nothing pins, the first screen is its still, §01 follows in order with its eight layers, #architecture lands on it (the room itself is judged with --gpu)")
         return
-    LAYER = {2: 0, 3: 1, 4: 2, 5: 3, 7: 4, 8: 5, 9: 6, 10: 7}
+    LAYER = {1: 0, 2: 1, 3: 2, 4: 3, 6: 4, 7: 5, 8: 6, 9: 7}
     seen = []
-    for st in range(0, 11):
+    for st in range(0, 10):
         r = await room_to(pg, r0, st); tag = f"platform.html@1440 at station {st}"
         seen.append(round(r["s"], 2))
         if r["pos"] != "sticky" or abs(r["stTop"]) > 1: bad.append(f"{tag}: the stage is {r['pos']} at {r['stTop']:.0f} px (stuck at the top)")
@@ -5157,13 +5801,12 @@ async def stack_scene(b):
         if st == 0:
             if not (r["h1"][1] > 0 and r["h1"][0] < r["H"]) or not r["hitLink"]: bad.append(f"{tag}: the H1 {[round(x) for x in r['h1']]} or its link (hit {r['hitLink']}) is not on the first screen")
             if r["hitRows"] or r["open"]: bad.append(f"{tag}: {r['hitRows']} explorer row(s) can be hit, open {r['open']} (none on the first screen)")
-        elif st == 1:
-            if r["hitRows"] != 8 or r["open"] or r["at"]: bad.append(f"{tag}: the index shows {r['hitRows']} of 8 rows, open {r['open']}, boundary marked {r['at']} (eight rows, none open)")
-        elif st == 6:
+        elif st == 5:
             if not r["at"] or r["open"]: bad.append(f"{tag}: the boundary row marked {r['at']}, open {r['open']} (marked, no layer open)")
         else:
             if r["open"] != [LAYER[st]] or not r["panel"]: bad.append(f"{tag}: open {r['open']}, its words shown {r['panel']} (layer {LAYER[st] + 1:02d} alone, with its words)")
-        if st in (1, 3, 6, 9):
+        if st and r["hitRows"] != 8: bad.append(f"{tag}: the index shows {r['hitRows']} of its 8 rows (whole at every stop)")
+        if st in (1, 3, 5, 8):
             sz = await pg.evaluate(TYPE_SIZES)
             if len(sz) > 4: bad.append(f"{tag}: {len(sz)} type sizes on the screen ({ {k: v[:2] for k, v in sz.items()} })")
             notes.append(f"{st}: sizes {sorted(float(k) for k in sz)}")
@@ -5176,14 +5819,14 @@ async def stack_scene(b):
     await pg.evaluate("window.scrollTo({top: 0, behavior: 'instant'})"); await pg.wait_for_timeout(1200)
     await pg.click("[data-room-arch] .ra-first a[href='#architecture']", timeout=15000); await pg.wait_for_timeout(2600)
     r = await pg.evaluate(ARCH_ROOM)
-    if abs(r["s"] - 1) > 0.06 or r["hitRows"] != 8: bad.append(f"platform.html@1440: 'Take the stack apart' landed at station {r['s']:.2f} with {r['hitRows']} rows to hit (1: the index, eight rows)")
-    for k, st in ((6, 9), (1, 3)):
+    if abs(r["s"] - 1) > 0.06 or r["hitRows"] != 8: bad.append(f"platform.html@1440: 'Take the stack apart' landed at station {r['s']:.2f} with {r['hitRows']} rows to hit (1: layer 01, the index's eight rows)")
+    for k, st in ((6, 8), (1, 2)):
         await pg.click(f"#arch0-b{k + 1}", timeout=15000); await pg.wait_for_timeout(3200)
         r = await pg.evaluate(ARCH_ROOM)
         if abs(r["s"] - st) > 0.06 or r["open"] != [k]: bad.append(f"platform.html@1440: pressing layer {k + 1:02d} in the index: the room at station {r['s']:.2f}, open {r['open']} (station {st}, that layer open)")
     await pg.click("#architecture .arch-bound", timeout=15000); await pg.wait_for_timeout(3200)
     r = await pg.evaluate(ARCH_ROOM)
-    if abs(r["s"] - 6) > 0.06 or not r["at"]: bad.append(f"platform.html@1440: pressing the boundary row: the room at station {r['s']:.2f}, marked {r['at']} (station 6)")
+    if abs(r["s"] - 5) > 0.06 or not r["at"]: bad.append(f"platform.html@1440: pressing the boundary row: the room at station {r['s']:.2f}, marked {r['at']} (station 5)")
     await pg.evaluate("window.scrollTo({top: 0, behavior: 'instant'})"); await pg.wait_for_timeout(1200)
     await pg.focus("[data-room-arch] .ra-first a[href='#architecture']")
     for _ in range(14):
@@ -5206,9 +5849,9 @@ async def stack_scene(b):
     await ctx.close()
     ctx, pg = await open_page(b, "platform.html", 1440, 900, reduced=True)
     await until(pg, ROOM_SETTLED, 15000); await pg.wait_for_timeout(900)
-    r0 = await pg.evaluate(ARCH_ROOM); r = await room_to(pg, r0, 8)
+    r0 = await pg.evaluate(ARCH_ROOM); r = await room_to(pg, r0, 7)
     await ctx.close()
-    if r["pos"] != "sticky" or r["open"] != [5] or not r["panel"] or r["part"]: bad.append(f"platform.html@1440 reduced motion at station 8: the stage {r['pos']}, open {r['open']}, words shown {r['panel']}, half shown {r['part'][:2]} (pinned, layer 06 open with its words, nothing half shown)")
+    if r["pos"] != "sticky" or r["open"] != [5] or not r["panel"] or r["part"]: bad.append(f"platform.html@1440 reduced motion at station 7: the stage {r['pos']}, open {r['open']}, words shown {r['panel']}, half shown {r['part'][:2]} (pinned, layer 06 open with its words, nothing half shown)")
     assert not bad, "stack_scene:\n  " + "\n  ".join(bad[:24])
     print(f"stack_scene: Platform's room is one pinned travel the explorer follows: every station at rest whole, at most four type sizes, links, the address, the index and Tab land where they point, Shift+Tab at the start ({'; '.join(notes)})")
 
@@ -5302,6 +5945,31 @@ LR_LEFT = """(ms) => new Promise((res) => { const io = new IntersectionObserver(
   scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' }); })"""
 
 
+# Lifecycles at its introduction: the bar, the foot, and every block of the introduction that is not whole between them
+LC_INTRO = """() => { const q = s => document.querySelector(s), nav = q('.nav').getBoundingClientRect().bottom, foot = q('.lr-foot').getBoundingClientRect().top, i = q('.lr-intro');
+  const box = e => { const n = document.createRange(); n.selectNodeContents(e); const r = n.getBoundingClientRect(); return [Math.round(r.top), Math.round(r.bottom), Math.round(r.right)]; };
+  return { off: q('.lr').classList.contains('is-off'), shown: +getComputedStyle(i).opacity, nav: Math.round(nav), foot: Math.round(foot),
+    out: [['heading', 'h2'], ['line', '.ch-line'], ['basket drawing', '.lc-mech'], ['six gates', '.lr-map']].map(([n, s]) => [n, ...box(i.querySelector(s))]).filter(([, t, b, r]) => t < nav || b > foot || r > innerWidth) }; }"""
+
+
+async def lc_intro(b, bad):
+    """22 Dec 2026: the introduction of Lifecycle 01 stands whole between the bar and the foot wherever the stage
+    is pinned. It was centred in the whole stage: its heading ran under the bar at 1024 x 600, on every laptop window under
+    about 730 px high, and on phones under about 600."""
+    said = []
+    async def one(w, h):
+        ctx, pg = await open_page(b, "lifecycles.html", w, h, touch=w < 500, reduced=True)
+        await until(pg, "document.querySelector('.lr').matches('.is-off, .is-on')", patience(20000))
+        await pg.evaluate("(() => { const r = document.querySelector('[data-room]'); if (!r.matches('.is-off')) scrollTo({ top: r.offsetTop + (r.offsetHeight - innerHeight) / 9, behavior: 'instant' }); })()")
+        await until(pg, f"(() => {{ const g = ({LC_INTRO})(); return g.off || g.shown > .98; }})()", patience(5000))
+        g = await pg.evaluate(LC_INTRO); await ctx.close()
+        if not g["off"] and (g["out"] or g["shown"] < .98): bad.append(f"lifecycles.html@{w}x{h}: at the introduction these are not whole between the bar ({g['nav']}) and the foot ({g['foot']}), as [name, top, bottom, right]: {g['out']} (shown {g['shown']})")
+        said.append(f"{w}x{h}{' ordinary' if g['off'] else ''}")
+    for w, h in ((1024, 600), (1024, 680), (1280, 580), (1280, 680), (1440, 720), (1536, 730), (1920, 700), (320, 568), (375, 553), (390, 600), (430, 640)):
+        await gathered(bad, f"lifecycles.html@{w}x{h}", lambda: one(w, h))
+    print("lc_intro: whole between the bar and the foot at", ", ".join(said))
+
+
 @check
 async def lc_hero_once(b):
     """hc26r (integrate, standing in for tests; platform's optional request, RETHINK-hc26 PLAT-2): Lifecycles' hero ring
@@ -5327,19 +5995,24 @@ async def lc_hero_once(b):
     bad, notes = [], []
     lim = lambda ms: int(ms * max(1.0, MODE["throttle"]))
     H1 = "Every lifecycle, secured from signal to record."
+    await lc_intro(b, bad)
     ctx, pg = await open_page(b, "lifecycles.html", 1440, 900)
     if not await until(pg, LR_SETTLED, lim(20000), 100): bad.append(f"1440: 20 s after load the room is neither live nor stood down ({await pg.evaluate(LR_STATE)})")
     s = await pg.evaluate(LR_STATE)
     if s["h1"] != H1: bad.append(f"1440: the headline reads {s['h1']!r}")
     if s["live"] and s["off"]: bad.append(f"1440: the room is live and off at once ({s['cls']})")
     if s["off"]:
+        room_ran("lifecycles.html@1440x900", False, "the six gates in order, the pause control, no frame off screen")
         if not s["poster"]: bad.append("1440: the room stood down and its poster is not shown")
         if len(s["beats"]) != 7: bad.append(f"1440: the room stood down and its list shows {s['beats']}")
         notes.append("the room stood down on this renderer (the ordinary section, poster shown)")
     elif s["live"]:
         soft = s["calm"]   # the room has judged its renderer too slow for travel: one still per station
         if soft and MODE["gl"] == "gpu": bad.append(f"1440: on a GPU the room stands calm without reduced motion ({s['cls']})")
-        if soft: await until(pg, LR_READY, lim(20000), 100); await pg.wait_for_timeout(lim(1200))   # at rest: every part of the room is in (a texture or a font that arrives late asks for one more frame)
+        if soft:
+            assert await until(pg, LR_READY, patience(20000)), "Lifecycles at 1440: calm room assets did not settle"
+            await pg.wait_for_timeout(lim(1200))
+            await wait_frames(pg, "Lifecycles at 1440, calm room")
         f0 = (await pg.evaluate(LR_STATE))["frames"]; await pg.wait_for_timeout(lim(1500)); f1 = (await pg.evaluate(LR_STATE))["frames"]
         if soft:
             if f1 != f0 or s["motion"] is not None: bad.append(f"1440: the calm room drew {f1 - f0} frame(s) in 1.5 s at rest and its motion control reads {s['motion']!r} (want none of either)")
@@ -5348,7 +6021,7 @@ async def lc_hero_once(b):
             if s["motion"] != "Pause motion": bad.append(f"1440: the motion control reads {s['motion']!r} (want 'Pause motion')")
         await pg.evaluate("(() => { const r = document.querySelector('[data-room]'); scrollTo({ top: r.offsetTop + (r.offsetHeight - innerHeight) * 2 / 9, behavior: 'instant' }); })()")
         await until(pg, "document.querySelector('[data-room]').classList.contains('in-story')", lim(4000), 50)
-        seen = []
+        seen, orders = [], []
         for k in range(6):
             await pg.click(f".lr-rail > li:nth-child({k + 1}) button", timeout=lim(8000))
             want = f"(() => {{ const s = {LR_STATE}; return s.rail === {k} && s.beats.length === 1 && s.beats[0] === '{GATES[k]}'; }})()"
@@ -5358,9 +6031,16 @@ async def lc_hero_once(b):
             # round 2 (one story per frame): the lit gate in the picture and the label on the action name the same gate as the
             # rail and the words; every other gate's lamp and sign stand dark until the reader is handed over to it
             await until(pg, f"(() => window.__lr.lit[{k}] > 0.9 && window.__lr.lit.every((v, i) => i === {k} || v < 0.2))()", lim(3000), 50)   # the lamps follow within a breath
-            one = await pg.evaluate("(() => { const t = document.querySelector('.lr-tag'); return { lit: window.__lr.lit, tag: t && +t.style.opacity > 0.5 ? t.lastElementChild.textContent.trim() : '' }; })()")
+            await until(pg, "+document.querySelector('.lr-tag').style.opacity > 0.5", lim(3000), 50)   # the label comes with the picture (in the calm room after its crossfade)
+            one = await pg.evaluate("(() => { const t = document.querySelector('.lr-tag'); return { lit: window.__lr.lit, tag: t && +t.style.opacity > 0.5 ? t.dataset.gate : '', order: t && +t.style.opacity > 0.5 ? [...t.children].slice(0, 2).map(e => e.textContent.trim()).join(' ') : '' }; })()")
+            orders.append(one["order"])
             if not (one["lit"][k] > 0.9 and all(v < 0.2 for i, v in enumerate(one["lit"]) if i != k)): bad.append(f"1440: gate {k + 1:02d} on the rail: the gates' lamps stand at {[round(v, 2) for v in one['lit']]} (want this gate lit and the others dark)")
             if one["tag"] and one["tag"].lower() != f"{k + 1:02d} {GATES[k]}".lower(): bad.append(f"1440: gate {k + 1:02d} on the rail: the label on the action reads {one['tag']!r}")
+        # 22 Dec 2026 (quality round): the label had read CREATE at Signal and REDEEM from Predict on. One order is followed:
+        # one number and one direction, on the label at every gate; and the way to the simulation is on the screen all along
+        if orders != ["P-47524 Create"] * 6: bad.append(f"1440: the order followed is not one and the same at the six gates: {orders}")
+        skip = await pg.evaluate("(() => { const a = document.querySelector('.lr-skip'), r = a.getBoundingClientRect(), e = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return [a.getAttribute('href'), !!e && a.contains(e)]; })()")
+        if skip != ["#desk", True]: bad.append(f"1440: at the last gate the way to the simulation is not in reach ({skip})")
         paused = "-"
         if not soft:
             await until(pg, "(() => Math.abs(window.__lr.s - 8) < 0.002)()", lim(8000), 50)   # at rest: the camera has arrived at the last gate (the reader's own scroll moves the picture, paused or not)
@@ -5385,12 +6065,15 @@ async def lc_hero_once(b):
     await until(pg, LR_SETTLED, lim(20000), 100)
     s = await pg.evaluate(LR_STATE)
     if s["live"]:
-        await until(pg, LR_READY, lim(20000), 100); await pg.wait_for_timeout(lim(2500))
+        assert await until(pg, LR_READY, patience(20000)), "Lifecycles at 1440: reduced-motion room assets did not settle"
+        await pg.wait_for_timeout(lim(2500))
+        await wait_frames(pg, "Lifecycles at 1440, reduced motion")
         r0 = await pg.evaluate(LR_STATE); await pg.wait_for_timeout(3000); r1 = await pg.evaluate(LR_STATE)
         if not r0["calm"] or r0["motion"] is not None: bad.append(f"1440 reduced motion: the room is {r0['cls']!r} with the motion control {r0['motion']!r} (want .is-calm and no control)")
         if r1["frames"] != r0["frames"]: bad.append(f"1440 reduced motion: {r1['frames'] - r0['frames']} frame(s) were drawn in 3 s at rest")
         notes.append("reduced motion: still")
     elif not s["off"] or not s["poster"]: bad.append(f"1440 reduced motion: the room is neither live nor stood down over its poster ({s})")
+    else: room_ran("lifecycles.html@1440x900 reduced", False, "that the room draws nothing at rest")
     await ctx.close()
     # without WebGL the room stands down whole: the ordinary section over its poster, every item of its list shown, no
     # empty canvas, no motion control, no page error (the principle of no_webgl: a page that cannot draw shows a complete picture)
@@ -5411,7 +6094,8 @@ async def lc_hero_once(b):
     if not s["poster"] or s["h1"] != H1 or [x for x in s["beats"] if x in GATES] != GATES: bad.append(f"1440 no JavaScript: poster {s['poster']}, headline {s['h1']!r}, gates shown {s['beats']}")
     await ctx.close()
     assert not bad, "lc_hero_once:\n  " + "\n  ".join(bad)
-    print(f"lc_hero_once: Lifecycles' room runs by itself and shows the gates 01 -> 06 in order; the visitor can stop it; still under reduced motion; its poster and words without JS ({'; '.join(notes)})")
+    did = "Lifecycles' room runs by itself and shows the gates 01 -> 06 in order; the visitor can stop it; still under reduced motion" if any(x.startswith("live") for x in notes) else "Lifecycles' ordinary section stands over its poster where the room does not run"
+    print(f"lc_hero_once: {did}; its poster and words without JS ({'; '.join(notes)})")
 
 
 LAB_COPY = r"""(() => { const l = document.querySelector('[data-swarm-live]'), st = l && l.querySelector('[data-sw-stage]'), cv = l && l.querySelector('[data-sw-stage] canvas, canvas'); if (!st) return null;
@@ -5425,9 +6109,12 @@ LAB_COPY = r"""(() => { const l = document.querySelector('[data-swarm-live]'), s
   const onScreen = e => { const b = e.getBoundingClientRect(); return !!b.width && b.bottom > 0 && b.top < innerHeight; };
   const whole = e => { for (let x = e; x; x = x.parentElement) { const cs = getComputedStyle(x); if (+cs.opacity < .99 || cs.visibility === 'hidden') return false; } return true; };
   const shown = Math.max(0, Math.min(r.bottom, innerHeight) - Math.max(r.top, 0)) / Math.max(1, Math.min(r.height, innerHeight));
-  return { c: (r.top + r.bottom) / 2, top: r.top + scrollY, h: r.height, H: innerHeight, copy: l.dataset.swCopy === undefined ? null : l.dataset.swCopy, lit, shown,
+  return { c: (r.top + r.bottom) / 2, top: r.top + scrollY, h: r.height, H: innerHeight, copy: l.dataset.swCopy === undefined ? null : l.dataset.swCopy, lit, shown, q: l.dataset.swQuality === undefined ? null : l.dataset.swQuality,
            il: il.length, ilOn: il.some(onScreen), ilOk: il.some(e => onScreen(e) && whole(e)), ilHead: il.filter(e => e.closest('.sw-head')).length,
            ilText: il.length ? il[0].textContent.replace(/\s+/g, ' ').trim() : '' }; })()"""
+
+
+LAB_QUALITY = "(() => { const l = document.querySelector('[data-swarm-live]'); return l ? l.dataset.swQuality || '' : ''; })()"
 
 
 async def scroll_frames(pg, y0, y1, steps=40):
@@ -5478,12 +6165,36 @@ async def lab_copy(b):
         for _ in range(3):  # three times: the page above the lab may still settle by a few pixels
             g = await pg.evaluate(LAB_COPY); y = round(g["top"] - h + 0.2 * min(g["h"], h))
             await pg.evaluate(f"window.scrollTo({{top: {y}, behavior: 'instant'}})"); await pg.wait_for_timeout(450)
-        await until(pg, "!!document.querySelector('[data-swarm-live].sw-on')", 10000)
+        assert await until(pg, "!!document.querySelector('[data-swarm-live].sw-on')", patience(10000)), (tag, "lab did not start before the quality reading")
         await pg.wait_for_timeout(400)
-        return await pg.evaluate(LAB_COPY), y
-    for w, h, touch in ((1440, 900, False), (390, 844, True)):
+        # 19 Dec 2026. The lab's governor steps its drawing quality down where frames are slow (data-sw-quality; on a
+        # software renderer from 2 to 1 about three seconds after the lab starts, then to 0), and at quality 2 it draws
+        # two parts an agent: the field's half held 111 to 127 thousand lit pixels at 2 and 99 thousand at 1 and at 0.
+        # The reading taken here, 0.4 s after the start, fell before that step on some runs and after it on others, and
+        # "at rest no fewer than nine tenths of what it opened on" failed whenever it fell before (one run in three on
+        # the tree of 18 Dec, five in five under load). So the field is read once the governor has held its quality
+        # for 2.5 s (its steps are 1.5 s apart at the least; twenty seconds at most). The act does not begin meanwhile:
+        # the caller holds that next
+        q, since, end = await pg.evaluate(LAB_QUALITY), time.monotonic(), time.monotonic() + patience(20000) / 1000
+        while time.monotonic() < end:
+            await pg.wait_for_timeout(250)
+            q2 = await pg.evaluate(LAB_QUALITY)
+            if q2 != q: q, since = q2, time.monotonic()
+            if q and time.monotonic() - since >= 2.5:
+                sample = await pg.evaluate(LAB_COPY)
+                if sample["q"] == q: return sample, y
+                q, since = sample["q"], time.monotonic()
+        raise AssertionError(f"{tag}: drawing quality did not settle for 2.5 s (last reading {q!r})")
+
+    # The act runs only once. If the governor steps between the two readings, the wide visit is made again on a fresh page
+    # with every frame held over 25 ms: the governor then goes to its lowest quality before the first reading and stays
+    # there, so the second visit compares like with like. Its frame times are its own doing and are not judged.
+    HELD = "(() => { const f = () => { const t = performance.now(); while (performance.now() - t < 25); requestAnimationFrame(f); }; requestAnimationFrame(f); })()"
+    visits = [(1440, 900, False, 1), (390, 844, True, 1)]
+    while visits:
+        w, h, touch, attempt = visits.pop(0)
         tag = f"platform.html@{w}x{h}"
-        ctx, pg = await open_page(b, "platform.html", w, h, dpr=2 if touch else 1, touch=touch)
+        ctx, pg = await open_page(b, "platform.html", w, h, dpr=2 if touch else 1, touch=touch, init=HELD if attempt > 1 else None)
         r0, y_wait = await wait_at(pg, h)
         if not r0: bad.append(f"{tag}: no swarm lab"); await ctx.close(); continue
         if not await pg.evaluate("!!document.querySelector('[data-swarm-live].sw-on')"): bad.append(f"{tag}: the lab did not start with a fifth of its stage on screen")
@@ -5496,15 +6207,19 @@ async def lab_copy(b):
         await pg.evaluate(WATCH)
         y_mid = round(r0["top"] + r0["h"] / 2 - h / 2)
         fr = await scroll_frames(pg, y_wait, y_mid, steps=16)
-        done = await until(pg, copy + " === '1.00'", int(900 * max(1.0, MODE["throttle"])), 50)
+        # the act is on a clock, and the page can only say "1.00" in a frame. Under software GL a frame of the lab's field
+        # takes up to a second and more (the note below): there the limit is the clock's 1.5 s and the longest frame seen
+        # through the act (five seconds of it at most; a hang fails below). On a GPU it is 1.5 s, as before
+        late = 0 if MODE["gl"] == "gpu" else min(5000, max(fr) if fr else 0)
+        done = await until(pg, copy + " === '1.00'", int(900 * max(1.0, MODE["throttle"]) + late), 50)
         seq = [v for v in await pg.evaluate("window.__cp") if v >= 0]
-        if not done: bad.append(f"{tag}: data-sw-copy reads {await pg.evaluate(copy)!r} 1.5 s after the stage reached the middle of the screen (1.00)")
+        if not done: bad.append(f"{tag}: data-sw-copy reads {await pg.evaluate(copy)!r} {(1500 + late) / 1000:.1f} s after the stage reached the middle of the screen (1.00)")
         falls = [(round(seq[i - 1], 2), round(seq[i], 2)) for i in range(1, len(seq)) if seq[i] < seq[i - 1] - 0.001]
         if falls: bad.append(f"{tag}: data-sw-copy falls back during the act ({falls[:4]})")
         if not seq or seq[0] > 0.001 or len(set(seq)) < 4: bad.append(f"{tag}: the act was not seen running from 0 ({len(set(seq))} values, first {seq[:1]})")
         over = [round(x, 1) for x in fr if x > lim]
         if MODE["gl"] == "gpu":
-            if long_frames(fr, lim): bad.append(f"{tag}: {len(over)} of {len(fr)} frames over {lim:.0f} ms through the act ({over[:6]})")
+            if attempt == 1 and long_frames(fr, lim): bad.append(f"{tag}: {len(over)} of {len(fr)} frames over {lim:.0f} ms through the act ({over[:6]})")
         else:
             # as in scenes: the 33 ms rule is a real-GPU rule (--gpu). Under SwiftShader the CPU draws the lab's WebGL field
             # (CI run 42782516694: frames of 183 to 483 ms through the act; 283 ms here on 10 Nov), so only a hang fails.
@@ -5518,9 +6233,17 @@ async def lab_copy(b):
             if lit0 is None or r1["lit"] is None or lit0 < 0 or r1["lit"] < 0: bad.append(f"{tag}: the canvas could not be read ({lit0}, {r1['lit']})")
             else:
                 if lit0 < max(200, 0.6 * r1["lit"]): bad.append(f"{tag}: waiting, the field's half of the canvas holds {lit0} lit pixels against {r1['lit']} at rest (never an empty field: 60% at least)")
-                if r1["lit"] < 0.9 * lit0: bad.append(f"{tag}: at rest the field's half holds {r1['lit']} lit pixels, fewer than the {lit0} it opened on")
-                notes.append(f"lit {lit0} waiting, {r1['lit']} at rest")
-        if not r1["il"] or not r1["ilText"].startswith("Illustrative"): bad.append(f"{tag}: the lab names no caption that opens 'Illustrative' ({r1['il']} found: {r1['ilText'][:40]!r})")
+                if r1["lit"] < 200: bad.append(f"{tag}: at rest the field holds only {r1['lit']} lit pixels (at least 200 at any quality)")
+                notes.append(f"lit {lit0} waiting, {r1['lit']} at rest, quality {r0['q']} -> {r1['q']}")
+                if not r1["q"]: bad.append(f"{tag}: no drawing quality at rest")
+                elif r0["q"] == r1["q"]:
+                    if r1["lit"] < 0.9 * lit0: bad.append(f"{tag}: at rest the field holds {r1['lit']} lit pixels, fewer than nine tenths of {lit0} at quality {r1['q']}")
+                elif attempt == 1:
+                    visits.insert(0, (w, h, touch, attempt + 1))
+                else:
+                    bad.append(f"{tag}: drawing quality changed again ({r0['q']} -> {r1['q']}) with the frames held slow, so the nine tenths were not checked at one quality")
+        # 18 Dec 2026: the hedge is the whole stamp, "Schematic · Illustrative", then the lab's own caveat
+        if not r1["il"] or not r1["ilText"].startswith("Schematic · Illustrative"): bad.append(f"{tag}: the lab names no caption that opens 'Schematic · Illustrative' ({r1['il']} found: {r1['ilText'][:40]!r})")
         if r1["ilHead"]: bad.append(f"{tag}: a hedge stands in the lab's head ({r1['ilHead']}; one hedge, in the foot)")
         seen_cap = 0
         for where in ("the stage in the middle", "the caption at the screen's foot"):
@@ -5528,6 +6251,12 @@ async def lab_copy(b):
                 await pg.evaluate("(() => { const l = document.querySelector('[data-swarm-live]'), c = document.getElementById((l.getAttribute('aria-describedby') || '').split(/\\s+/)[0]) || l.querySelector('.figure-cap'); if (c) c.scrollIntoView({block: 'end', behavior: 'instant'}); })()")
                 await pg.wait_for_timeout(900)
             q = await pg.evaluate(LAB_COPY)
+            # a caption that has just come on screen is arriving (its reveal's fade): it is judged once that has had
+            # time to end (four seconds at most, more on a throttled machine), not at the instant it is first seen
+            waited = 0
+            while q["ilOn"] and not q["ilOk"] and waited < 4000 * max(1.0, MODE["throttle"]):
+                await pg.wait_for_timeout(200); waited += 200
+                q = await pg.evaluate(LAB_COPY)
             if q["ilOn"]:
                 seen_cap += 1
                 if not q["ilOk"]: bad.append(f"{tag} with {where}: the lab's 'Illustrative' is on screen but not whole (faded or hidden)")
@@ -5537,7 +6266,7 @@ async def lab_copy(b):
         await pg.evaluate(f"window.scrollTo({{top: {y_mid}, behavior: 'instant'}})"); await pg.wait_for_timeout(700)
         v = await pg.evaluate(copy)
         if v != "1.00": bad.append(f"{tag}: back at the lab after leaving, data-sw-copy reads {v!r} (1.00: the act runs once)")
-        if not touch:
+        if not touch and attempt == 1:
             for ctl in ("[data-sw-motion]", "[data-sw-halt]"):
                 await pg.close(); pg = await ctx.new_page(); await pg.goto(f"{BASE}/platform.html", wait_until="load"); await until(pg, HOME_ENGINES, 15000)
                 rw, _ = await wait_at(pg, h)
@@ -5722,7 +6451,10 @@ HERO = r"""(() => { const q = s => document.querySelector(s);
   return { vw: document.documentElement.clientWidth, vh: innerHeight, sw: document.documentElement.scrollWidth, nb: q('header.nav').getBoundingClientRect().bottom,
     h1: part('.hero h1'), text: h1 ? [...h1.querySelectorAll('.nb')].map(e => e.textContent.trim()).join(' ') : null,
     lines: h1 ? [...h1.querySelectorAll('.nb')].map(e => { const r = e.getBoundingClientRect(); return [Math.round(r.top + scrollY), Math.round(r.left), Math.round(r.right), e.getClientRects().length]; }) : [],
-    sub: part('.hero .hero-sub'), cta: part('.hero .hero-cta'), ctas: [...document.querySelectorAll('.hero .hero-cta a.btn')].map(a => [a.getAttribute('href'), a.classList.contains('btn--ghost'), a.textContent.trim().length > 0]),
+    copy: [...document.querySelectorAll('.hero h1 .nb, .hero .hero-sub, .hero .hero-live, .hero .hero-cta a.btn')].map(e => { const r = e.getBoundingClientRect(); return [r.left, r.top + scrollY, r.right, r.bottom + scrollY]; }),
+    says: ['.hero-sub', '.hero-live'].map(k => (q('.hero ' + k) || { textContent: '' }).textContent.replace(/\s+/g, ' ').trim()), proof: !!q('.hero .hero-live a[href="evidence.html"]'),
+    player: !!q('.hero-video.is-playing'), off: !!q('#world.is-off'), narrow: matchMedia('(max-width: 760px), (orientation: portrait) and (max-width: 1100px)').matches,
+    sub: part('.hero .hero-sub'), live: part('.hero .hero-live'), cta: part('.hero .hero-cta'), ctas: [...document.querySelectorAll('.hero .hero-cta a.btn')].map(a => [a.getAttribute('href'), a.classList.contains('btn--ghost'), a.textContent.trim().length > 0]),
     film: part('.hero figure.hero-video'), media: part('.hero a.hv-media[data-film]'), href: film && film.getAttribute('href'), label: (film && film.getAttribute('aria-label')) || '', img: img ? [img.complete, img.naturalWidth] : null,
     cap: part('.hero .hv-cap'), words: words && words.getAttribute('href'),
     stats: part('.hero .hero-stats'), figs: [...document.querySelectorAll('.hero .hero-stats > div')].map(d => [(d.querySelector('b') || {}).textContent || '', (d.querySelector('span') || {}).textContent || '']),
@@ -5736,12 +6468,17 @@ def hero_issues(tag, r, fold=True):
     """Home's first screen, whole and where it belongs: the headline in its three lines (each unbroken), its paragraph,
     two buttons (Request access, then the ghost one to Security Architecture), the film's still (a link to the film's
     own file, named, its picture loaded) with its caption and the film's words, and three figures; each part drawn at
-    opacity 1, inside the window's width and never under the bar; where the film stands beside the copy it never lies
-    over it. Figures sit below the copy and beside or below the film. Only the room has a canvas. With `fold`, all of it stands on the first screen
+    opacity 1, inside the window's width and never under the bar; the film never lies over a line of the headline, the
+    paragraph or a button. 21 Dec 2026: the paragraph says what is done (financial transactions) and what runs (ETF
+    creation and redemption, with the way to its sessions on Proof, named for what they are: ten documented
+    proof-of-concept sessions), the 90% carries "illustrative" in its own label; on
+    a phone with the room running the film stands beside the headline and its written words come with the player
+    (`phone` presses it). Figures sit below the copy and beside or below the film. Only the room has a canvas. With `fold`, all of it stands on the first screen
     (the figures end above the fold): the page says what it is before any scroll."""
     bad = []
-    for k in ("h1", "sub", "cta", "film", "media", "cap", "stats"):
+    for k in ("h1", "sub", "live", "cta", "film", "media", "cap", "stats"):
         p = r[k]
+        if k == "cap" and r["narrow"] and not r["off"] and not r["player"] and p and p["w"] == 0: continue
         if not p or p["w"] < 8 or p["h"] < 8: bad.append(f"{tag}: the first screen's {k} is not drawn ({p})"); continue
         if p["o"] < 0.99: bad.append(f"{tag}: the first screen's {k} is at opacity {p['o']}")
         if p["l"] < -0.5 or p["r"] > r["vw"] + 0.5: bad.append(f"{tag}: the first screen's {k} leaves the window ({p['l']:.0f} to {p['r']:.0f} of {r['vw']})")
@@ -5759,8 +6496,10 @@ def hero_issues(tag, r, fold=True):
     if min(r["headline"]) < .99 or r["sub"]["t"] < r["h1"]["b"] - 1 or r["cta"]["t"] < r["sub"]["b"] - 1:
         bad.append(f"{tag}: headline, lede and actions must be fully visible and in order")
     if max(r["buttons"]) > r["vw"] + .5: bad.append(f"{tag}: buttons past the edge {r['buttons']}")
-    copy_r = max([l[2] for l in r["lines"]] + [r["sub"]["r"], *r["buttons"]])
-    if r["film"]["t"] < r["cta"]["b"] - 1 and copy_r > r["film"]["l"] - 8: bad.append(f"{tag}: film overlaps copy ({copy_r}, {r['film']})")
+    f = r["film"]; over = [c for c in r["copy"] if c[2] > f["l"] - 8 and f["r"] > c[0] and c[3] > f["t"] + 1 and f["b"] > c[1] + 1]
+    if over: bad.append(f"{tag}: the film lies over the copy ({[[round(v) for v in c] for c in over]}, {f})")
+    if "financial transactions" not in r["says"][0] or not re.search(r"live on real capital: ETF creation and redemption, in ten documented proof-of-concept sessions", r["says"][1]) or not r["proof"]: bad.append(f"{tag}: the first screen does not say what is done, what runs and within what limit, with the way to Proof ({r['says']}, link {r['proof']})")
+    if not any(v.strip() == "90%" and "illustrative" in l for v, l in r["figs"]): bad.append(f"{tag}: the 90% does not carry its qualification ({r['figs']})")
     if r["stats"]["t"] < r["cta"]["b"] - 1 or (r["stats"]["r"] > r["film"]["l"] and r["stats"]["t"] < r["film"]["b"] - 1):
         bad.append(f"{tag}: figures overlap copy or film ({r['stats']}, {r['film']})")
     limit = r["foot"]["t"] if r["foot"]["h"] else r["vh"]
@@ -5804,7 +6543,7 @@ ROOM = r"""() => {
   });
   const layers = q('.nw-layers'), lr = layers.getBoundingClientRect();
   return { live: room.matches('.is-live.is-on'), off: room.matches('.is-off'), calm: room.matches('.is-calm'),
-    paused: room.matches('.is-paused'), s: api?.s, frames: api?.frames, quality: api?.quality,
+    paused: room.matches('.is-paused'), s: api?.s, smax: api?.smax, frames: api?.frames, quality: api?.quality,
     top: r.top, y: scrollY, height: r.height, span: host.height - r.height, start: host.top + scrollY,
     sticky: getComputedStyle(stage).position === 'sticky', sw: document.documentElement.scrollWidth, vw, vh: innerHeight,
     nav, foot: foot.getBoundingClientRect().top, caption: opacity(q('.nw-sch')) > .99 && q('.nw-sch').textContent.trim() === 'Schematic · Illustrative',
@@ -5821,7 +6560,7 @@ ROOM = r"""() => {
 async def hero_ready(pg):
     # CSS animations also finish when script rAF callbacks are starved. Read their real end, without finishing them.
     await pg.evaluate("document.fonts.ready.then(() => 1)")
-    await until(pg, """[...document.querySelectorAll('.hero h1 .nb,.hero-sub,.hero-cta,.hero-stats')]
+    await until(pg, """[...document.querySelectorAll('.hero h1 .nb,.hero-sub,.hero-live,.hero-cta,.hero-stats')]
         .every(e => +getComputedStyle(e).opacity >= .99 && e.getAnimations().every(a => a.playState === 'finished'))""", 5000)
     return await pg.evaluate(HERO)
 
@@ -5879,9 +6618,9 @@ async def room_ready(pg, tag):
 async def room_scroll(pg, k):
     await pg.evaluate("""k => {
       const r = document.querySelector('#world').getBoundingClientRect(), h = document.querySelector('.nw-stage').offsetHeight;
-      scrollTo({top: scrollY + r.top + k * (r.height - h) / 6, behavior: 'instant'});
+      scrollTo({top: scrollY + r.top + k * (r.height - h) / __nw.smax, behavior: 'instant'});
     }""", k)
-    assert await until(pg, f"Math.abs(__nw.s - {k}) < .002", 12000), ("camera did not reach", k, await pg.evaluate(ROOM))
+    assert await until(pg, f"Math.abs(__nw.s - {k}) < .002", patience(12000)), ("camera did not reach", k, await pg.evaluate(ROOM))
 
 
 async def room_step(pg, k, *, scroll=True):
@@ -5920,10 +6659,21 @@ async def room_pixels(pg):
     import io
     from PIL import Image
     # The CSP allows style attributes, not an injected style sheet. Keep every layout box intact.
-    mask = """hide => {
-      for (const el of document.querySelectorAll('header.nav,.nw-stage > :not(.nw-view),.nw-view > :not(canvas)'))
+    # 18 Dec 2026: a part that has a transition on its own visibility stays on screen for that transition after its
+    # ancestor is hidden (the bar's chapter caret, site.css .nav-ch-caret: 22 px of it, five levels above the room, were
+    # in 4 exposures of 250 under software GL with a 4x throttle and in none of the others, and room_reduced read that
+    # as "pixels changed at rest" with no frame drawn). The mask is on when no such transition is still running under
+    # the masked parts (2 s at most) and a frame has been drawn.
+    mask = """async hide => {
+      const parts = [...document.querySelectorAll('header.nav,.nw-stage > :not(.nw-view),.nw-view > :not(canvas)')];
+      for (const el of parts)
         if (hide) el.style.setProperty('visibility','hidden','important');
         else el.style.removeProperty('visibility');
+      if (!hide) return;
+      const turning = () => document.getAnimations().some(a => a.transitionProperty === 'visibility' && a.playState === 'running' &&
+        a.effect && a.effect.target && parts.some(el => el.contains(a.effect.target)));
+      const end = performance.now() + 2000;
+      do { await new Promise(resolve => requestAnimationFrame(resolve)); } while (turning() && performance.now() < end);
     }"""
     await pg.evaluate(mask, True)
     try:
@@ -6029,29 +6779,63 @@ async def home_first_paint(b):
 ROOM_WINDOWS = ((1440, 900), (390, 844))
 
 
-async def room_cases(b, windows=ROOM_WINDOWS, *, reduced=False, watch=False):
-    for w, h in windows:
-        tag = f"index.html@{w}x{h}"
-        errs = []
-        ctx, pg = await open_page(b, "index.html", w, h, touch=w < 500, reduced=reduced,
-                                  init=RAF_BY if watch else None, errs=errs)
-        if await room_ready(pg, tag):
-            yield tag, pg
-        assert not errs, (tag, errs)
-        await ctx.close()
+def why(e):
+    """One line for a failure that a check gathers so that its next case still runs: an assertion's own words; anything
+    else (a click that timed out, a page that closed) with its type, its first line and the line of this file it left."""
+    here = [f for f in traceback.extract_tb(e.__traceback__) if Path(f.filename).name == Path(__file__).name]
+    at = f"verify_v9.py:{here[-1].lineno}" if here else "verify_v9.py"
+    text = str(e).strip()
+    if isinstance(e, AssertionError): return text[:1500] if text else f"an assertion failed at {at} `{here[-1].line[:120] if here else ''}`"
+    return f"{type(e).__name__} at {at}: {(text.splitlines() or [''])[0][:300]}"
+
+
+async def gathered(bad, tag, run):
+    """await run(); a failure in it is one line in `bad` under its tag, and the caller goes on to its next case"""
+    try: await run()
+    except Exception as e:
+        msg = why(e)
+        bad.append(msg if tag in msg else f"{tag}: {msg}")
+
+
+async def room_each(b, body, windows=ROOM_WINDOWS, *, reduced=False, watch=False, wide=()):
+    """Home at each window with its room ready: body(tag, pg) runs on every window, and whatever failed is raised
+    together when all of them have run. Until 18 Dec 2026 the first assertion ended the whole check, which hid every
+    later window: on CI room_fit stopped at 390 px wide, and a second fault at 320 px showed only on the next run. Where
+    the room cannot run, room_ready has checked the five stills instead and body is not run. A page error fails its window.
+    `wide`: windows to run once more with every letter LETTER_PX wider, as wide as CI's renderer sets small text
+    (letters()); left out where the renderer sets letters on whole pixels itself (WHOLE_PX: there the first run was that run)."""
+    bad, cases = [], [(w, h, False) for w, h in windows] + [(w, h, True) for w, h in wide]
+    for w, h, wider in cases:
+        tag, errs, ctx = f"index.html@{w}x{h}" + (" with wide letters" if wider else ""), [], None
+        async def one():
+            nonlocal ctx
+            ctx, pg = await open_page(b, "index.html", w, h, touch=w < 500, reduced=reduced, init=RAF_BY if watch else None, errs=errs)
+            if wider:
+                if (await pg.evaluate(WHOLE_PX))["whole"]: print(f"{tag}: this renderer sets letters on whole pixels; the run without them was this run"); return
+                await letters(pg, LETTER_PX)
+            if await room_ready(pg, tag): await body(tag, pg)
+            assert not errs, ("page errors", errs)
+        await gathered(bad, tag, one)
+        if ctx:
+            try: await asyncio.wait_for(ctx.close(), 25)
+            except Exception: pass   # the runner closes what a check leaves open
+    assert not bad, f"{len(bad)} of {len(cases)} windows:\n  " + "\n  ".join(bad)
 
 
 @check
 async def room_steps(b):
-    """At desktop and touch sizes, move both ways through the pin, checking the rail and the accessible story."""
-    async for tag, pg in room_cases(b):
+    """At desktop and touch sizes, move both ways through the pin, checking the rail and the accessible story.
+    Both windows are run; what fails in either is reported together (room_each)."""
+    async def case(tag, pg):
         g = await pg.evaluate(ROOM)
         assert g["span"] >= 5 * g["vh"], (tag, g)
         await room_words(pg, g)
         assert await until(pg, f"__nw.frames > {g['frames']} + 2"), (tag, "no animation")
-        # The first screen and the transition to the lab bookend the story. Between them the five
-        # stations each own one viewport. Sample inside the dwells, away from the deliberate crossfades.
-        positions = [1 + (j - 2) / 11 + i for i in range(5) for j in range(7)]
+        await room_rests(pg, tag)
+        await room_scroll(pg, 1)
+        # The first screen and the closing view bookend the five stations. Sample inside the stretches where a
+        # station's words stand; between two of them the camera travels and no words are shown (room_rests).
+        positions = [1 + (j - 2) / 15 + i for i in range(5) for j in range(7)]
         # Pause the clock, not scrolling. The full-speed run is exercised by home and room_controls.
         await pg.locator(".nw-motion").click()
         for seq in (positions, positions[::-1]):
@@ -6068,6 +6852,117 @@ async def room_steps(b):
             await room_step(pg, k)
         await room_words(pg, await pg.evaluate(ROOM))
         print(f"room_steps: {tag} live, {len(positions)} stops each way, all five steps in the accessibility tree")
+    await room_each(b, case)
+
+
+# what stands on the stage: every line of the story and of the first screen with its opacity and box, and the lab under it
+STANDS = r"""() => { const q = s => document.querySelector(s), lab = q('#lc01').getBoundingClientRect().top;
+  const op = e => { let o = 1; for (; e; e = e.parentElement) o *= +getComputedStyle(e).opacity; return +o.toFixed(3); };
+  const parts = [['first', '.nw-first h1'], ...[1, 2, 3, 4, 5].map(k => ['step ' + k, `.nw-beats > li:nth-child(${k}) h3`]), ['closing', '.nw-intro'], ['closing words', '.nw-last']];
+  const h = q('#lc01 h2'), hr = h.getBoundingClientRect();
+  return { s: __nw.s, lab, vh: innerHeight, up: parts.map(([n, s]) => { const e = q(s), r = e.getBoundingClientRect(); return { n, o: op(e), t: r.top, b: r.bottom }; }).filter(p => p.o > .02),
+    head: { o: op(h), b: hr.bottom } }; }"""
+
+
+async def room_rests(pg, tag):
+    """21 Dec 2026: wherever a reader stops, the words on the stage are whole. Between two stations no words are shown
+    while the camera travels, and a reader who stops there is carried to the nearer station (world.js, rest()): from
+    eleven places between stations, six on the way down and five on the way up, exactly one station's words end up on the stage, at
+    full strength. Over the hand-over the page below rises over the room: the closing words have left before its edge can
+    cut them, and the lab's heading comes in only when all of it is on screen."""
+    async def stop(pos):
+        await pg.evaluate("""k => { const r = document.querySelector('#world').getBoundingClientRect(), h = document.querySelector('.nw-stage').offsetHeight;
+          scrollTo({top: scrollY + r.top + k * (r.height - h) / __nw.smax, behavior: 'instant'}); }""", pos)
+        # The room is read when the camera has arrived where the room is taking it (__nw.to), which for a place between two
+        # stations is a place beside it, and the room has drawn since the scroll. (Until 22 Dec 2026: its place unchanged for
+        # half a second. On a machine that needs longer than that for one frame, a camera on its way looked like one at rest.)
+        arrived = await pg.evaluate("""async ([k, least, limit]) => { const t0 = performance.now(), f0 = __nw.frames;
+          while (performance.now() - t0 < limit) { await new Promise(r => requestAnimationFrame(r));
+            const to = __nw.to, off = Math.abs(to - k);
+            if (off > .01 && off < 1 && Math.abs(__nw.s - to) < .004 && __nw.frames - f0 >= 3 && performance.now() - t0 > least) return true; }
+          return false; }""", [pos, 900 * max(1.0, MODE["throttle"] / 2), patience(14000)])
+        assert arrived, (tag, "a reader who stops here is not carried to a station", pos, await pg.evaluate(STANDS))
+        up = [x for x in (await pg.evaluate(STANDS))["up"] if x["n"] != "closing words"]
+        return up[0]["n"] if len(up) == 1 and up[0]["o"] >= .99 else ""
+    ends = {}
+    for seq in ((.4, 1.5, 2.45, 3.55, 4.5, 5.5), (4.55, 3.4, 2.5, 1.55, .35)):
+        for pos in seq:
+            ends[pos] = await stop(pos)
+            assert ends[pos], (tag, "a reader who stops here sees no whole line, or two", pos, await pg.evaluate(STANDS))
+    for i in range(13):
+        pos = 6 + i / 12
+        await room_scroll(pg, pos)
+        await pg.wait_for_timeout(120)
+        g = await pg.evaluate(STANDS)
+        cut = [p for p in g["up"] if p["b"] > g["lab"] + 1]
+        assert not cut, (tag, "the page below cuts the room's words", pos, g)
+        assert g["head"]["o"] <= .02 or g["head"]["b"] <= g["vh"] + 1, (tag, "the lab's heading shows before it is whole", pos, g)
+    assert len(set(ends.values())) >= 6, (tag, "stops all along the story ended on too few stations", ends)
+    print(f"room_rests: {tag} eleven stops between stations end on whole words ({', '.join(f'{p:g} on {n}' for p, n in ends.items())}); nothing is cut over the hand-over")
+
+
+# the hall drawn step by step on a clock of its own (__nw.snap: this place, this moment), so that every run reads the same
+# frames whatever the machine: [place, moment] in, for each the followed proposal's label (what it says, how strongly it
+# is asked to stand), the lines of the story that stand, how many steps the track names, and the rejected proposal's label
+ORDER_READ = r"""async (at) => { const q = s => document.querySelector(s), tag = q('.nw-tag--id'), rej = q('.nw-tag--r'), rail = document.querySelectorAll('.nw-rail li'), out = []; __nw.frozen = true;
+  const words = ['.nw-first', ...[1, 2, 3, 4, 5].map(k => `.nw-beats > li:nth-child(${k})`), '.nw-intro'].map(q);
+  for (const [v, t] of at) { __nw.snap(v, t, .1); out.push([v, t, +tag.style.opacity, tag.lastElementChild.textContent, words.map(e => +e.style.opacity), [...rail].filter(l => l.classList.contains('is-on')).length, +rej.style.opacity]);
+    if (out.length % 8 === 0) await new Promise(r => setTimeout(r, 0)); }
+  return out; }"""
+ORDER_OF = ["Proposal", "Approved", "Executed once", "Appended"]
+
+
+@check
+async def room_order(b):
+    """22 Dec 2026: P-47524 read Executed once, then Approved, then Appended. On a page about records a
+    status moves forward only. The hall is drawn frame by frame on its own clock: down the story and back up it, slowly,
+    at a reader's pace and in a hurry, and ten seconds (more than two of the scene's rounds) at each station. On the way
+    down, and for as long as a reader stays, the followed proposal's state never goes back; on the way up it never runs ahead.
+    A reader who comes down to the Council sees it proposed and then approved, at the presses approved and then executed.
+    On the same way down, at both layouts: two stations' words never stand together, no more than a quarter of the way
+    between two stations is without words (it was two fifths), and the track names one step from the first to the last."""
+    async def case(tag, pg):
+        async def read(at):
+            r = await pg.evaluate(ORDER_READ, at)
+            return [(v, t, next(i for i, w in enumerate(ORDER_OF) if say.startswith(w)) if o > .5 and v < 5.5 else None, say) for v, t, o, say, *_ in r], r
+        def ordered(what, seen, sign):
+            last = None
+            for v, t, k, say in seen:
+                if k is None: continue
+                assert last is None or (k - last[2]) * sign >= 0, (tag, what, f"'{last[3]}' at {last[0]:.2f} ({last[1]:.1f} s), then '{say}' at {v:.2f} ({t:.1f} s)")
+                last = (v, t, k, say)
+            return sorted({k for *_, k, _ in seen if k is not None})
+        small, t, lines = pg.viewport_size["width"] < 500, 40.0, []
+        # the words, and the slow way down
+        way = [(i * .05, t + i * .1) for i in range(125)]
+        seen, raw = await read(way); t = way[-1][1]
+        ordered("on the way down, slowly", seen, 1)
+        both = [(v, w) for v, _, _, _, w, *_ in raw if sum(o > .02 for o in w) > 1]
+        assert not both, (tag, "two stations' words stand together", both[:3])
+        for a in range(6):
+            bare = [v for v, _, _, _, w, *_ in raw if a <= v < a + 1 and max(w) <= .02]
+            assert len(bare) * .05 <= .25, (tag, f"no words for {len(bare) * .05:.2f} of the way from station {a} to {a + 1}", bare)
+        unnamed = [v for v, *_, n, _ in raw if .5 <= v < 5.5 and n != 1]
+        assert not unnamed, (tag, "the track does not name one step at", unnamed[:6])
+        if small:                                                       # what the label says does not depend on the window: once is enough
+            for what, step, dt in (("slowly", .08, .16), ("at a reader's pace", .15, .15), ("in a hurry", .3, .1)):
+                n = int(6.2 / step)
+                for sign, where in ((1, "down"), (-1, "up")):
+                    way = [((i if sign > 0 else n - i) * step, t + (i + 1) * dt) for i in range(n + 1)]
+                    if (what, sign) != ("slowly", 1): ordered(f"on the way {where}, {what}", (await read(way))[0], sign); t = way[-1][1]
+            await read([(.2, t + .1)]); t += .1
+            for k in (1, 2, 3, 4, 5, 4, 2):                        # and stays: down to each station, then back up to each
+                down = not lines or k > lines[-1][0]
+                way = [((k - .4 + .1 * i if down else k + .4 - .1 * i), t + .1 * (i + 1)) for i in range(4)] + [(k, t + .5 + .4 * i) for i in range(26)]
+                seen, raw = await read(way); t = way[-1][1]
+                states = ordered(f"staying at station {k}, reached on the way {'down' if down else 'up'}", [s for s in seen if abs(s[0] - k) < .01], 1)
+                want = {1: [0], 2: [0, 1] if down else [1], 3: [1], 4: [1, 2] if down else [2], 5: [3]}[k]
+                assert states == want, (tag, f"station {k} on the way {'down' if down else 'up'} shows", [ORDER_OF[i] for i in states], "and should show", [ORDER_OF[i] for i in want])
+                stood = ''.join('x' if x[6] > .5 else '.' for x in raw if abs(x[0] - k) < .01)          # P-47523 is rejected once and stays so
+                assert re.fullmatch(r'\.*x{12,}' if k == 2 else r'\.*', stood), (tag, f"station {k}: the rejected proposal's label comes and goes", stood)
+                lines.append((k, states))
+        print(f"room_order: {tag} the words of two stations never stand together, a quarter of the way without any at most, the track always names a step" + ("; P-47524 only moves forward: down and up at three speeds, and ten seconds at each of seven stays" if small else ""))
+    await room_each(b, case)
 
 
 async def room_still_frame(pg, tag, ms):
@@ -6101,8 +6996,9 @@ async def room_still_frame(pg, tag, ms):
 
 @check
 async def room_controls(b):
-    """Keyboard pause, still scroll, resume and named step navigation with focus kept after each jump."""
-    async for tag, pg in room_cases(b, watch=True):
+    """Keyboard pause, still scroll, resume and named step navigation with focus kept after each jump.
+    Both windows are run; what fails in either is reported together (room_each)."""
+    async def case(tag, pg):
         button = pg.locator(".nw-motion")
         g = await room_step(pg, 1)
         assert g["motion"] == [1, "Pause motion", "false"] and not g["paused"], (tag, g["motion"])
@@ -6136,14 +7032,16 @@ async def room_controls(b):
                 await target.click()
             assert await until(pg, f"Math.abs(__nw.s - {k}) < .002", 15000), (tag, "button", k)
             g = await room_step(pg, k, scroll=False)
-            assert abs(g["y"] - g["start"] - g["span"] * k / 6) <= 1 and g["steps"][k-1]["focused"], (tag, k, g)
+            assert abs(g["y"] - g["start"] - g["span"] * k / g["smax"]) <= 1 and g["steps"][k-1]["focused"], (tag, k, g)
         print(f"room_controls: {tag} keyboard pause, pixels and frame count still, resume, five labelled rail jumps")
+    await room_each(b, case, watch=True)
 
 
 @check
 async def room_reduced(b):
-    """Calm mode has no continuous loop or camera travel. Each stop crossfades to its own still."""
-    async for tag, pg in room_cases(b, reduced=True, watch=True):
+    """Calm mode has no continuous loop or camera travel. Each stop crossfades to its own still.
+    Both windows are run; what fails in either is reported together (room_each)."""
+    async def case(tag, pg):
         pictures = set()
         for k in range(1, 6):
             before = await pg.evaluate("__nw.frames")
@@ -6158,91 +7056,1220 @@ async def room_reduced(b):
         await pg.wait_for_timeout(250)
         assert await pg.evaluate("Math.abs(__nw.s - 4) < .002"), (tag, "reduced motion jump was not immediate")
         print(f"room_reduced: {tag} five different stills, no loop, no travel, no pause button")
+    await room_each(b, case, reduced=True, watch=True)
 
 
 @check
 async def room_canvas(b):
-    """Check both bitmap axes, visible pixels and the adaptive DPR cap. Resize a live room and read it again."""
-    for w, h, dpr, touch in ((1440, 900, 1, False), (1440, 900, 2, False), (1024, 768, 1.5, False), (390, 844, 3, True)):
-        errs = []
-        ctx, pg = await open_page(b, "index.html", w, h, dpr=dpr, touch=touch, errs=errs)
-        tag = f"index.html@{w}x{h} DPR {dpr}"
-        if await room_ready(pg, tag):
-            await pg.locator(".nw-motion").click()
-            g = await room_step(pg, 3)
-            print(f"room_canvas: {tag} {room_size(g, touch)}")
-            frames = {await room_pixels(pg)}
-            if (w, dpr) == (1440, 1):
-                for k in (1, 2, 4, 5):
-                    room_size(await room_step(pg, k))
-                    frames.add(await room_pixels(pg))
-                assert len(frames) == 5, (tag, "repeated picture")
-                await pg.set_viewport_size({"width": 1180, "height": 760})
-                await pg.wait_for_timeout(900)
-                print("room_canvas: resized", room_size(await room_step(pg, 3)))
-                await room_pixels(pg)
-        assert not errs, (tag, errs)
-        await ctx.close()
+    """Check both bitmap axes, visible pixels and the adaptive DPR cap. Resize a live room and read it again.
+    All four sizes are run; what fails at any of them is reported together."""
+    bad, sizes = [], ((1440, 900, 1, False), (1440, 900, 2, False), (1024, 768, 1.5, False), (390, 844, 3, True))
+    for w, h, dpr, touch in sizes:
+        tag, errs = f"index.html@{w}x{h} DPR {dpr}", []
+        async def one():
+            ctx, pg = await open_page(b, "index.html", w, h, dpr=dpr, touch=touch, errs=errs)
+            try:
+                if await room_ready(pg, tag):
+                    await pg.locator(".nw-motion").click()
+                    g = await room_step(pg, 3)
+                    print(f"room_canvas: {tag} {room_size(g, touch)}")
+                    frames = {await room_pixels(pg)}
+                    if (w, dpr) == (1440, 1):
+                        for k in (1, 2, 4, 5):
+                            room_size(await room_step(pg, k))
+                            frames.add(await room_pixels(pg))
+                        assert len(frames) == 5, (tag, "repeated picture")
+                        await pg.set_viewport_size({"width": 1180, "height": 760})
+                        await pg.wait_for_timeout(900)
+                        print("room_canvas: resized", room_size(await room_step(pg, 3)))
+                        await room_pixels(pg)
+                assert not errs, (tag, errs)
+            finally: await ctx.close()
+        await gathered(bad, tag, one)
+    assert not bad, f"{len(bad)} of {len(sizes)} sizes:\n  " + "\n  ".join(bad)
 
 
 @check
 async def room_network(b):
-    """Abort world.js at both sizes and separately stall it past the nine-second deadline."""
-    for w, h, stall in ((1440, 900, False), (390, 844, False), (390, 844, True)):
-        ctx = await b.new_context(viewport={"width": w, "height": h}, has_touch=w < 500, is_mobile=w < 500)
-        await ctx.add_init_script(SCRIPTS_RAN)
-        pg = await ctx.new_page()
-        errors, requests = [], []
-        pg.on("pageerror", lambda e: errors.append(str(e)))
-        async def block(route):
-            requests.append(route)
-            if not stall: await route.abort()
-        await pg.route("**/js/world.js*", block)
-        await pg.goto(f"{BASE}/index.html", wait_until="load")
+    """Abort world.js at both sizes and separately stall it past the nine-second deadline.
+    All three cases are run; what fails in any of them is reported together."""
+    bad, cases = [], ((1440, 900, False), (390, 844, False), (390, 844, True))
+    for w, h, stall in cases:
         tag = f"index.html@{w} world.js {'stalled' if stall else 'aborted'}"
-        assert await until(pg, LOADED, 15000) and await until(pg, HOME_ENGINES, 15000), (tag, "other engines did not start")
-        assert await until(pg, "!!document.querySelector('#world.is-off')", 16000), (tag, "fallback never opened")
-        assert len(requests) == 1 and not await pg.evaluate("!!window.__nw"), (tag, "module was not blocked")
-        if stall:
-            elapsed = await pg.evaluate("""performance.now() - performance.getEntriesByType('resource')
-                .find(e => e.name.includes('/three.core.min.js')).startTime""")
-            assert 8800 <= elapsed <= 11000, (tag, "fallback deadline", elapsed)
-            await requests[0].continue_()
-        assert not (issues := hero_issues(tag, await hero_ready(pg))), issues
-        await room_stills(pg, tag)
-        await pg.screenshot(path=str(OUT / f"room-unavailable-{w}-{stall}.png"), animations="disabled")
-        assert not errors, (tag, errors)
-        print(f"room_network: {tag}, five illustrated steps and layer text")
+        async def one():
+            ctx = await b.new_context(viewport={"width": w, "height": h}, has_touch=w < 500, is_mobile=w < 500)
+            try:
+                await ctx.add_init_script(SCRIPTS_RAN)
+                pg = await ctx.new_page()
+                errors, requests = [], []
+                pg.on("pageerror", lambda e: errors.append(str(e)))
+                async def block(route):
+                    requests.append(route)
+                    if not stall: await route.abort()
+                await pg.route("**/js/world.js*", block)
+                await pg.goto(f"{BASE}/index.html", wait_until="load")
+                assert await until(pg, LOADED, 15000) and await until(pg, HOME_ENGINES, 15000), (tag, "other engines did not start")
+                assert await until(pg, "!!document.querySelector('#world.is-off')", 16000), (tag, "fallback never opened")
+                assert len(requests) == 1 and not await pg.evaluate("!!window.__nw"), (tag, "module was not blocked")
+                if stall:
+                    elapsed = await pg.evaluate("""performance.now() - performance.getEntriesByType('resource')
+                        .find(e => e.name.includes('/three.core.min.js')).startTime""")
+                    assert 8800 <= elapsed <= 11000, (tag, "fallback deadline", elapsed)
+                    await requests[0].continue_()
+                assert not (issues := hero_issues(tag, await hero_ready(pg))), issues
+                await room_stills(pg, tag)
+                await pg.screenshot(path=str(OUT / f"room-unavailable-{w}-{stall}.png"), animations="disabled")
+                assert not errors, (tag, errors)
+                print(f"room_network: {tag}, five illustrated steps and layer text")
+            finally: await ctx.close()
+        await gathered(bad, tag, one)
+    assert not bad, f"{len(bad)} of {len(cases)} cases:\n  " + "\n  ".join(bad)
+
+
+# ---------------------------------------------------------------- the pinned rooms: a script fails, the room lets go
+# 18 Dec 2026. Security Architecture, Lifecycles and Proof pin a stage for several screens and
+# stage the page's own words in it. The guard in turn.js arms that stage (it takes .is-off off before the first frame)
+# and is the one way to let go of it; the checks below hold the pages to that.
+GUARDED = {  # page: (the room, its first script, the script that first script asks for)
+    "platform.html": ("[data-room-arch]", "**/js/room-arch-load.js*", "**/js/room-arch.js*"),
+    "lifecycles.html": ("[data-room]", "**/js/room-lifecycles-load.js*", "**/js/room-lifecycles.js*"),
+    "evidence.html": ('[data-room="proof"]', "**/js/room-proof.js*", "**/vendor/three/three.module.min.js*"),
+    # 22 Dec 2026: Company is armed by the guard too. Its sheet alone had pinned the stage, so where its script never came
+    # the headline and the story stood on each other (also on the live site)
+    "company.html": ('[data-room="company"]', "**/js/room-load.js*", "**/js/room-company.js*"),
+}
+# a room's own controls (the explorer and the instruments inside a room keep theirs when the room lets go)
+ROOM_CONTROLS = ".ra-motion, .ra-replay, .lr-motion, .lr-rail button, .rp-motion, .rc-motion, .rt-motion, .rr-motion"
+# every run of text in the room that a reader should be able to see, noted as the page is scrolled through: a run counts
+# as read once it has been on screen with nothing hiding it (opacity, visibility, a clip to nothing). Not counted: text
+# that is not in this layout at all (display: none), accessible names clipped to a pixel, and the proof chart's caption
+# sizer (.pf-cap-sz: a hidden copy that holds the caption's height)
+ROOM_READ_STEP = r"""(sel) => {
+  const root = document.querySelector(sel); if (!root) return 0;
+  const S = window.__read || (window.__read = { all: new Map(), seen: new Set() });
+  const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT); let t;
+  while ((t = w.nextNode())) {
+    if (!t.textContent.trim()) continue;
+    const el = t.parentElement; if (!el || el.closest('script, style, noscript, template, svg, [hidden], .sr-only, .visually-hidden, .pf-cap-sz')) continue;
+    let e = el, why = '', op = 1, none = false;
+    while (e && e !== document.documentElement) {
+      const s = getComputedStyle(e);
+      if (s.display === 'none') { none = true; break; }
+      if (s.visibility === 'hidden') why = why || 'visibility: hidden on .' + (e.className || e.tagName);
+      op *= parseFloat(s.opacity);
+      if (/inset\([^)]*100%/.test(s.clipPath)) why = why || 'clipped away on .' + (e.className || e.tagName);
+      e = e.parentElement;
+    }
+    if (none || /inset\(50%/.test(getComputedStyle(el).clipPath)) continue;
+    const r = el.getBoundingClientRect(); if (r.width < 2 || r.height < 2) continue;
+    if (!why && op < 0.5) why = 'opacity ' + op.toFixed(2);
+    const on = r.bottom > 0 && r.top < innerHeight && r.right > 0 && r.left < innerWidth;
+    if (on && !why) S.seen.add(el);
+    if (!S.seen.has(el)) S.all.set(el, why || 'never on screen'); else S.all.set(el, '');
+  }
+  return S.all.size;
+}"""
+ROOM_READ_END = r"""() => { const S = window.__read, unread = []; S.all.forEach((why, el) => { if (!S.seen.has(el)) unread.push(`"${el.textContent.trim().replace(/\s+/g, ' ').slice(0, 40)}" (${why})`); });
+  const n = S.all.size; window.__read = null; return { runs: n, unread }; }"""
+ROOM_STATE = """([sel, ctl]) => { const h = document.querySelector(sel), st = h.querySelector('[class$="-stage"]'), r = h.getBoundingClientRect();
+  const shown = (e) => { const b = e.getBoundingClientRect(), s = getComputedStyle(e); return b.width > 4 && b.height > 4 && s.display !== 'none' && s.visibility !== 'hidden' && +s.opacity > 0.1; };
+  return { cls: h.className, off: h.classList.contains('is-off'), live: h.matches('.is-live.is-on'), h: Math.round(r.height), vh: innerHeight, stage: st ? getComputedStyle(st).position : '',
+           controls: Array.from(h.querySelectorAll(ctl)).filter(shown).map(e => e.textContent.trim() || e.getAttribute('aria-label')),
+           inert: Array.from(h.querySelectorAll('*')).filter(e => e.inert).map(e => e.className) }; }"""
+
+
+# 21 Dec 2026. Three pages are written .is-off, so one look at the mark cannot tell a room that
+# let go from one that has not been armed yet, and a look every quarter second can miss a frame that showed and went.
+# room_log(sel), put in before the navigation, keeps every state the room was ever in, with its time: a class change that
+# was undone in the same task too (each record carries the state before it). ROOM_EXITED: it was armed, and has let go.
+def room_log(sel):
+    return """((S) => { const L = window.__roomLog = [], K = ['is-live', 'is-on', 'is-off']; let host = null, was = null;
+  const put = (cls) => { const has = ' ' + (cls || '') + ' ', now = K.filter(k => has.includes(' ' + k + ' ')).join(' '); if (now !== was) { L.push([Date.now(), now]); was = now; } };
+  const each = new MutationObserver((rs) => { rs.forEach(r => put(r.oldValue)); put(host.className); });
+  const find = new MutationObserver(() => { host = document.querySelector(S); if (!host) return; find.disconnect(); put(host.className); each.observe(host, { attributes: true, attributeFilter: ['class'], attributeOldValue: true }); });
+  find.observe(document, { childList: true, subtree: true }); })(%s);""" % json.dumps(sel)
+ROOM_EXITED = "(() => { const L = window.__roomLog || []; return L.some(x => !x[1].includes('is-off')) && L[L.length - 1][1] === 'is-off'; })()"
+# the renderer's name where it cannot draw a room (none at all, or a software one), '' where it can: the only reason for
+# which a check of the rooms may leave a case out
+ROOM_NO_GPU = """(() => { const gl = document.createElement('canvas').getContext('webgl2'); if (!gl) return 'no WebGL 2'; const x = gl.getExtension('WEBGL_debug_renderer_info'), n = String(gl.getParameter(x ? x.UNMASKED_RENDERER_WEBGL : gl.RENDERER));
+  const l = gl.getExtension('WEBGL_lose_context'); if (l) l.loseContext(); return /swiftshader|llvmpipe|softpipe|software|basic render/i.test(n) ? n : ''; })()"""
+# what a room leaves on `window` while it stands (its tools' hook): none is left by a room that let go
+ROOM_HOOKS = "['__ra', '__lr', '__rp', '__rc'].filter(k => window[k])"
+
+
+async def room_unread(pg, sel, wait=320):
+    """scroll through the room `sel` from its top to its foot, under half a screen at a time with time for a reveal or a
+    scroll scene to settle at each stop; the runs of its text that were never shown. If any are left the walk is made
+    once more: on a slow machine the page can still grow under the first one (a figure built late), and a stop then
+    skips a line; what is hidden is hidden on both.
+    A stop is read once the page has drawn it, three frames after the scroll at the least (22 Dec 2026: Proof's chart enters
+    and its word "Eliminated" opens with the frame that shows them, by an observer and by the scroll's own timeline. On a loaded
+    software renderer a frame took longer than the fixed pause, no frame fell on those stops, and the check reported 22 and 2
+    runs as never shown. A reader's screen still shows the place before the scroll then; it cannot show the empty one)"""
+    box = "(s) => { const r = document.querySelector(s).getBoundingClientRect(); return [r.top + scrollY, r.height, innerHeight]; }"
+    await pg.evaluate("window.__read = null")
+    for _walk in range(2):
+        top, h, vh = await pg.evaluate(box, sel)
+        y = max(0, top)
+        for _ in range(400):
+            await pg.evaluate("(y) => scrollTo({ top: y, behavior: 'instant' })", y)
+            await wait_frames(pg, f"{pg.url} at {y:.0f} px, before reading what is shown")
+            await pg.wait_for_timeout(wait)
+            await pg.evaluate(ROOM_READ_STEP, sel)
+            top, h, vh = await pg.evaluate(box, sel)                # the room's height as it is now (a room that lets go changes it)
+            end = max(0, top + h - vh)
+            if y >= end: break
+            y = min(end, y + vh * 0.45)
+        if not await pg.evaluate("Array.from(window.__read.all.keys()).some(el => !window.__read.seen.has(el))"): break
+    return await pg.evaluate(ROOM_READ_END)
+
+
+async def side_by_side(jobs):
+    """run the cases `jobs` start (functions that return a coroutine), several at once: for pages that draw no room while
+    they are looked at. Four on a real GPU; two on the software renderer, where every page's picture is the CPU's work"""
+    gate = asyncio.Semaphore(4 if MODE["gl"] == "gpu" else 2)
+    async def one(job):
+        async with gate: await job()
+    await asyncio.gather(*[one(j) for j in jobs])
+
+
+@check
+async def room_scripts(b):
+    """Security Architecture, Lifecycles and Proof stay readable when a script of their room fails (18 Dec 2026:
+    with the room's first script blocked, the stage stayed pinned for 4,140 to 7,020 px with the explorer, the seven
+    gates and two chapters hidden). For each page, one fault at a time. turn.js, which holds the guard, is blocked: the
+    room is never armed. The room's first script is blocked, throws, cannot be parsed, or never answers; the script
+    behind it is blocked, or throws. And cases where every script is sound and the pin is not: the room's stylesheet
+    never came (the shared sheet's scene rule still pinned the stage on a wide screen: 41 of 47 and 87 of 87 runs of text
+    never shown on Security Architecture and Proof); it came and pins nothing (the pin stands in a media query,
+    scripting: enabled, which a browser that does not know that feature never matches: 24 of 36, 62 of 67 and 16 of 78
+    runs); the window is too short to pin from the start. The guard asks the room's stylesheet and lets go. Each time
+    the room must have been armed and then be marked .is-off, its stage must not be pinned, a scroll through the room
+    must show every run of its text, and a reader who had not scrolled must still be at the top.
+    A blocked or throwing script lets go at once (the limit here is only for a slow machine); a request that never
+    ends lets go ten seconds after the first frame. At 1440 x 900, and the two blocked cases at 390 x 844 as well.
+    And none of the room's scripts may hold up the first frame (the guard had a request of its
+    own with blocking="render"; while it was never answered three pages had their HTML and no paint at all, eleven
+    seconds on). At both sizes every script of the room, and the library, never answers: the page must paint, say its
+    H1, and a link of its menu must lead to the next page."""
+    cases = (("guard", "abort"), ("first", "abort"), ("first", "throw"), ("first", "syntax"), ("first", "stall"), ("second", "abort"), ("second", "throw"),
+             ("sheet", "abort"), ("sheet", "unpinned"), ("window", "short"))
+    says = dict(guard="turn.js", first="its first script", second="its second script", sheet="its stylesheet", window="its window")
+    fault = dict(abort="blocked", throw="throws", syntax="cannot be parsed", stall="never answers", unpinned="does not pin the stage", short="is too short to pin")
+    slow, n, skipped = max(1.0, MODE["throttle"]), 0, []
+    async def let_go(held):                                             # the requests a case never answered, before its page is closed
+        for route in held:
+            try: await route.abort()
+            except Exception: pass
+    async def unanswered(path, room, w, h):                              # nothing of the room ever answers: the page paints and leads on
+        nonlocal n
+        ctx = await b.new_context(viewport={"width": w, "height": h}, has_touch=w < 500, is_mobile=w < 500)
+        pg = await ctx.new_page()
+        tag, held = f"{path}@{w}: no script of its room ever answers", []
+        async def never(route, _request=None, held=held): held.append(route)
+        for u in ("**/js/room-*.js*", "**/vendor/three/*.js*"): await pg.route(u, never)
+        await pg.goto(f"{BASE}/{path}", wait_until="commit")
+        painted = await until(pg, "performance.getEntriesByName('first-contentful-paint').length > 0 && !!document.querySelector('h1') && document.querySelector('h1').getBoundingClientRect().height > 0", int(8000 * slow))
+        assert painted, (tag, "the page has not painted", await pg.evaluate("[document.readyState, Math.round(performance.now()) + ' ms']"), "never answered: " + ", ".join(r.request.url.split("/")[-1] for r in held))
+        assert await until(pg, LOADED, int(15000 * slow)), (tag, "site.js did not run: a script of the room must not hold the page's own scripts back")
+        for _ in range(int(80 * slow)):
+            if held: break
+            await pg.wait_for_timeout(100)
+        assert held, (tag, "no script of the room was asked for, nothing was tested")
+        if w < 500: await pg.locator(".nav-toggle").click()
+        await pg.locator(f"{'.nav-sheet' if w < 500 else '.nav-links'} a[href*='trust']").first.click()
+        try: await pg.wait_for_url("**/trust*", timeout=int(15000 * slow), wait_until="commit")
+        except Exception: raise AssertionError((tag, "the menu's link to Trust did not lead there", pg.url))
+        n += 1
+        await let_go(held); await ctx.close()
+    async def fault_in(path, room, first, second, which, how, w, h):
+        nonlocal n
+        ctx = await b.new_context(viewport={"width": w, "height": h}, has_touch=w < 500, is_mobile=w < 500)
+        await ctx.add_init_script(room_log(room))
+        pg = await ctx.new_page()
+        tag = f"{path}@{w}: {says[which]} {fault[how]}"
+        hit, held = [], []
+        async def fail(route, _request=None, how=how, hit=hit, held=held):
+            hit.append(time.monotonic())
+            if how == "stall": held.append(route)
+            if how == "abort": await route.abort()
+            elif how == "throw": await route.fulfill(status=200, content_type="text/javascript", body='throw new Error("room_scripts: this script throws");')
+            elif how == "syntax": await route.fulfill(status=200, content_type="text/javascript", body="((( room_scripts: this is not a script")
+            elif how == "unpinned":                                 # the sheet as a browser without the `scripting` media feature reads it
+                resp = await route.fetch()
+                await route.fulfill(response=resp, body=(await resp.text()).replace("(scripting: enabled)", "(scripting: a-value-this-browser-does-not-know)"))
+        if which != "window": await pg.route({"guard": "**/js/turn.js*", "first": first, "second": second, "sheet": "**/css/room-*.css*"}[which], fail)
+        t0 = time.monotonic()
+        await pg.goto(f"{BASE}/{path}", wait_until="commit")           # a request that never ends holds 'load' back
+        # the room is .is-off as written. With turn.js blocked it is never armed; in every other case the guard
+        # arms it, and it must then let go
+        if which != "guard": assert await until(pg, "!!(window.OXA && window.OXA.room)", int(20000 * slow)), (tag, "the guard did not run")
+        limit = 14000 if how == "stall" else 9000
+        gone = f"{'true' if which == 'guard' else ROOM_EXITED} && document.querySelector('{room}').classList.contains('is-off') && !!document.querySelector('.footer')"
+        assert await until(pg, f"!!document.querySelector('{room}') && {gone}", int(limit * slow) + 6000), (tag, "the room never let go", await pg.evaluate(ROOM_STATE, [room, ROOM_CONTROLS]), await pg.evaluate("window.__roomLog"))
+        why_not = await pg.evaluate(ROOM_NO_GPU) if which == "second" and not hit else ""
+        for _ in range(int(50 * slow)):                                # turn.js blocked: the page is as written from the start, the request is heard of a moment later
+            if hit or why_not or which == "window": break
+            await pg.wait_for_timeout(100)
+        took, gap = time.monotonic() - t0, (time.monotonic() - hit[0]) if hit else 0.0
+        if not hit and which != "window":                              # only a renderer that cannot draw the room lets go before it asks for the room itself
+            assert why_not, (tag, "the script was not asked for, nothing was tested", await pg.evaluate("window.__roomLog"))
+            skipped.append(f"{path.split('.')[0]}: {says[which]} {fault[how]}")
+        # a script that fails outright is an event the guard hears: the room lets go then, not when the guard's
+        # ten-second wait for a missing script runs out
+        if how != "stall": assert gap < 5.0 * slow, (tag, f"the room let go {gap:.1f} s after the script failed: it should let go at once")
+        assert await until(pg, LOADED, int(15000 * slow)), (tag, "site.js did not run: a failing room script must not hold the page's own scripts back")
+        await pg.wait_for_timeout(400)
+        st = await pg.evaluate(ROOM_STATE, [room, ROOM_CONTROLS])
+        assert st["off"] and not st["live"] and st["stage"] != "sticky", (tag, "the stage is still pinned", st)
+        if (which, how) == ("sheet", "abort"): st["controls"] = []       # what hides them is in the sheet that never came
+        assert not st["controls"] and not st["inert"], (tag, "a control of the room is still shown, or a part is inert", st)
+        assert await pg.evaluate("scrollY") == 0, (tag, "nobody scrolled, and the page is no longer at its top", await pg.evaluate("scrollY"))
+        read = await room_unread(pg, room)
+        assert read["runs"] >= 20 and not read["unread"], (tag, f"{len(read['unread'])} of {read['runs']} runs of the room's text are never shown", read["unread"][:6])
+        if how == "stall": assert took >= 9.0, (tag, "let go before the ten seconds a slow connection is given", round(took, 1))
+        n += 1
+        await let_go(held); await ctx.close()
+    bad = []
+    async def page(path, room, first, second):
+        for w, h in ((1440, 900), (390, 844)):
+            await gathered(bad, f"{path}@{w}: no script of its room ever answers", lambda: unanswered(path, room, w, h))
+        for which, how in cases:
+            sizes = ((1440, 900), (390, 844)) if (which, how) in (("guard", "abort"), ("first", "abort")) else ((1440, 420),) if which == "window" else ((1440, 900),)
+            for w, h in sizes: await gathered(bad, f"{path}@{w}: {says[which]} {fault[how]}", lambda: fault_in(path, room, first, second, which, how, w, h))
+    await side_by_side([lambda path=path, v=v: page(path, *v) for path, v in GUARDED.items()])   # a room that lets go draws nothing
+    total = len(GUARDED) * (len(cases) + 4)                              # two more sizes, and the two unanswered loads
+    assert not bad, f"{len(bad)} of {total} cases:\n  " + "\n  ".join(bad)
+    assert n == total, n
+    print(f"room_scripts: {n} cases on {len(GUARDED)} pages. With every script of the room unanswered the page paints and its menu leads on, at two sizes; {len(cases)} faults (turn.js blocked; first script blocked, throwing, unparsable, never answering; second script blocked, throwing; a stylesheet that never came, or does not pin; a window too short): each time .is-off, nothing pinned, every run of the room's text shown, the reader at the top")
+    if skipped: print("room_scripts: not reached on this software renderer: " + ", ".join(skipped))
+
+
+@check
+async def room_first_frame(b):
+    """The pinned rooms are pinned from the first frame (the guard that arms them must not
+    block the first frame with a request of its own, and must not come after it either). Security Architecture,
+    Lifecycles, Proof and Company at 1440 x 900 and 390 x 844, as served and with turn.js 0.7 s late: in the first animation
+    frame the room is armed and its stage is sticky, no frame shows the ordinary layout before it, and until the room answers
+    nothing on the first screen shifts (layout shift under 0.01). 22 Dec 2026: and once more with the fonts held back until
+    that first frame stands, up to the room's own first picture: the lines keep their places when the letters come (Company's
+    headline took a line more in the stand-in face at 390, 0.046, but only when the fonts lost the race to the first frame)."""
+    slow, done = max(1.0, MODE["throttle"]), []
+    init = """((S) => { const F = window.__first = { frames: [], shift: 0 };
+      new PerformanceObserver(l => l.getEntries().forEach(e => { F.shift += e.value; })).observe({ type: 'layout-shift', buffered: true });
+      const f = () => { const h = document.querySelector(S); if (h && F.frames.length < 3) F.frames.push([h.classList.contains('is-off') ? 'ordinary' : 'armed', getComputedStyle(h.firstElementChild).position]); if (F.frames.length < 3) requestAnimationFrame(f); }; requestAnimationFrame(f); })(%s);"""
+    async def one(path, room, w, h, late):
+        ctx = await b.new_context(viewport={"width": w, "height": h}, has_touch=w < 500, is_mobile=w < 500)
+        await ctx.add_init_script(room_log(room) + init % json.dumps(room))
+        pg = await ctx.new_page()
+        tag = f"{path}@{w}{f', {late} late' if late else ''}"
+        painted = asyncio.Event()
+        async def wait(route, _request=None): await asyncio.sleep(0.7); await route.continue_()
+        async def hold(route, _request=None):
+            try: await asyncio.wait_for(painted.wait(), 25 * slow)
+            except asyncio.TimeoutError: pass
+            await route.continue_()
+        if late: await pg.route("**/js/turn.js*" if late == "turn.js" else "**/*.woff2", wait if late == "turn.js" else hold)
+        await pg.goto(f"{BASE}/{path}", wait_until="commit")
+        assert await until(pg, "!!window.__first && window.__first.frames.length > 0 && performance.getEntriesByName('first-contentful-paint').length > 0", int(20000 * slow)), (tag, "no first frame")
+        r = await pg.evaluate("window.__first")
+        assert r["frames"][0] == ["armed", "sticky"], (tag, "the first frame is not the pinned room", r["frames"], await pg.evaluate("window.__roomLog"))
+        assert r["shift"] < 0.01, (tag, "the first screen shifted", r["shift"])
+        if late == "the fonts":
+            assert not await pg.evaluate("[...document.fonts].some(f => f.status === 'loaded' && !/fallback/.test(f.family))"), (tag, "the fonts were not held back: nothing is measured here")
+            painted.set()
+            assert await until(pg, "document.fonts.status === 'loaded' && [...document.fonts].some(f => f.status === 'loaded' && !/fallback/.test(f.family))", int(20000 * slow)), (tag, "the fonts did not come")
+            assert await until(pg, f"({ROOM_UP})({json.dumps(room)})", int(30000 * slow)), (tag, "the room neither drew nor stood down")
+            await pg.wait_for_timeout(200); r = await pg.evaluate("window.__first"); assert r["shift"] < 0.01, (tag, "the first screen moved when its letters and its room came", r["shift"])
+        done.append(tag); await ctx.close()
+    for path, (room, _, _) in GUARDED.items():
+        await side_by_side([lambda w=w, h=h, late=late: one(path, room, w, h, late) for w, h in ((1440, 900), (390, 844)) for late in ("", "turn.js", "the fonts")])
+    print(f"room_first_frame: {len(done)} loads of {len(GUARDED)} pages (two sizes; as served, turn.js 0.7 s late, the fonts after the first frame): the first frame is the pinned room, no shift")
+
+
+# what asks for animation frames, by script (the stack of the caller names its file): a room that has let go asks for none.
+# Its own name: the Home's checks above have RAF_BY (it counts into window.__raf), and a second RAF_BY here replaced it
+# for them too (room_controls and room_reduced then read a counter that was never made)
+ROOM_RAF_BY = """(() => { const r = window.requestAnimationFrame.bind(window); window.__rafBy = {};
+  window.requestAnimationFrame = function (f) { const m = /\\/(room-[a-z-]+|world)\\.js/.exec(new Error().stack || ''); if (m) window.__rafBy[m[1]] = (window.__rafBy[m[1]] || 0) + 1; return r(f); }; })();"""
+ROOMS = {  # page: (the room, its canvas, where a reader midway through it has scrolled to, the part read there, does a short window make it let go)
+    "platform.html": ("[data-room-arch]", ".ra-cv", 2600, "#architecture", True),
+    "lifecycles.html": ("[data-room]", ".lr-cv", 1800, ".lr-beats > li", True),
+    "evidence.html": ('[data-room="proof"]', ".rp-cv", 830, "#verification > .container", True),
+    "company.html": ('[data-room="company"]', ".rc-cv", 1200, ".rc-story", True),   # at 1,200 px the heading has left and the story stands (company().dom)
+    "trust.html": ("[data-room-trust]", ".rt-cv", 300, None, True),
+    "research.html": (".rr", ".rr-cv", 200, None, False),
+}
+ROOM_UP = "(s) => { const h = document.querySelector(s); return !!h && (h.matches('.is-live.is-on') || h.classList.contains('is-off')); }"
+PART_IN_VIEW = """(s) => Array.from(document.querySelectorAll(s)).some(e => { const r = e.getBoundingClientRect(); return r.height > 0 && r.top > -12 && r.top < innerHeight * 0.6; })"""
+
+
+@check
+async def room_exit(b):
+    """A running room that lets go midway gives the page back whole. After 1,800 px of
+    scroll and a resize, Lifecycles was left with a zero-opacity, inert title and introduction and six of its seven
+    list items at opacity 0; Company kept clips and masks on both panels after a lost context; Security Architecture
+    kept an active-looking Pause button; and every room went on asking for a frame sixty times a second.
+    On Security Architecture, Lifecycles, Proof, Company, Trust and Research (the Research room only by a lost
+    context: it restages itself for a short window and stays), with a reader midway through the room, three ways out,
+    each from a fresh page: the graphics context is lost; a 1440 x 900 window becomes 844 x 390; a 390 x 844 phone is
+    turned to 844 x 390. After each the room must be .is-off with no pinned stage, none of its controls shown, no part
+    inert, every run of its text shown on a scroll through it, no animation frame asked for by its script in a second,
+    and the part the reader was at in view. Then the window is turned back: the room stays off, and its text stays
+    whole. Where a renderer does not start a room at all (a software renderer on Security Architecture), there is
+    nothing to leave and the page is skipped for that renderer; at least one room must have been left."""
+    slow, left, skipped = max(1.0, MODE["throttle"]), 0, []
+    ways = (("lost", 1440, 900), ("short", 1440, 900), ("turned", 390, 844))
+    for path, (room, cv, y, part, shortens) in ROOMS.items():
+        for way, w, h in ways:
+            if way != "lost" and not shortens: continue
+            ctx = await b.new_context(viewport={"width": w, "height": h}, has_touch=w < 500, is_mobile=w < 500)
+            await ctx.add_init_script(ROOM_RAF_BY)
+            pg = await ctx.new_page()
+            errs = []
+            pg.on("pageerror", lambda e, errs=errs: errs.append(str(e)))
+            await pg.goto(f"{BASE}/{path}", wait_until="load")
+            tag = f"{path}@{w}x{h}, {way}"
+            assert await until(pg, f"({ROOM_UP})({json.dumps(room)})", int(40000 * slow)), (tag, "the room neither started nor let go")
+            await pg.wait_for_timeout(500)
+            st = await pg.evaluate(ROOM_STATE, [room, ROOM_CONTROLS])
+            if st["off"]:
+                skipped.append(tag); await ctx.close(); continue
+            await pg.evaluate("(y) => scrollTo({ top: y, behavior: 'instant' })", y)
+            await pg.wait_for_timeout(int(1400 * slow))
+            if way == "lost":
+                lost = await pg.evaluate("(s) => { const c = document.querySelector(s), gl = c && (c.getContext('webgl2') || c.getContext('webgl')), x = gl && gl.getExtension('WEBGL_lose_context'); if (x) x.loseContext(); return !!x; }", cv)
+                assert lost, (tag, "the room's context could not be lost: nothing was tested")
+            else:
+                await pg.set_viewport_size({"width": 844, "height": 390})
+            assert await until(pg, f"document.querySelector({json.dumps(room)}).classList.contains('is-off')", int(8000 * slow)), (tag, "the room did not let go", await pg.evaluate(ROOM_STATE, [room, ROOM_CONTROLS]))
+            await pg.wait_for_timeout(1100)                              # past site.js's own settle after a resize
+            st = await pg.evaluate(ROOM_STATE, [room, ROOM_CONTROLS])
+            pins = path != "research.html"                               # the Research index keeps its picture as a sticky backdrop, room or still
+            assert not st["live"] and not (pins and st["stage"] == "sticky"), (tag, "the stage is still pinned", st)
+            assert not st["controls"] and not st["inert"], (tag, "a control of the room is still shown, or a part is inert", st)
+            if part: assert await pg.evaluate(PART_IN_VIEW, part), (tag, f"the reader is not at the part they were reading ({part})", await pg.evaluate("scrollY"))
+            await pg.evaluate("window.__rafBy = {}")
+            await pg.wait_for_timeout(1000)
+            asked = await pg.evaluate("window.__rafBy")
+            assert not asked, (tag, "the room's script still asks for animation frames after it let go", asked)
+            if path != "research.html":                                  # the Research index shows one note's figure at a time: its other labels are not shown by design
+                read = await room_unread(pg, room)
+                assert not read["unread"], (tag, f"{len(read['unread'])} of {read['runs']} runs of the room's text are never shown", read["unread"][:6])
+            if way != "lost":
+                if part: await pg.evaluate("(s) => document.querySelector(s).scrollIntoView({ block: 'start', behavior: 'instant' })", part)
+                await pg.wait_for_timeout(400)
+                await pg.set_viewport_size({"width": w, "height": h})
+                await pg.wait_for_timeout(1300)
+                st = await pg.evaluate(ROOM_STATE, [room, ROOM_CONTROLS])
+                assert st["off"] and not st["live"] and not (pins and st["stage"] == "sticky") and not st["controls"] and not st["inert"], (tag, "turned back, the room is not the ordinary page", st)
+                if path != "research.html":
+                    read = await room_unread(pg, room)
+                    assert not read["unread"], (tag, f"turned back: {len(read['unread'])} of {read['runs']} runs of the room's text are never shown", read["unread"][:6])
+            assert not errs, (tag, errs[:3])
+            left += 1
+            await ctx.close()
+    assert left >= 1, ("room_exit: no room started on this renderer, nothing was tested", skipped)
+    assert MODE["gl"] == "swiftshader" or not skipped, ("room_exit: on a real GPU every room must start", skipped)
+    print(f"room_exit: {left} exits (a lost context, a window made short, a phone turned) across {len(ROOMS)} rooms: each time .is-off, nothing pinned, no control and no inert part left, the reader at the part they were reading, no frame asked for, all of the room's text shown"
+          + (f"; not started on this renderer, so nothing to leave: {len(skipped)} ({', '.join(sorted(set(t.split('@')[0] for t in skipped)))})" if skipped else ""))
+
+
+PINNED = ("lifecycles.html", "platform.html", "evidence.html", "company.html")   # the rooms that pin their stage for several screens
+FORCE_ROOM = "window.__raForce = true;"   # Security Architecture's room starts on a software renderer too (its loader's own switch): the faults below come before anything is drawn
+
+
+@check
+async def room_turned_early(b):
+    """A phone turned while its room is still on the way (with the three.js library held at
+    390 x 844 and the phone turned to 844 x 390, the stylesheet had let go of the stage and nobody heard; the library
+    then arrived, and the room posed an ordinary page: on Lifecycles two entries on screen at opacity 0, on Security
+    Architecture the explorer, on Proof the verification clipped away, on Company the story; the live site did the
+    same). On the four pages that pin a stage, under reduced motion as in the review, three moments: the room's first
+    script has not come (Company too since 22 Dec 2026: the guard arms it), the library has
+    not come, the room's models have not come. The phone is turned: the room lets go there and then. What was held is
+    released: the room must not start (no .is-live, no .is-on, no hook of its own on the page), every run of its text is
+    shown, and turned back upright it is still the ordinary page."""
+    slow, done = max(1.0, MODE["throttle"]), []
+    moments = {"its first script": None, "the library": "**/vendor/three/three.core.min.js*", "its models": "**/*.bin"}
+    async def one(path, moment):
+        room = ROOMS[path][0]
+        ctx = await b.new_context(viewport={"width": 390, "height": 844}, has_touch=True, is_mobile=True, reduced_motion="reduce")
+        await ctx.add_init_script(FORCE_ROOM + room_log(room))
+        pg = await ctx.new_page()
+        tag, errs, hit, gate = f"{path}: turned before {moment} came", [], asyncio.Event(), asyncio.Event()
+        pg.on("pageerror", lambda e: errs.append(str(e)))
+        async def hold(route, _request=None):
+            hit.set(); await gate.wait()
+            try: await route.continue_()
+            except Exception: pass                                      # the page was closed meanwhile
+        await pg.route(moments[moment] or GUARDED[path][1], hold)
+        await pg.goto(f"{BASE}/{path}", wait_until="commit")
+        try: await asyncio.wait_for(hit.wait(), 25 * slow)
+        except asyncio.TimeoutError: raise AssertionError((tag, "it was never asked for, nothing was tested", await pg.evaluate("window.__roomLog")))
+        await pg.wait_for_timeout(300)
+        assert not await pg.evaluate(ROOM_EXITED), (tag, "the room had let go before the phone was turned, nothing was tested", await pg.evaluate("window.__roomLog"))
+        await pg.set_viewport_size({"width": 844, "height": 390})
+        assert await until(pg, ROOM_EXITED, int(2000 * slow)), (tag, "the stylesheet let go of the stage and the room did not", await pg.evaluate(ROOM_STATE, [room, ROOM_CONTROLS]))
+        gate.set()
+        await pg.wait_for_timeout(int(2500 * slow))
+        for turned in (True, False):
+            if not turned: await pg.set_viewport_size({"width": 390, "height": 844}); await pg.wait_for_timeout(1300)
+            st, log, hooks = await pg.evaluate(ROOM_STATE, [room, ROOM_CONTROLS]), await pg.evaluate("window.__roomLog"), await pg.evaluate(ROOM_HOOKS)
+            where = tag if turned else tag + ", then turned back"
+            assert log[-1][1] == "is-off" and st["stage"] != "sticky" and not st["controls"] and not st["inert"], (where, "the room is not the ordinary page", st, log)
+            assert moment == "its models" or not any("is-live" in x[1] for x in log), (where, "the room started on a page that is no longer pinned", log)
+            assert not hooks, (where, "the room that let go still has its hook on the page", hooks)
+            read = await room_unread(pg, room, 200)
+            assert not read["unread"], (where, f"{len(read['unread'])} of {read['runs']} runs of the room's text are never shown", read["unread"][:6])
+        assert not errs, (tag, errs[:3])
+        done.append(tag); await ctx.close()
+    bad = []
+    for moment in moments:                                              # nothing is drawn while a room is on its way
+        await side_by_side([lambda path=path: gathered(bad, f"{path}: turned before {moment} came", lambda: one(path, moment)) for path in PINNED])
+    assert not bad, f"{len(bad)} of {3 * len(PINNED)} cases:\n  " + "\n  ".join(bad)
+    assert len(done) == 3 * len(PINNED), done
+    print(f"room_turned_early: {len(done)} turns on {len(PINNED)} pages (before the room's first script, the library, or its models came): the room lets go at once, does not start when they come, and all of its text is shown, turned and turned back")
+
+
+@check
+async def room_below(b):
+    """A reader who has left a room is not taken back into it when it lets go (at the foot of
+    Lifecycles, 2,355 px below its room, a lost graphics context moved the page from 8,192 to 2,438, to the gate the
+    camera had stopped at; Security Architecture, Proof and Company did the same). On the four pages that pin a stage,
+    with the room running: the reader stops midway, then goes straight on, once to the page's foot and once to where the
+    next section has risen to a third of the screen from its top. The context is lost at 1366 x 768: what the reader saw
+    (the footer; the next section) stays where it was on the screen, to 3 px. A 390 x 844 phone is turned to 844 x 390:
+    it is still on the screen. Where a renderer does not start a room there is nothing to leave."""
+    slow, done, skipped, bad = max(1.0, MODE["throttle"]), [], [], []
+    where = """([s, foot]) => { const h = document.querySelector(s), n = foot ? document.querySelector('.footer') : h.nextElementSibling; return [Math.round(n.getBoundingClientRect().top * 10) / 10, innerHeight, Math.round(scrollY)]; }"""
+    async def one(path, way, foot):
+        room, cv, y, _, _ = ROOMS[path]
+        w, h = (1366, 768) if way == "lost" else (390, 844)
+        ctx, pg = await open_page(b, path, w, h, touch=w < 500)
+        tag = f"{path}@{w}, {way} {'at the foot' if foot else 'as the next section rises'}"
+        assert await until(pg, f"({ROOM_UP})({json.dumps(room)})", int(40000 * slow)), (tag, "the room neither started nor let go")
+        if not await pg.evaluate(f"document.querySelector({json.dumps(room)}).matches('.is-live.is-on')"):
+            why_not = await pg.evaluate(ROOM_NO_GPU)
+            assert why_not and path == "platform.html", (tag, "the room did not start")
+            skipped.append(tag); await ctx.close(); return
+        await pg.evaluate("(y) => scrollTo({ top: y, behavior: 'instant' })", y)
+        await pg.wait_for_timeout(int(700 * slow))
+        await pg.evaluate("([s, foot]) => scrollTo({ top: foot ? 1e6 : scrollY + document.querySelector(s).nextElementSibling.getBoundingClientRect().top - innerHeight * 0.32, behavior: 'instant' })", [room, foot])
+        await pg.wait_for_timeout(int(700 * slow))
+        a = await pg.evaluate(where, [room, foot])
+        if way == "lost": await pg.evaluate("(s) => { const c = document.querySelector(s); (c.getContext('webgl2') || c.getContext('webgl')).getExtension('WEBGL_lose_context').loseContext(); }", cv)
+        else: await pg.set_viewport_size({"width": 844, "height": 390})
+        assert await until(pg, f"document.querySelector({json.dumps(room)}).classList.contains('is-off')", int(8000 * slow)), (tag, "the room did not let go")
+        await pg.wait_for_timeout(1200)                                  # past site.js's own settle after a resize
+        z = await pg.evaluate(where, [room, foot])
+        what = "the footer" if foot else "the next section"
+        if way == "lost": assert abs(z[0] - a[0]) <= 3, (tag, f"{what} stood at {a[0]:.0f} px on the screen and is at {z[0]:.0f}; scrollY {a[2]} -> {z[2]}")
+        else: assert z[0] < z[1] * 0.9, (tag, f"{what} was on the screen ({a[0]:.0f} of {a[1]} px) and is not ({z[0]:.0f} of {z[1]}); scrollY {a[2]} -> {z[2]}")
+        done.append(tag); await ctx.close()
+    for path in PINNED:
+        for way in ("lost", "turned"):
+            for foot in (True, False): await gathered(bad, f"{path}, {way}", lambda: one(path, way, foot))
+    assert not bad, f"{len(bad)} of {4 * len(PINNED)} cases:\n  " + "\n  ".join(bad)
+    assert done, ("no room started on this renderer, nothing was tested", skipped)
+    print(f"room_below: {len(done)} exits (a lost context, a turned phone) with the reader past the room, at the page's foot or as the next section rises: what they saw is still there" + (f"; not started on this renderer: {len(skipped)} (Security Architecture)" if skipped else ""))
+
+
+@check
+async def room_refusal(b):
+    """A room whose model is refused while it is still being built leaves the page as if it had never come (second
+    on Security Architecture the refusal came during a pause of the start-up, before the room had
+    anything to clean up; the start-up went on, paused the explorer's own drawing, added the boundary's button and
+    listened to the layers, and opening layer 07 scrolled the ordinary page from 1,563 to 1,842). At 390 x 844 and four
+    times slower than this machine, on the four pages that pin a stage: every model file is refused, the room's start-up
+    has run to its end (it gives its renderer back), and then: .is-off, no control and no hook of the room, nothing
+    added to the stage, no part inert. On Security Architecture the explorer's drawing is not paused, and opening layer
+    07 opens it and moves the page by nothing."""
+    slow, done = max(1.0, MODE["throttle"]), []
+    # the renderer takes its listener for a lost context off the canvas when it is given back: the start-up's last act
+    ended = """(() => { window.__ended = 0; const off = EventTarget.prototype.removeEventListener; EventTarget.prototype.removeEventListener = function (t) { if (t === 'webglcontextlost') window.__ended++; return off.apply(this, arguments); }; })();"""
+    async def one(path):
+        room = ROOMS[path][0]
+        ctx = await b.new_context(viewport={"width": 390, "height": 844}, has_touch=True, is_mobile=True)
+        await ctx.add_init_script(FORCE_ROOM + ended + room_log(room))
+        pg = await ctx.new_page()
+        if MODE["throttle"] < 4:
+            cdp = await pg.context.new_cdp_session(pg); await cdp.send("Emulation.setCPUThrottlingRate", {"rate": 4}); CDP_KEEP.append(cdp)
+        tag, asked, errs = f"{path}: its models refused while it is built", [], []
+        pg.on("pageerror", lambda e, errs=errs: errs.append(str(e)))
+        async def refuse(route, _request=None, asked=asked): asked.append(1); await route.abort()
+        await pg.route("**/*.bin", refuse)
+        await pg.goto(f"{BASE}/{path}", wait_until="load")
+        assert await until(pg, ROOM_EXITED, int(30000 * slow)), (tag, "the room never let go", await pg.evaluate("window.__roomLog"))
+        assert asked, (tag, "no model was asked for, nothing was tested")
+        assert await until(pg, "window.__ended > 0", int(30000 * slow)), (tag, "the start-up never gave its renderer back")
+        await pg.wait_for_timeout(500)
+        st, hooks = await pg.evaluate(ROOM_STATE, [room, ROOM_CONTROLS + ", .ra-bound"]), await pg.evaluate(ROOM_HOOKS)
+        left = await pg.evaluate("(s) => document.querySelectorAll(s + ' :is(.ra-bound, .rp-dl)').length", room)
+        assert st["off"] and not st["live"] and not st["controls"] and not st["inert"], (tag, "the room let go and left something behind", st)
+        paused = await pg.evaluate("(() => { const a = document.querySelector('.arch'); return a ? [a.classList.contains('is-paused'), document.querySelector('.arch-motion').textContent.trim()] : [false]; })()")
+        assert not hooks and not left and not paused[0], (tag, "the room let go and left something behind: its hook, parts it added to the page, the explorer's own drawing paused", hooks, left, paused)
+        if path == "platform.html":
+            layer = pg.locator(".arch-layer").nth(6)
+            await layer.scroll_into_view_if_needed(); await pg.wait_for_timeout(600)
+            y0 = await pg.evaluate("scrollY")
+            await layer.click(); await pg.wait_for_timeout(1500)
+            y1 = await pg.evaluate("scrollY")
+            assert await layer.get_attribute("aria-expanded") == "true" and abs(y1 - y0) <= 2, (tag, f"opening layer 07 should open it and leave the page where it is: scrollY {y0} -> {y1}, expanded {await layer.get_attribute('aria-expanded')}")
+        assert not errs, (tag, errs[:3])
+        done.append(path.split(".")[0]); await ctx.close()
+    bad = []
+    for path in PINNED: await gathered(bad, f"{path}: its models refused while it is built", lambda: one(path))
+    assert not bad, f"{len(bad)} of {len(PINNED)} pages:\n  " + "\n  ".join(bad)
+    print(f"room_refusal: {', '.join(done)}: models refused while the room was being built: no control, no hook, no part of the room left; Security Architecture's explorer draws, and opening layer 07 does not move the page")
+
+
+ROOM_HEADINGS = """(s) => Array.from(document.querySelectorAll(s + ' h1, ' + s + ' h2, ' + s + ' h3')).filter(e => { for (let x = e; x; x = x.parentElement) { if (x.hidden || getComputedStyle(x).display === 'none') return false; } return true; })
+  .map(e => e.textContent.replace(/[\\s\\u00a0]+/g, '')).filter(Boolean)"""   # compared without spaces: an accessible name joins inline parts with one, the text does not
+ROOM_BARRED = """(s) => Array.from(document.querySelectorAll(s + ' *')).filter(e => (e.inert || e.getAttribute('aria-hidden') === 'true') && e.querySelector('h1, h2, h3, a[href], button')).map(e => e.className || e.tagName)"""
+
+
+@check
+async def room_reading(b):
+    """A room keeps one reading order for a screen reader wherever the camera stands (on Lifecycles
+    the introduction was inert at load, so the Lifecycle 01 heading, the ETF explanation and the six-gate description
+    were out of the accessibility tree; scrolled into the gates, the H1 and 'Run one simulated session' were too).
+    On the six room pages at 1440 x 900, at the room's top, a third of the way in and near its end: every heading
+    written in the room (h1 to h3, not display: none) is a heading in the browser's accessibility tree, and no element
+    that holds a heading, a link or a button is inert or aria-hidden. On Lifecycles, where the room runs: from the
+    gates, Shift+Tab from the first gate's button reaches 'Run one simulated session' and the room brings the first
+    screen back with it (the route back to the page's first action)."""
+    slow, n, back = max(1.0, MODE["throttle"]), 0, False
+    for path, (room, cv, y, part, shortens) in ROOMS.items():
+        ctx, pg = await open_page(b, path, 1440, 900)
+        assert await until(pg, f"({ROOM_UP})({json.dumps(room)})", int(40000 * slow)), (path, "the room neither started nor let go")
+        live = room_ran(path, await pg.evaluate(f"document.querySelector({json.dumps(room)}).matches('.is-live.is-on')"), "the reading order with the room running" + (", and Shift+Tab from its gates" if path == "lifecycles.html" else ""))
+        cdp = await pg.context.new_cdp_session(pg)
+        for frac in (0, 0.35, 0.85):
+            await pg.evaluate("([s, f]) => { const r = document.querySelector(s).getBoundingClientRect(); scrollTo({ top: Math.max(0, r.top + scrollY + f * Math.max(0, r.height - innerHeight)), behavior: 'instant' }); }", [room, frac])
+            await pg.wait_for_timeout(int(1000 * slow))
+            want = await pg.evaluate(ROOM_HEADINGS, room)
+            tree = (await cdp.send("Accessibility.getFullAXTree"))["nodes"]
+            have = {re.sub(r"[\s\u00a0]+", "", (nd.get("name") or {}).get("value") or "") for nd in tree if (nd.get("role") or {}).get("value") == "heading" and not nd.get("ignored")}
+            missing = [t for t in want if t not in have]
+            assert want and not missing, (path, f"{int(frac * 100)} % into the room", "headings written in the room but not in the accessibility tree", missing)
+            barred = await pg.evaluate(ROOM_BARRED, room)
+            assert not barred, (path, f"{int(frac * 100)} % into the room", "inert or aria-hidden around a heading, a link or a button", barred)
+            n += 1
+        if path == "lifecycles.html" and live:
+            await pg.evaluate("scrollTo({ top: 1800, behavior: 'instant' })")
+            await pg.wait_for_timeout(int(1400 * slow))
+            assert await pg.evaluate("+getComputedStyle(document.querySelector('.lr-first')).opacity < 0.1"), (path, "at the gates the first screen's words should have left the picture")
+            await pg.locator(".lr-rail button").first.focus()
+            await pg.keyboard.press("Shift+Tab")
+            assert await until(pg, "document.activeElement && document.activeElement.matches('.lr-first a') && +getComputedStyle(document.querySelector('.lr-first')).opacity > 0.9", int(6000 * slow)), (
+                path, "Shift+Tab from the first gate did not reach 'Run one simulated session' with the first screen shown",
+                await pg.evaluate("[document.activeElement && (document.activeElement.className || document.activeElement.tagName), getComputedStyle(document.querySelector('.lr-first')).opacity, scrollY]"))
+            back = True
         await ctx.close()
+    print(f"room_reading: {n} readings on {len(ROOMS)} room pages (the room's top, a third in, near its end): every heading written in the room is in the accessibility tree, nothing inert or aria-hidden around a heading, link or button" + ("; Lifecycles: Shift+Tab from the gates reaches the first screen's link and brings the first screen back" if back else ""))
+
+
+# every run of text on screen that a reader can see (its box, its words), within the given parts of a room
+SAID = r"""(sel) => { const W = innerWidth, H = innerHeight, out = []; for (const root of document.querySelectorAll(sel)) { const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  while (w.nextNode()) { const n = w.currentNode, e = n.parentElement; if (!n.data.trim() || e.closest('script, noscript, svg, .sr-only')) continue;
+    let o = 1; for (let c = e; c && c !== document.body; c = c.parentElement) { const s = getComputedStyle(c); if (s.visibility === 'hidden' || s.display === 'none' || /^inset/.test(s.clipPath)) o = 0; o *= +s.opacity; } if (o < .6) continue;
+    const r = document.createRange(); r.selectNodeContents(n); for (const b of r.getClientRects()) if (b.width > 1 && b.height > 1) out.push([b.left, b.top, b.right, b.bottom, n.data.replace(/\s+/g, ' ').trim(), b.left >= -1 && b.top >= 0 && b.right <= W + 1 && b.bottom <= H + 1]); } }
+  return out; }"""
+
+
+# what the two pages say of the record and of the cost index (22 Dec 2026: the pairs were looked for anywhere
+# on the screen, so two of them could have traded places; and one step on, the record stood without its limit)
+SESSION_LIMIT = "Limited proof-of-concept period on live capital · not a forecast"
+COST_PAIRS = {"Cost of carry": (45, 0), "Counterparty risk": (37, 0), "Technology": (10, 3.3), "Management": (8, 4)}
+COST_SUM = "In this illustrative model 100 falls to 7.3; our 90% is that fall, rounded down."
+# a cost's row as the page shows it: its name, its pair, and the blocks drawn in it (how many, and how much of them is filled)
+COST_READ = r"""(root) => [...document.querySelectorAll(root + ' .pf-ck > div')].map(d => { const t = e => e ? e.textContent.replace(/\s+/g, ' ').trim() : '', g = [...d.querySelectorAll('.cost-blk i')];
+  return { name: t(d.querySelector('dt')), pair: t(d.querySelector('dd > b')), seen: [d.querySelector('dt'), d.querySelector('dd > b')].every(e => e && e.getClientRects().length && getComputedStyle(e).visibility === 'visible'),
+    n: g.length, kept: g.reduce((a, i) => a + (i.matches('.is-gone, .is-rest') ? 0 : i.matches('.is-part') ? parseFloat(i.style.getPropertyValue('--f')) / 100 : 1), 0) }; })"""
+async def cost_rows_read(pg, tag, root):
+    """each named cost shows its own two weights, and the blocks in its row are those two weights"""
+    rows = await pg.evaluate(COST_READ, root)
+    bad = [] if [r["name"] for r in rows] == list(COST_PAIRS) else [f"{tag}: the costs named are {[r['name'] for r in rows]}"]
+    for r in rows:
+        a, k = COST_PAIRS.get(r["name"], (None, None))
+        if a is not None and (r["pair"] != f"{a:g} → {k:g}" or not r["seen"]): bad.append(f"{tag}: {r['name']} reads {r['pair']!r}{'' if r['seen'] else ' (not shown)'}; its weights are {a:g} and {k:g}")
+        if a is not None and r["n"] and (r["n"] != a or abs(r["kept"] - k) > 0.05): bad.append(f"{tag}: {r['name']} is drawn as {r['n']} blocks, {r['kept']:.1f} of them kept; its weights are {a:g} and {k:g}")
+    return bad
+def words_meet(runs):
+    """the runs of words (SAID) that lie over one another: by more than a third of the lower one's height, as lines set close do not"""
+    out = []
+    for i, x in enumerate(runs):
+        for y in runs[i + 1:]:
+            tall = min(x[3] - x[1], y[3] - y[1])
+            if min(x[2], y[2]) - max(x[0], y[0]) > 1 and min(x[3], y[3]) - max(x[1], y[1]) > max(3, tall * .34): out.append(f"{x[4]!r} lies over {y[4]!r}")
+    return out
+
+
+NO_GL = "(() => { const o = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function(k, ...a) { return /webgl/.test(k) ? null : o.call(this, k, ...a); }; })();"
+LIMIT_AT = r"""(sel) => { const [rec, lim] = sel.map(s => document.querySelector(s)); if (!rec || !lim) return null;
+  const box = e => { const r = document.createRange(); r.selectNodeContents(e); const b = (e.matches('.proof') ? e : r).getBoundingClientRect(); return [b.left, b.top, b.right, b.bottom]; };
+  const seen = e => { let o = 1; for (let c = e; c && c !== document.documentElement; c = c.parentElement) { const s = getComputedStyle(c); if (s.visibility !== 'visible' || s.display === 'none' || /^inset/.test(s.clipPath) || c.getAttribute('aria-hidden') === 'true' || c.inert) return 0; o *= +s.opacity; } return o; };
+  return { rec: box(rec), lim: box(lim), seen: [seen(rec), seen(lim)], says: lim.textContent.replace(/\s+/g, ' ').trim(), day: rec.textContent.replace(/\s+/g, ' ').trim().slice(0, 6), size: parseFloat(getComputedStyle(lim).fontSize), nav: document.querySelector('.nav').getBoundingClientRect().bottom, W: innerWidth, H: innerHeight }; }"""
+
+
+@check
+async def layers_by_name(b):
+    """22 Dec 2026: in Security Architecture's descent a phone showed eight numbers and no names, so
+    a reader could not jump to a layer they knew by name. At 390 x 844, 375 x 667 and 320 x 568 (touch) and on an upright
+    tablet: with the room running, all eight names and "The boundary" stand in the index at every stop tried, whole, in the
+    window, none over another, each a target of 24 px or more; the index keeps its place from stop to stop; and a tap on
+    MCP server, on The boundary and on Model layer takes the reader there, with that layer's sentence under the index.
+    And "See the stack run on live capital" leads first to the page that shows it, Proof."""
+    names = ["Signal intelligence", "Model layer", "Domain-specific agents", "Execution Council", "Routing layer", "Execution layer", "MCP server", "Authentication layer"]
+    read = r"""() => { const list = document.querySelector('#architecture .arch-list'), W = innerWidth, H = innerHeight, box = r => [r.left, r.top, r.right, r.bottom];
+      const text = e => { const g = document.createRange(); g.selectNodeContents(e); return box(g.getBoundingClientRect()); }, shown = e => { let o = 1; for (let x = e; x; x = x.parentElement) o *= +getComputedStyle(x).opacity; return o > .9 && getComputedStyle(e).visibility !== 'hidden' && getComputedStyle(e).clipPath === 'none'; };
+      const rows = [...list.querySelectorAll('.arch-layer')].map(b => { const n = b.querySelector('.nm'); return { name: n.textContent.replace(/\s+/g, ' ').trim(), ok: shown(n), text: text(n), hit: box(b.getBoundingClientRect()), on: b.getAttribute('aria-expanded') }; });
+      const bd = list.querySelector('.ra-bound'); rows.splice(4, 0, { name: 'The boundary', ok: shown(bd), text: box(bd.getBoundingClientRect()), hit: box(bd.getBoundingClientRect()), on: bd.getAttribute('aria-current') });
+      const p = list.querySelector('.arch-panel:not([hidden]) > p'), l = list.querySelector('.arch-bound.ra-at .ab-line'), say = p || l;
+      return { at: document.querySelector('[data-room-arch]').dataset.at, top: list.getBoundingClientRect().top, rows, say: say ? say.textContent.replace(/\s+/g, ' ').trim() : '', sayBox: say ? text(say) : null, W, H }; }"""
+    done = []
+    for w, h in ((390, 844), (375, 667), (320, 568), (768, 1024)):
+        tag, errs = f"platform.html@{w}x{h}", []
+        ctx, pg = await open_page(b, "platform.html", w, h, touch=True, errs=errs)
+        assert await until(pg, ROOM_SETTLED, patience(30000)), (tag, "the room neither ran nor stood down")
+        first = await pg.evaluate("(() => { const a = document.querySelector('.cta-band .row a'); return a ? a.getAttribute('href') : ''; })()")
+        assert first == "evidence.html", (tag, "'See the stack run on live capital' leads first to", first)
+        if not room_ran(tag, await pg.evaluate("document.querySelector('[data-room-arch]').matches('.is-live.is-on')"), "the index of names in the descent"): await ctx.close(); break
+        await pg.locator(".ra-first a[href='#architecture']").tap()
+        tops = []
+        async def stands(at, say):
+            ok = await until(pg, f"(() => {{ const h = document.querySelector('[data-room-arch]'); return h.dataset.at === '{at}' && +getComputedStyle(h.querySelector('.ra-open')).opacity > .95; }})()", patience(12000))
+            await pg.wait_for_timeout(900)
+            g = await pg.evaluate(read)
+            assert ok and g["at"] == str(at), (tag, "the camera is not at stop", at, g["at"])
+            assert say in g["say"] and g["sayBox"][3] <= g["H"] and g["sayBox"][1] >= g["rows"][4]["hit"][3], (tag, at, "the open layer's sentence", g["say"], g["sayBox"])
+            assert [r["name"] for r in g["rows"]] == names[:4] + ["The boundary"] + names[4:], (tag, at, [r["name"] for r in g["rows"]])
+            for r in g["rows"]:
+                l, t, rr, bb = r["text"]
+                assert r["ok"] and l >= 0 and rr <= g["W"] and t >= 64 and bb <= g["H"], (tag, at, "a name a reader cannot see whole", r)
+                assert r["hit"][3] - r["hit"][1] >= 24 and r["hit"][2] - r["hit"][0] >= 24, (tag, at, "a target under 24 px", r)
+            for i, a in enumerate(g["rows"]):
+                for c in g["rows"][i + 1:]:
+                    x, y = min(a["text"][2], c["text"][2]) - max(a["text"][0], c["text"][0]), min(a["text"][3], c["text"][3]) - max(a["text"][1], c["text"][1])
+                    assert x <= 1 or y <= 1, (tag, at, "two names over each other", a, c)
+            tops.append(g["top"])
+        await stands(1, "live data")
+        for name, at, say in (("MCP server", 8, "secure, customer-scoped MCP servers"), ("The boundary", 5, "nothing crosses it without a decision"), ("Model layer", 2, "execute nothing on its own")):
+            await (pg.locator(".ra-bound") if at == 5 else pg.locator(f".arch-layer:has-text('{name}')")).tap()
+            await stands(at, say)
+        assert max(tops) - min(tops) <= 1, (tag, "the index moves from stop to stop", tops)
+        assert not errs, (tag, errs)
+        done.append(f"{w} x {h}"); await ctx.close()
+    print(f"layers_by_name: Proof is the first way on from 'See the stack run on live capital'; the eight names and the boundary stand in the index, whole, and a tap on a name leads to its floor ({', '.join(done) or 'no room on this renderer'})")
+
+
+@check
+async def lc_settles(b):
+    """22 Dec 2026: P-47524, followed from Signal on, was gone at Settle on a phone, and on a desktop its
+    label stayed at Matching for a reader who stopped a little past the last station. At 1440 x 900, 390 x 844 and
+    320 x 568, coming to rest at four places from the last station on, as far as the next section's rise leaves the record
+    in the picture: within a few seconds the label stands, whole and in the window, and says that the order is in the
+    ledger; it lies over none of the gate's own words. With every letter LETTER_PX wider (CI's renderer) the six names of
+    the step strip and the foot stay between the window's edges on both phones, at a gate and at the last one."""
+    read = r"""() => { const q = s => document.querySelector(s), b = e => { const r = e.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom]; }, t = q('.lr-tag'), li = q('.lr-beats > li:last-child'), g = document.createRange();
+      const words = [...li.querySelectorAll('h3, .lr-p')].map(e => { g.selectNodeContents(e); return b(g); });
+      const strip = [...document.querySelectorAll('.lr-rail button, .lr-foot > *, .lr-acts > *')].filter(e => e.getClientRects().length).map(e => [e.textContent.trim().replace(/\s+/g, ' ') || e.className, ...b(e)]);
+      return { s: __lr.s, o: +t.style.opacity, says: t.innerText.replace(/\s+/g, ' ').trim(), tag: b(t), wordsO: +li.style.opacity, words, strip, W: innerWidth, H: innerHeight }; }"""
+    go = "(v) => { const h = document.querySelector('.lr'), r = h.getBoundingClientRect(); scrollTo({ top: scrollY + r.top + v * (r.height - document.querySelector('.lr-stage').clientHeight) / 9, behavior: 'instant' }); }"
+    done = []
+    for w, h in ((1440, 900), (390, 844), (320, 568)):
+        tag, errs = f"lifecycles.html@{w}x{h}", []
+        ctx, pg = await open_page(b, "lifecycles.html", w, h, touch=w < 500, errs=errs)
+        assert await until(pg, ROOM_ANY, patience(30000)), (tag, "the room neither ran nor stood down")
+        if not room_ran(tag, await pg.evaluate("document.querySelector('.lr').matches('.is-on') && !!window.__lr"), "the order at the last gate"): await ctx.close(); break
+        await pg.evaluate("document.fonts.ready.then(() => 1)")
+        for at in (8.0, 8.2, 8.4, 8.6):
+            await pg.evaluate(go, 7.0); await pg.wait_for_timeout(300)
+            await pg.evaluate(go, at)
+            ok = await until(pg, "(() => { const t = document.querySelector('.lr-tag'); return __lr.s > 7.9 && +t.style.opacity > .9 && t.lastElementChild.textContent === 'In the ledger'; })()", patience(9000))
+            g = await pg.evaluate(read)
+            assert ok and g["says"].startswith("P-47524"), (tag, f"stopped at {at}, the order's label", g["says"], "opacity", g["o"])
+            l, t, r, bb = g["tag"]
+            assert l >= 0 and r <= g["W"] and t >= 64 and bb <= g["H"], (tag, at, "the label is not whole in the window", g["tag"])
+            over = [x for x in g["words"] if g["wordsO"] > .02 and min(r, x[2]) - max(l, x[0]) > 1 and min(bb, x[3]) - max(t, x[1]) > 1]
+            assert not over, (tag, at, "the label lies over the gate's words", g["tag"], over)
+        if w < 500 and not (await pg.evaluate(WHOLE_PX))["whole"]:
+            await letters(pg, LETTER_PX)
+            for at in (3.0, 8.0):
+                await pg.evaluate(go, at); await pg.wait_for_timeout(700)
+                out = [x for x in (await pg.evaluate(read))["strip"] if x[1] < -.5 or x[3] > w + .5]
+                assert not out, (tag, at, "with wide letters these leave the window", out)
+        assert not errs, (tag, errs)
+        done.append(f"{w} x {h}"); await ctx.close()
+    print(f"lc_settles: P-47524 is followed to 'In the ledger' wherever the reader stops at the last gate, clear of its words; the step strip and the foot hold their words with wide letters ({', '.join(done) or 'no room on this renderer'})")
+
+
+@check
+async def session_limit(b):
+    """Wherever the record of a session is on screen, what limits it stands beside it (22 Dec 2026: opened at
+    evidence.html#verification the page showed "Day 10, Discount, Broker confirmation, Settled" under "Schematic ·
+    Illustrative" alone, which speaks of the drawing). Proof opened directly at #verification, at eight sizes from 320 x 568 to
+    1440 x 900, with the room and on the ordinary page (a window too short for the room; no WebGL): the record and, within
+    three lines of it, SESSION_LIMIT, both whole on one screen between the bar and the window's edge, at full strength, not
+    hidden from a screen reader (it is read out in the accessibility tree right after the record), at 13 px or more, over no
+    other words. The same at the top of the page, where the record is the chart: the limit and the whole chart fit on one
+    screen. And with another session chosen in the chart it stays beside that one's record. Without JavaScript the same
+    sentence stands under the record."""
+    slow, bad, done = max(1.0, MODE["throttle"]), [], []
+    async def beside(pg, tag, what, sel, gap):
+        r = await pg.evaluate(LIMIT_AT, sel)
+        if not r: bad.append(f"{tag}: {what}: no record, or nothing that limits it"); return None
+        if r["says"] != SESSION_LIMIT: bad.append(f"{tag}: {what}: beside the record: {r['says']!r}")
+        if min(r["seen"]) < 0.99: bad.append(f"{tag}: {what}: the record is shown at {r['seen'][0]:.2f}, its limit at {r['seen'][1]:.2f} (0: hidden, also from a screen reader)"); return r
+        for name, q in (("the record", r["rec"]), ("its limit", r["lim"])):
+            if q[0] < -0.5 or q[2] > r["W"] + 0.5 or q[1] < r["nav"] - 1 or q[3] > r["H"] + 1: bad.append(f"{tag}: {what}: {name} is not whole on the screen ({[round(v) for v in q]}, bar to {r['nav']:.0f}, window {r['W']} x {r['H']})")
+        away = max(r["lim"][1] - r["rec"][3], r["rec"][1] - r["lim"][3], 0)
+        if away > gap: bad.append(f"{tag}: {what}: the limit stands {away:.0f} px from the record ({gap} at most)")
+        if r["size"] < 13: bad.append(f"{tag}: {what}: the limit is set at {r['size']} px")
+        return r
+    async def one(w, h, gl=True):
+        ctx, pg = await open_page(b, "evidence.html#verification", w, h, touch=w < 600, init=None if gl else NO_GL)
+        tag = f"evidence.html#verification@{w}x{h}{'' if gl else ' without WebGL'}"; st = await proof_room_state(pg)
+        if st: assert await until(pg, "(() => { const c = document.querySelector('#verification > .container'); return c.classList.contains('is-here') && getComputedStyle(c).clipPath === 'none' && +getComputedStyle(c).opacity > .99; })()", int(15000 * slow)), (tag, "the address did not land on the documents")
+        else: await pg.evaluate("document.querySelector('.pf-rec').scrollIntoView({ block: 'center', behavior: 'instant' })")
+        await pg.wait_for_timeout(int(500 * slow))
+        await beside(pg, tag, "the documents", [".pf-rec", ".pf-rec-h"], 60)
+        bad.extend(f"{tag}: {m}" for m in words_meet(await pg.evaluate(SAID, "#verification, .rp-foot")) if "Limited" in m or "live capital" in m or "forecast" in m)
+        cdp = await pg.context.new_cdp_session(pg)
+        nodes = {nd["nodeId"]: nd for nd in (await cdp.send("Accessibility.getFullAXTree"))["nodes"]}; words, walk = [], [next(k for k, nd in nodes.items() if not nd.get("parentId"))]
+        while walk:                                                        # in reading order: the tree from its root, not the order the browser lists it in
+            nd = nodes.get(walk.pop())
+            if not nd: continue
+            if (nd.get("role") or {}).get("value") == "StaticText" and not nd.get("ignored"): words.append((nd.get("name") or {}).get("value") or ""); continue
+            walk += reversed(nd.get("childIds") or [])
+        read = re.sub(r"\s+", " ", " ".join(words))
+        if not re.search(r"Settled ?Limited ?proof-of-concept ?period ?on live capital ?· ?not a forecast", read): bad.append(f"{tag}: a screen reader does not hear the limit after the record ({read[read.find('Day 10') : read.find('Day 10') + 140]!r})")
+        if st: await pg.evaluate(PROOF_STATION, 0)
+        else: await pg.evaluate("scrollTo({ top: document.querySelector('.hero-copy .pf-lc-hedge').getBoundingClientRect().top + scrollY - document.querySelector('.nav').offsetHeight - 8, behavior: 'instant' })")
+        await until(pg, "(() => { const f = document.querySelector('#performance .pf-record'); return getComputedStyle(f).clipPath === 'none' && +getComputedStyle(f).opacity > .99; })()", int(8000 * slow)); await pg.wait_for_timeout(300)
+        await beside(pg, tag, "the chart", [".pf-record .proof", ".hero-copy .pf-lc-hedge"], 160)
+        if w in (1440, 390) and gl:
+            await pg.evaluate("document.querySelectorAll('#performance .pf-lane')[0].click()"); await pg.evaluate(PROOF_STATION, 1)
+            if st: await until(pg, "document.querySelector('#verification > .container').classList.contains('is-here')", int(8000 * slow))
+            else: await pg.evaluate("document.querySelector('.pf-rec').scrollIntoView({ block: 'center', behavior: 'instant' })")
+            await pg.wait_for_timeout(int(900 * slow))
+            r = await beside(pg, tag, "the first session chosen", [".pf-rec", ".pf-rec-h"], 60)
+            if r and r["day"] != "Day 01": bad.append(f"{tag}: the first session chosen, the record reads {r['day']!r}")
+        done.append(f"{w}x{h} {'the room' if st else 'the page'}"); await ctx.close()
+    for w, h in ((320, 568), (320, 740), (390, 664), (390, 844), (768, 1024), (1024, 768), (1366, 650), (1440, 900)): await one(w, h)
+    await one(390, 844, gl=False)
+    ctx, pg = await open_page(b, "evidence.html#verification", 390, 844, touch=True, js=False)
+    under = pg.locator(".pf-rec + .pf-rec-h")
+    if not await under.count() or not await under.is_visible() or re.sub(r"\s+", " ", await under.inner_text()).strip() != SESSION_LIMIT: bad.append("evidence.html without JavaScript: the limit does not stand under the record")
+    await ctx.close()
+    assert not bad, "session_limit:\n  " + "\n  ".join(bad[:24])
+    print(f"session_limit: opened at #verification and at the chart, the record of a session stands with '{SESSION_LIMIT}' beside it, seen and read out ({'; '.join(done)}; without JavaScript too)")
+
+
+@check
+async def cost_sum(b):
+    """The cost index on Home and on Proof reads the same and adds up (22 Dec 2026: the printed weights come to
+    7.3 where the headline says 90%, and nothing did the sum). On both pages at 320 x 568, 390 x 844, 1024 x 768 and 1440 x 900, on the
+    ordinary page: each named cost shows its own two weights and is drawn with that many blocks, so many of them kept
+    (COST_PAIRS; room_says asks the same of the room); COST_SUM stands once, whole, at full strength, beside the two totals 100
+    and <10 and above the first cost, over no other words; the weights add up to what it says. Home's headline figure keeps
+    "90%" (hero_issues holds its qualification)."""
+    bad, n = [], 0
+    was, now = sum(a for a, _ in COST_PAIRS.values()), sum(k for _, k in COST_PAIRS.values())
+    assert f"{was:g} falls to {now:.1f};" in COST_SUM and f"our {int((was - now) // 10) * 10}% is" in COST_SUM, ("the sentence does not say what the weights add up to", was, now)
+    for path in ("index.html", "evidence.html"):
+        for w, h in ((320, 568), (390, 844), (1024, 768), (1440, 900)):
+            ctx, pg = await open_page(b, path, w, h, touch=w < 600, reduced=True, init=NO_GL); tag = f"{path}@{w}x{h}"
+            assert await until(pg, "!!document.querySelector('#economics .cost.is-dec')", patience(8000)), (tag, "the cost rows were not built")
+            await pg.evaluate("document.querySelector('#economics .cost-rows').scrollIntoView({ block: 'center', behavior: 'instant' })"); await pg.wait_for_timeout(500)
+            bad += await cost_rows_read(pg, tag, "#economics"); n += 1
+            if not await pg.locator("#economics .cost-sum").count(): bad.append(f"{tag}: nothing beside the totals adds the four costs up"); await ctx.close(); continue
+            r = await pg.evaluate(r"""() => { const f = document.querySelector('#economics .cost'), s = f.querySelectorAll('.cost-sum'), b = e => { const r = document.createRange(); r.selectNodeContents(e); const q = r.getBoundingClientRect(); return [q.left, q.top, q.right, q.bottom]; };
+              let o = 1; for (let c = s[0]; c && c !== document.body; c = c.parentElement) o *= +getComputedStyle(c).opacity;
+              return { n: s.length, says: s[0].textContent.replace(/\s+/g, ' ').trim(), o, sum: b(s[0]), vals: [...f.querySelectorAll('.cost-val')].map(e => [e.textContent.trim(), ...b(e)]), first: f.querySelector('.pf-ck dt').getBoundingClientRect().top, size: parseFloat(getComputedStyle(s[0]).fontSize), W: innerWidth }; }""")
+            if r["n"] != 1 or r["says"] != COST_SUM: bad.append(f"{tag}: the sum reads {r['says']!r} ({r['n']} times)")
+            if r["o"] < 0.99 or r["size"] < 13 or r["sum"][0] < 0 or r["sum"][2] > r["W"]: bad.append(f"{tag}: the sum is not whole and plain ({r['o']:.2f}, {r['size']} px, {[round(v) for v in r['sum']]})")
+            if [v[0] for v in r["vals"]] != ["100", "<10"] or r["sum"][1] - max(v[4] for v in r["vals"]) > 40 or r["sum"][3] > r["first"]: bad.append(f"{tag}: the sum does not stand with the two totals ({r['vals']}, {r['sum']}, first cost from {r['first']:.0f})")
+            bad += [f"{tag}: {m}" for m in words_meet(await pg.evaluate(SAID, "#economics .cost"))]
+            await ctx.close()
+    assert not bad, "cost_sum:\n  " + "\n  ".join(bad[:24])
+    print(f"cost_sum: Home and Proof, {n} views: each named cost with its own two weights, printed and drawn; {was:g} to {now:.1f} is said beside the totals")
+
+
+@check
+async def room_says(b):
+    """What the first screens of Proof and Security Architecture are for (22 Dec 2026): the room carries the fact its page
+    exists to tell, where a reader lands. At 1440 x 900, 1280 x 720 and 390 x 844, and where the room is tightest (22 Dec,
+    the check ran at the three easy sizes only): Proof at 1366 x 650, 375 x 844 and 320 x 740, Security
+    Architecture at 375 x 553, 320 x 568 and 320 x 500:
+    Proof: at the top of the page the claim, what Lifecycle 01 is, the ten basis points and "not a forecast" are on screen
+    with all ten sessions, each with its day; the chart is drawn once (while the room draws, the page's own blocks are
+    not shown) and the light of the sessions stands on the page's own floor, base and lanes; one stop on, the three
+    documents stand whole on screen on their own boxes, each with its name, and the session's record with what limits it;
+    two stops on, the towers stand on the two bars with the unit and "illustrative" beside them, each named cost with its
+    own two weights (COST_PAIRS). At both stops no run of words lies over another or, at the second, over the second tower
+    or its side; a cost's words end above the next one's rule.
+    Security Architecture, where its room runs: the eight layers' names stand beside their floors in order, Estimate over
+    01-04, the boundary between 04 and 05, Deterministic over 05-08, none over another or over the words or across the
+    line the names hang on, all on screen;
+    the rejected proposal ends above the boundary, the settled one below layer 08. Where it does not run (a software
+    renderer) the words and the still are on the first screen."""
+    slow, bad, notes = max(1.0, MODE["throttle"]), [], []
+    near = lambda a, q: max(abs(x - y) for x, y in zip(a, q))
+    for w, h in ((1440, 900), (1280, 720), (1366, 650), (390, 844), (375, 844), (320, 740)):
+        ctx, pg = await open_page(b, "evidence.html", w, h, touch=w < 500); tag = f"evidence.html@{w}x{h}"
+        st = await proof_room_state(pg); live = st == "live"
+        if st == "pinned": live = await until(pg, "document.querySelector('[data-room]').classList.contains('is-on')", int(20000 * slow))
+        if room_ran(tag, live, "the room's sessions, documents and towers on the page's own boxes"): await pg.evaluate(PROOF_AT, 0)
+        said = await pg.evaluate(SAID, "#performance"); text = " ".join(t[4] for t in said if t[5])
+        for need in ("The broker", "Lifecycle 01", "ETF creation", "basis points", "not a forecast", "10 bps", "Confirmed" if w > 340 else "Conf."):
+            if need not in text.replace("\u00a0", " "): bad.append(f"{tag}: the first screen does not show {need!r}")
+        days = [t for t in said if re.fullmatch(r"\d\d", t[4])]
+        if len(days) != 10 or not all(t[5] for t in days): bad.append(f"{tag}: {sum(1 for t in days if t[5])} of ten sessions are on the first screen")
+        q = await pg.evaluate("(() => { const b = s => document.querySelector('#performance ' + s).getBoundingClientRect(), l = b('.pf-lanes'); return { lanes: [l.left, b('.pf-floor').bottom, l.right, b('.pf-base').top], drawn: [...document.querySelectorAll('#performance :is(.pf-c, .pf-g) i')].filter(i => getComputedStyle(i).visibility !== 'hidden').length }; })()")
+        if live:
+            if q["drawn"]: bad.append(f"{tag}: the chart is drawn twice ({q['drawn']} of the page's blocks shown beside the room's)")
+            if near((await pg.evaluate("window.__rp.stands"))["rail"], q["lanes"]) > 2.5: bad.append(f"{tag}: the room's sessions stand at {[round(x) for x in (await pg.evaluate('window.__rp.stands'))['rail']]}, the page's lanes at {[round(x) for x in q['lanes']]}")
+            for k, key, sel, words in ((1, "sheets", "#verification .pf-sheet", ("Broker confirmations", "Reconciliation reports", "own record", "Day 10", SESSION_LIMIT)), (2, "towers", "#economics .cost-bar", ("index", "100", "illustrative", "<10", COST_SUM))):
+                await pg.evaluate(PROOF_AT, k); await pg.wait_for_timeout(300)
+                box, stand = await pg.evaluate("(s) => [...document.querySelectorAll(s)].map(e => { const r = e.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom]; })", sel), (await pg.evaluate("window.__rp.stands"))[key]
+                if len(box) != len(stand) or any(near(x, y) > 2.5 for x, y in zip(box, stand)): bad.append(f"{tag}: the room's {key} stand at {[[round(v) for v in x] for x in stand]}, their boxes at {[[round(v) for v in x] for x in box]}")
+                if any(x[0] < 0 or x[2] > w or x[1] < 0 or x[3] > h for x in box): bad.append(f"{tag}: the {key} are cut by the screen ({[[round(v) for v in x] for x in box]})")
+                said = await pg.evaluate(SAID, "#verification, #economics"); text = " ".join(t[4] for t in said if t[5]).replace("\u00a0", " ")
+                for need in words:
+                    if need not in text: bad.append(f"{tag}, stop {k}: {need!r} is not on screen")
+                runs = said + await pg.evaluate(SAID, ".rp-foot")
+                bad += [f"{tag}, stop {k}: {m}" for m in words_meet(runs)]
+                if k == 2:
+                    side = min((await pg.evaluate("window.__rp.stands")).get("side") or box[1][0], box[1][0])
+                    over = [(t[4], round(t[2])) for t in await pg.evaluate(SAID, "#economics .pf-ck") if t[2] > side - 1 and t[3] > box[1][1] + 3]
+                    if over: bad.append(f"{tag}: a cost's words run on across the second tower, whose side is seen from {side:.0f} ({over})")
+                    bad += await cost_rows_read(pg, tag, "#economics")
+                    low = await pg.evaluate("() => { const d = [...document.querySelectorAll('#economics .pf-ck > div')]; return d.slice(0, -1).map((e, i) => { const r = document.createRange(); r.selectNodeContents(e.querySelector('dd').firstChild); return [e.querySelector('dt').textContent.trim(), r.getBoundingClientRect().bottom - d[i + 1].getBoundingClientRect().top]; }).filter(x => x[1] > 3); }")
+                    if low: bad.append(f"{tag}: the next cost's rule runs through a cost's words ({[(n, round(v, 1)) for n, v in low]} px)")
+        notes.append(f"Proof@{w}: {'the room' if live else 'the page'}")
+        await ctx.close()
+    for w, h in ((1440, 900), (1280, 720), (390, 844), (375, 553), (320, 568), (320, 500)):
+        ctx, pg = await open_page(b, "platform.html", w, h, touch=w < 500); tag = f"platform.html@{w}x{h}"
+        await until(pg, ROOM_SETTLED, int(20000 * slow)); await pg.wait_for_timeout(1200); r = await pg.evaluate(ARCH_ROOM)
+        first = await pg.evaluate(SAID, ".ra-first"); text = " ".join(t[4] for t in first if t[5]).replace("\u00a0", " ")
+        for need in ("the boundary,", "eight layers.", "estimate", "deterministic", "approved"):
+            if need not in text: bad.append(f"{tag}: the first screen does not show {need!r}")
+        if not r["live"]:
+            room_ran(tag, False, "the eight layers named beside their floors, and where the two proposals end")
+            if not r["poster"]: bad.append(f"{tag}: the room is off and its still is not there")
+            notes.append(f"Security Architecture@{w}: the still"); await ctx.close(); continue
+        labs = await pg.evaluate(SAID, ".ra-labs"); names = [t for t in labs if not re.fullmatch(r"\d\d", t[4])]
+        order = ["Estimate", "Signal intelligence", "Model layer", "Domain-specific agents", "Execution Council", "The boundary", "Deterministic", "Routing layer", "Execution layer", "MCP server", "Authentication layer"]
+        got = [t[4] for t in sorted((t for t in names if t[4] in order), key=lambda t: t[1])]
+        if got != order: bad.append(f"{tag}: beside the building, from the top: {got}")
+        if any(not t[5] for t in labs): bad.append(f"{tag}: cut by the screen: {[t[4] for t in labs if not t[5]]}")
+        for i, x in enumerate(labs):
+            for y in labs[i + 1:] + first:
+                if min(x[2], y[2]) - max(x[0], y[0]) > 1 and min(x[3], y[3]) - max(x[1], y[1]) > 3 and x[4] != y[4]: bad.append(f"{tag}: {x[4]!r} lies over {y[4]!r}")
+        cut = await pg.evaluate("(() => { const q = s => [...document.querySelectorAll('.ra-labs ' + s)].map(e => e.getBoundingClientRect()), m = q('.ra-mark')[0]; return q('.ra-rule').filter(r => r.left < m.right && r.right > m.left && r.top < m.bottom && r.bottom > m.top).length; })()")
+        if cut: bad.append(f"{tag}: 'Rejected' stands across the line the names hang on")
+        at = {t[4]: (t[1] + t[3]) / 2 for t in names}
+        if not at.get("Rejected", 1e9) < at.get("The boundary", 0): bad.append(f"{tag}: the rejected proposal does not end above the boundary")
+        if not at.get("Settled", 0) > at.get("Authentication layer", 1e9): bad.append(f"{tag}: the settled proposal does not end below layer 08")
+        notes.append(f"Security Architecture@{w}: the room")
+        await ctx.close()
+    assert not bad, "room_says:\n  " + "\n  ".join(bad[:24])
+    ran = lambda page: any(x.startswith(page) and x.endswith("the room") for x in notes)
+    print("room_says: " + ("the ten sessions, the documents and the two towers stand on the page's own boxes, drawn once, with their words on screen" if ran("Proof") else "Proof's first screen says its claim over the ten sessions") + "; "
+          + ("the eight layers are named beside their floors around the boundary" if ran("Security") else "Security Architecture's words and still are on its first screen") + " (" + "; ".join(notes) + ")")
+
+
+
+ACTIVE_EL = """() => { const a = document.activeElement, s = getComputedStyle(a), r = a.getBoundingClientRect(); return { cls: String(a.className), name: a.getAttribute('aria-label') || a.textContent.replace(/\\s+/g, ' ').trim(), tag: a.tagName,
+  ring: s.outlineStyle !== 'none' && parseFloat(s.outlineWidth) >= 1, on: r.width > 8 && r.height > 8 && r.bottom > 0 && r.top < innerHeight, at: document.querySelector('[data-room-arch]').dataset.at, current: a.getAttribute('aria-current') }; }"""
+
+
+@check
+async def room_boundary(b):
+    """Security Architecture's boundary can be reached and used from the keyboard (the row between
+    layers 04 and 05 was a plain div with a click handler and a pointer cursor; Tab went from 04 straight to 05).
+    Where the room runs, at 1440 x 900 and at 390 x 844, with the index on screen: Tab from layer 04's button lands on
+    a button named 'The boundary' with a visible focus ring; Enter takes the camera to the boundary (the room's station
+    5) and marks the button as the current place; Tab goes on to layer 05, Shift+Tab comes back to the boundary and
+    again to layer 04. Where the room does not run (a software renderer) the ordinary explorer has no boundary action,
+    and no dead button for it may be shown or focusable."""
+    slow, done = max(1.0, MODE["throttle"]), []
+    for w, h in ((1440, 900), (390, 844)):
+        ctx, pg = await open_page(b, "platform.html", w, h, touch=w < 500)
+        assert await until(pg, f"({ROOM_UP})('[data-room-arch]')", int(40000 * slow)), (w, "the room neither started nor let go")
+        tag = f"platform.html@{w}x{h}"
+        if not await pg.evaluate("document.querySelector('[data-room-arch]').matches('.is-live.is-on')"):
+            assert MODE["gl"] == "swiftshader", (tag, "on a real GPU the room must start")
+            dead = await pg.evaluate("Array.from(document.querySelectorAll('.ra-bound')).filter(e => getComputedStyle(e).display !== 'none').length")
+            assert not dead, (tag, "the room is off and the boundary's button is still shown")
+            done.append(f"{w}: the room is off on this renderer, no boundary button shown")
+            await ctx.close(); continue
+        await pg.evaluate("scrollTo({ top: 2600, behavior: 'instant' })")
+        await pg.wait_for_timeout(int(1500 * slow))
+        await pg.locator(".arch-layer").nth(3).focus()
+        await pg.keyboard.press("Tab")
+        a = await pg.evaluate(ACTIVE_EL)
+        assert a["tag"] == "BUTTON" and "ra-bound" in a["cls"] and a["name"] == "The boundary", (tag, "Tab from layer 04 did not land on the boundary's button", a)
+        assert a["ring"] and a["on"], (tag, "the boundary's button has no visible focus ring, or is not on screen", a)
+        await pg.keyboard.press("Enter")
+        assert await until(pg, "document.querySelector('[data-room-arch]').dataset.at === '5' && document.querySelector('.arch-bound').classList.contains('ra-at')", int(8000 * slow)), (tag, "Enter on the boundary did not take the camera there", await pg.evaluate(ACTIVE_EL))
+        a = await pg.evaluate(ACTIVE_EL)
+        assert "ra-bound" in a["cls"] and a["current"] == "true", (tag, "at the boundary its button is not marked as the current place, or lost focus", a)
+        walk = []
+        for key, want in (("Tab", "05"), ("Shift+Tab", "The boundary"), ("Shift+Tab", "04")):
+            await pg.keyboard.press(key)
+            await pg.wait_for_timeout(200)
+            a = await pg.evaluate(ACTIVE_EL)
+            walk.append(a["name"][:14])
+            assert a["name"].startswith(want) and a["ring"], (tag, f"{key} should reach {want!r} with a focus ring", a)
+        done.append(f"{w}: 04 -> The boundary (Enter: station 5) -> {' -> '.join(walk)}")
+        await ctx.close()
+    print("room_boundary: " + "; ".join(done))
+
+
+ROOM_FRAMES = {  # page: (the room, how many frames it has drawn, its Pause control)
+    "platform.html": ("[data-room-arch]", "window.__ra && __ra.stat().frames", ".ra-motion"),
+    "lifecycles.html": ("[data-room]", "window.__lr && __lr.frames", ".lr-motion"),
+    "evidence.html": ('[data-room="proof"]', "window.__rp && __rp.frames", ".rp-motion"),
+    "trust.html": ("[data-room-trust]", "window.__rt && __rt.frames", ".rt-motion"),
+    "research.html": (".rr", "window.__rr && __rr.frames", ".rr-motion"),
+    "company.html": ('[data-room="company"]', "window.__rc && __rc.frames", ".rc-motion"),
+}
+
+
+@check
+async def room_pause(b):
+    """Pause motion stops the picture: the pointer does not move the camera (with the control
+    paused and the frames stopped, moving the mouse without scrolling drew about 53 more frames in 0.8 s on Security
+    Architecture, Proof, Trust and Research; the camera followed the pointer with the clock stopped). On the six room
+    pages at 1440 x 900 with a mouse, where the room runs: after Pause motion the frame count holds for 0.6 s; the
+    mouse then crosses the stage and the count still holds; a scroll of 300 px draws again (the reader's own scroll is
+    not motion the control stops), and at rest the count holds once more. With reduced motion asked for, the mouse
+    crossing the stage draws nothing either.
+    And a room with nothing to draw sleeps (paused, or calm under reduced motion, every room's loop
+    still asked for an animation frame sixty times a second; the review counted 180 callbacks in three seconds from
+    Lifecycles' room in a reduced-motion test): at rest, paused or calm, the room's script asks for no animation frame.
+    It does not look now and then either (until 18 Dec 2026 it looked four times a second, 16 requests in the two
+    seconds counted here): whatever changes the picture wakes it. The count allows 3, one stray wake (a late texture
+    on a slow machine costs the request that wakes the loop, the frame that draws, and the one that finds nothing
+    more to do); the scroll step above holds that a scroll still wakes it at once."""
+    slow, done, skipped, most = max(1.0, MODE["throttle"]), [], [], 0
+    async def rested(pg, frames, tag):
+        # The camera eases toward the new station a frame at a time. On a slow renderer even one of those
+        # frames can take the whole quiet interval. Require three frame callbacks as well as 600 ms at rest.
+        quiet = """ms => new Promise(resolve => {
+          const read = () => (""" + frames + """);
+          let last = read(), since = performance.now(), ticks = 0, raf;
+          const timer = setTimeout(() => { cancelAnimationFrame(raf); resolve(false); }, ms);
+          const sample = () => {
+            const count = read(), now = performance.now();
+            if (count !== last) { last = count; since = now; ticks = 0; }
+            else if (Number.isFinite(count) && ++ticks >= 3 && now - since >= 600) {
+              clearTimeout(timer); resolve(true); return;
+            }
+            raf = requestAnimationFrame(sample);
+          };
+          raf = requestAnimationFrame(sample);
+        })"""
+        assert await pg.evaluate(quiet, patience(15000)), (tag, "after the scroll the picture did not come to rest for 600 ms and three animation frames")
+
+    async def cross(pg, path):
+        # on Proof the chart is an instrument across the stage: pointing at a session chooses it, and the room shows the
+        # choice (that is the reader's doing, not motion): the mouse keeps to the wall left of the sessions and above them
+        pts = ((157, 374), (240, 640), (200, 560), (150, 240), (520, 200), (900, 160)) if path == "evidence.html" else ((157, 374), (520, 300), (900, 520), (1210, 410), (640, 610))
+        for x, y in pts:
+            await pg.mouse.move(x, y, steps=4)
+            await pg.wait_for_timeout(120)
+    for path, (room, frames, ctl) in ROOM_FRAMES.items():
+        for reduced in (False, True):
+            ctx, pg = await open_page(b, path, 1440, 900, reduced=reduced, init=ROOM_RAF_BY)
+            tag = f"{path}{' (reduced motion)' if reduced else ''}"
+            assert await until(pg, f"({ROOM_UP})({json.dumps(room)})", int(40000 * slow)), (tag, "the room neither started nor let go")
+            if not await pg.evaluate(f"document.querySelector({json.dumps(room)}).matches('.is-live.is-on')"):
+                skipped.append(tag); await ctx.close(); continue
+            await pg.wait_for_timeout(int(1500 * slow))
+            # a room that has made itself a still (a renderer too slow to animate it: Trust's low-power picture, Lifecycles'
+            # calm room) hides the control, as reduced motion does: there is nothing to pause, and the pointer must not draw
+            can_pause = not reduced and await pg.locator(ctl).first.is_visible()
+            if can_pause:
+                await pg.locator(ctl).first.click()
+                assert await pg.locator(ctl).first.get_attribute("aria-pressed") == "true", (tag, "Pause motion did not take")
+            elif not reduced:
+                assert MODE["gl"] == "swiftshader", (tag, "on a real GPU the room must offer Pause motion")
+                tag += " (a still on this renderer: no Pause control)"
+            await pg.mouse.move(240, 880)                           # off the control, still over the stage
+            await pg.wait_for_timeout(int(2200 * slow))                 # a camera that was easing has arrived
+            await wait_frames(pg, f"{tag} before counting frames at rest")
+            f0 = await pg.evaluate(frames)
+            assert isinstance(f0, int), (tag, "the room lost its frame counter before the pause check")
+            await pg.wait_for_timeout(600)
+            f1 = await pg.evaluate(frames)
+            assert f1 == f0, (tag, "frames are still drawn at rest", f0, f1)
+            await pg.evaluate("window.__rafBy = {}")
+            await pg.wait_for_timeout(2000)
+            asked = sum((await pg.evaluate("window.__rafBy")).values())
+            most = max(most, asked)
+            assert asked <= 3, (tag, f"with nothing to draw the room's script asked for {asked} animation frames in two seconds (it should sleep until something changes; 3 allows one stray wake)")
+            await cross(pg, path)
+            await pg.wait_for_timeout(800)
+            f2 = await pg.evaluate(frames)
+            assert f2 == f1, (tag, f"the pointer moved the picture: {f2 - f1} frames drawn while the mouse crossed the stage", f1, f2)
+            if can_pause:
+                await pg.mouse.wheel(0, 300)
+                assert await until(pg, f"({frames}) > {f2}", int(6000 * slow)), (tag, "a scroll while paused did not draw: the reader's scroll must still move the camera")
+                await rested(pg, frames, tag)
+            done.append(tag)
+            await ctx.close()
+    assert done, ("room_pause: no room started on this renderer, nothing was tested", skipped)
+    assert MODE["gl"] == "swiftshader" or not skipped, ("room_pause: on a real GPU every room must start", skipped)
+    print(f"room_pause: {len(done)} rooms and modes: paused (or under reduced motion) the frame count holds while the mouse crosses the stage; a scroll draws and comes to rest; at rest the room's script asked for {most} animation frames in two seconds at most"
+          + (f"; not started on this renderer: {', '.join(skipped)}" if skipped else ""))
+
+
+ROOM_MARKS = "(s) => { const h = document.querySelector(s); return h ? ['is-live', 'is-on', 'is-off'].filter(k => h.classList.contains(k)).join(' ') : null; }"
+MODEL_ROOMS = dict(list((p, v[0]) for p, v in ROOMS.items()) + [("access.html", '[data-room="access"]'), ("404.html", '[data-room="notfound"]')])
+
+
+@check
+async def room_models(b):
+    """A room does not go live around a hole (with the rooms' model files withheld, Security
+    Architecture, Lifecycles and Proof still ended .is-live.is-on, Security Architecture with its poster hidden; and a
+    room's deadline could be undone by a late start). On the eight pages with a room, at 1440 x 900:
+    - every model file (*.bin) is refused: the room must end .is-off, and must never have shown a frame (.is-on);
+    - every model file never answers: the room must show no frame while it waits, and must let go (.is-off) when its
+      deadline runs out (nine seconds to be live and as long again to have drawn; twelve and twelve on Trust), not
+      within eight seconds of its start (when it asked for its library). Then they are let through: the room stays .is-off.
+    Every state of the room is recorded from before the navigation (room_log), so a frame that showed for a moment is
+    seen, and a page that is .is-off as written is not taken for a room that let go (with the
+    guard 0.75 s late this check ended after 0.3 s, before a model was asked for, and passed). A case may be left
+    out only where the renderer cannot draw the room (a software renderer on Security Architecture), asked of the renderer."""
+    slow, done = max(1.0, MODE["throttle"]), []
+    async def one(path, room, stall):
+        ctx = await b.new_context(viewport={"width": 1440, "height": 900})
+        await ctx.add_init_script(room_log(room))
+        pg = await ctx.new_page()
+        started, asked, held = [], [], []
+        async def begin(route, _request=None): started.append(time.time() * 1000); await route.continue_()
+        async def hold(route, _request=None):
+            asked.append(1)
+            if stall: held.append(route)
+            else: await route.abort()
+        await pg.route("**/vendor/three/*.js*", begin)                  # the room starts when it asks for its library: its deadline counts from there
+        await pg.route("**/*.bin", hold)
+        tag = f"{path}: its model files {'never answer' if stall else 'are refused'}"
+        await pg.goto(f"{BASE}/{path if path != '404.html' else 'no-such-page-for-the-check'}", wait_until="commit")
+        # the room was armed, or was never written .is-off, and has let go: its mark as written says nothing (M4)
+        assert await until(pg, ROOM_EXITED, int((40000 if stall else 22000) * slow), 200), (tag, "the room never let go", await pg.evaluate("window.__roomLog"))
+        log = await pg.evaluate("window.__roomLog")
+        if not asked:
+            why_not = await pg.evaluate(ROOM_NO_GPU)
+            assert why_not and path == "platform.html", (tag, "the room let go before it asked for a model, nothing was tested", log)
+            done.append(f"{path.split('.')[0]} (not drawn by this renderer: {why_not.split('(')[0].strip()[:24]})"); await ctx.close(); return
+        took = (log[-1][0] - started[0]) / 1000
+        if stall: assert took >= 8.0, (tag, f"let go {took:.1f} s after it started: before its deadline", log)
+        for route in held:                                              # they come after all: too late to bring the room back
+            try: await route.continue_()
+            except Exception: pass
+        await pg.wait_for_timeout(int(3000 * slow))
+        z = await pg.evaluate("window.__roomLog")
+        assert not any("is-on" in x[1] for x in z), (tag, "the room showed a frame (.is-on) without its models", z)
+        assert len(z) == len(log) and z[-1][1] == "is-off", (tag, "after letting go the room's marks changed again", z)
+        done.append(f"{path.split('.')[0]} {'unanswered: let go after ' + format(took, '.0f') + ' s' if stall else 'refused'}"); await ctx.close()
+    bad = []
+    for stall in (False, True):
+        # nothing is drawn without the models
+        await side_by_side([lambda path=path, room=room: gathered(bad, f"{path}: its model files {'never answer' if stall else 'are refused'}", lambda: one(path, room, stall)) for path, room in MODEL_ROOMS.items()])
+    assert not bad, f"{len(bad)} of {2 * len(MODEL_ROOMS)} cases:\n  " + "\n  ".join(bad)
+    print(f"room_models: {len(done)} cases, no frame without the models, and .is-off for good, also when they come after all: " + "; ".join(done))
+
+
+WEBGL_MADE = """(() => { window.__glMade = 0; const g = HTMLCanvasElement.prototype.getContext;
+  HTMLCanvasElement.prototype.getContext = function (kind) { const c = g.apply(this, arguments); if (c && /^webgl/.test(String(kind)) && !this.__counted) { this.__counted = true; window.__glMade++; } return c; }; })();"""
+
+
+@check
+async def room_probe(b):
+    """Security Architecture asks whether this machine can draw its room without holding the page's main thread
+    (the question was a WebGL context made on the main thread straight after the first frame, the
+    page's largest task there, 273 to 628 ms at a phone's speed; phone Lighthouse fell from 100 to 84-94). It is asked
+    in a worker now. At 1440 x 900 and 412 x 823: where the room runs, exactly one WebGL context is made on the main
+    thread (the room's own; there were two); where a software renderer keeps the still, none is (there was one), and
+    the room is .is-off. If the worker's script cannot be had the question is asked on the main thread as before, and
+    the page ends in the same state."""
+    slow, done = max(1.0, MODE["throttle"]), []
+    for w, h in ((1440, 900), (412, 823)):
+        for worker in (True, False):
+            ctx = await b.new_context(viewport={"width": w, "height": h}, has_touch=w < 500, is_mobile=w < 500)
+            await ctx.add_init_script(WEBGL_MADE)
+            pg = await ctx.new_page()
+            errs = []
+            pg.on("pageerror", lambda e, errs=errs: errs.append(str(e)))
+            if not worker: await pg.route("**/js/room-probe.js*", lambda route, _r=None: route.abort())
+            await pg.goto(f"{BASE}/platform.html", wait_until="load")
+            tag = f"platform.html@{w}x{h}{'' if worker else ', the worker script refused'}"
+            assert await until(pg, f"({ROOM_UP})('[data-room-arch]')", int(40000 * slow)), (tag, "the room neither started nor let go")
+            await pg.wait_for_timeout(600)
+            live = await pg.evaluate("document.querySelector('[data-room-arch]').matches('.is-live.is-on')")
+            made = await pg.evaluate("window.__glMade")
+            if MODE["gl"] == "gpu": assert live, (tag, "on a real GPU the room must start")
+            want = (1 if live else 0) + (0 if worker else 1)
+            assert made == want, (tag, f"{made} WebGL context(s) made on the main thread, {want} expected (the room {'runs' if live else 'is off'})")
+            assert not errs, (tag, errs[:3])
+            done.append(f"{w}{'' if worker else ' no worker'}: {'live' if live else 'off'}, {made} on the main thread")
+            await ctx.close()
+    print("room_probe: " + "; ".join(done))
 
 
 @check
 async def room_fit(b):
-    """Fit the first screen, the whole story and all controls between the bar and the foot at each station."""
+    """Fit the first screen, the whole story and all controls between the bar and the foot at each station.
+    18 Dec 2026: every window is run, and in each window the first screen and every one of the five stations; what
+    does not fit anywhere is reported together (the check used to end at its first failure: on CI it stopped at
+    390 px wide and a second fault, at 320 px, showed only on the next run). A window whose room does not answer is
+    left after two stations that failed, so a dead room cannot use up the check's time. The two phone windows are run
+    a second time with every letter 0.4 px wider, as wide as CI's renderer sets small text (wide_letters has the
+    reason): both of that day's faults were text that the runner set wider than any laptop had."""
     windows = ((1440, 900), (1366, 768), (1280, 720), (1366, 650), (1024, 768), (390, 664), (320, 568))
-    async for tag, pg in room_cases(b, windows):
-        assert not (issues := hero_issues(tag, await hero_ready(pg))), issues
+    async def case(tag, pg):
+        bad = hero_issues(tag, await hero_ready(pg))
         await pg.locator(".nw-motion").click()
         for k in range(1, 6):
-            await room_step(pg, k)
-            await pg.evaluate("""() => Promise.all(document.querySelector('.nw-rail').getAnimations({subtree:true})
-                .map(a => a.finished)).then(() => true)""")
-            overlap = await pg.evaluate("""k => {
-              const q = s => document.querySelector(s), li = q('.nw-beats').children[k-1];
-              const controls = [...document.querySelectorAll('.nw-rail button,.nw-motion,.nw-sch')];
-              const rect = e => e.getBoundingClientRect();
-              const hit = (a,b) => a.right > b.left+1 && b.right > a.left+1 && a.bottom > b.top+1 && b.bottom > a.top+1;
-              const words = [...li.querySelectorAll('h3,.nw-p,.nw-lay li,.nw-more a')].map(rect);
-              const bad = controls.filter(e => { const r = rect(e);
-                return !r.width || !r.height || r.left < 0 || r.right > innerWidth || r.top < rect(q('.nav')).bottom ||
-                  r.bottom > innerHeight || words.some(b => hit(r,b));
-              }).map(e => e.textContent);
-              if (k === 3 && [...li.querySelectorAll('.nw-lay li:not(.nw-lay-h)')].filter(e => rect(e).width).length !== 8)
-                bad.push('missing layer names');
-              return bad;
-            }""", k)
-            assert not overlap, (tag, k, overlap)
-        print(f"room_fit: {tag} hero, five steps and controls clear")
+            if sum(1 for x in bad if " station " in x) >= 2: bad.append(f"{tag}: stations {k} to 5 were not tried"); break
+            await gathered(bad, f"{tag} station {k}", lambda: station(tag, pg, k))
+        else: await gathered(bad, f"{tag} closing view", lambda: closing(tag, pg))
+        assert not bad, "\n    ".join(bad)
+        print(f"room_fit: {tag} hero, five steps, the closing view and controls clear")
+    async def station(tag, pg, k):
+        await room_step(pg, k)
+        await pg.evaluate("""() => Promise.all(document.querySelector('.nw-rail').getAnimations({subtree:true})
+            .map(a => a.finished)).then(() => true)""")
+        overlap = await pg.evaluate("""k => {
+          const q = s => document.querySelector(s), li = q('.nw-beats').children[k-1];
+          const controls = [...document.querySelectorAll('.nw-rail button,.nw-motion,.nw-sch')];
+          const rect = e => e.getBoundingClientRect();
+          const hit = (a,b) => a.right > b.left+1 && b.right > a.left+1 && a.bottom > b.top+1 && b.bottom > a.top+1;
+          const words = [...li.querySelectorAll('h3,.nw-p')].map(rect);
+          const bad = controls.filter(e => { const r = rect(e);
+            return !r.width || !r.height || r.left < 0 || r.right > innerWidth || r.top < rect(q('.nav')).bottom ||
+              r.bottom > innerHeight || words.some(b => hit(r,b));
+          }).map(e => e.textContent);
+          return bad;
+        }""", k)
+        assert not overlap, ("a control is off the stage, under the bar or over the words", overlap)
+    async def closing(tag, pg):
+        # 21 Dec 2026: the whole building from above. Its words, the way to Security Architecture and the eight layers in
+        # their two groups (on a phone under 640 px high, the two groups' names) stand clear of one another, of the controls and of the bar
+        await room_scroll(pg, 6)
+        assert await until(pg, "+getComputedStyle(document.querySelector('.nw-last')).opacity >= .99 && [...document.querySelectorAll('.nw-lay ol')].every(e => +getComputedStyle(e).opacity >= .99)", 4000), "the closing view's words did not come"
+        r = await pg.evaluate("""() => { const q = s => [...document.querySelectorAll(s)], rect = e => { const n = document.createRange(); n.selectNodeContents(e); const r = n.getBoundingClientRect(); return { t: e.textContent.trim().slice(0, 24), l: r.left, r: r.right, top: r.top, b: r.bottom }; };
+          const lay = q('.nw-lay li').filter(e => e.getClientRects().length).map(rect), say = q('.nw-intro, .nw-last .nw-p, .nw-last .nw-more a').map(rect), ctl = q('.nw-rail button span, .nw-motion, .nw-sch').map(rect), nav = document.querySelector('.nav').getBoundingClientRect().bottom;
+          const hit = (a, b) => a.r > b.l + 1 && b.r > a.l + 1 && a.b > b.top + 1 && b.b > a.top + 1, bad = [], all = [...lay, ...say, ...ctl];
+          all.forEach((a, i) => { if (a.l < 0 || a.r > innerWidth || a.top < nav || a.b > innerHeight) bad.push(a.t + ' leaves the stage'); all.slice(i + 1).forEach(b => { if (hit(a, b)) bad.push(a.t + ' meets ' + b.t); }); });
+          return { n: lay.length, link: document.querySelector('.nw-last a').getAttribute('href'), bad }; }""")
+        assert r["n"] == (2 if await pg.evaluate("innerWidth <= 760 && innerHeight <= 640") else 10) and r["link"] == "platform.html" and not r["bad"], r
+    await room_each(b, case, windows, wide=((390, 664), (320, 568)))
 
 
 @check
@@ -6265,13 +8292,16 @@ async def home_no_hscroll(b):
             elif r["cut"]: bad.append(f"{tag} {where} (y={r['y']}): cut off at the window's edge (left to right px, of {r['vw']}): {r['cut']}")
             return r
         await read("at the top")
-        if await room_ready(pg, tag):
-            await pg.locator(".nw-motion").click()
-            for k in range(1, 6):
-                await room_step(pg, k)
-                await read(f"on step {k} of the room")
-        else:
-            await read("in the unpinned security section")
+        async def steps():   # 18 Dec 2026: a room that fails here is a line of this window; the page below it and the next windows are still read
+            if await room_ready(pg, tag):
+                await pg.locator(".nw-motion").click()
+                for k in range(1, 6):
+                    await room_step(pg, k)
+                    await read(f"on step {k} of the room")
+                await room_scroll(pg, 6); await read("in the room's closing view")
+            else:
+                await read("in the unpinned security section")
+        await gathered(bad, f"{tag} in the room", steps)
         y = (await pg.evaluate("scrollY")) + round(h * .8)
         for _ in range(120):
             await pg.evaluate(f"window.scrollTo({{top: {y}, behavior: 'instant'}})"); await pg.wait_for_timeout(250)
@@ -6281,6 +8311,310 @@ async def home_no_hscroll(b):
         await ctx.close()
     assert not bad, f"home_no_hscroll: {len(bad)} of {n} places:\n  " + "\n  ".join(bad[:12])
     print(f"home_no_hscroll: Home never scrolls sideways and cuts no word or control off at 320, 390, 768, 1024 and 1440 ({n} places: the top, the room's steps, every 0.8 screen to the end)")
+
+
+# ---------------------------------------------------------------- letters on whole pixels (CI's renderer)
+# GitHub's Linux runner sets every letter on a whole pixel: a glyph's advance is rounded, so small text can be up to
+# 6 % wider than where letters are placed at fractions of a pixel (Windows, macOS, every phone). On 18 Dec 2026 that
+# found two faults on Home that no run on a laptop had shown (at 390 px a layer name wider than its column; at 320 px
+# a fifth line of the lede pushing the film under the foot). Three helpers let any machine read a page with the
+# runner's widths.
+# WHOLE_PX: does this renderer set letters on whole pixels? The advance of "n" in the page's mono face at 11, 13 and
+# 14 px: 6.6, 7.8 and 8.4 px where letters are placed at fractions of a pixel, 7, 8 and 8 where they are not. The mono
+# face decides (every letter of it has the one advance, so there is nothing to average); the text face's advances are
+# answered beside them for the log.
+WHOLE_PX = r"""() => { const s = document.createElement('span'), st = s.style, N = 40; s.textContent = 'n'.repeat(N);
+  for (const [k, v] of [['position', 'absolute'], ['left', '0'], ['top', '0'], ['visibility', 'hidden'], ['white-space', 'nowrap'], ['font-kerning', 'none'], ['font-weight', '400'], ['font-style', 'normal'], ['text-transform', 'none']]) st.setProperty(k, v);
+  st.setProperty('letter-spacing', '0px', 'important'); document.body.appendChild(s);
+  const read = fam => [11, 13, 14].map(px => { st.setProperty('font-family', fam); st.setProperty('font-size', px + 'px'); return +(s.getBoundingClientRect().width / N).toFixed(2); });
+  const mono = read(getComputedStyle(document.documentElement).getPropertyValue('--mono') || 'monospace'), text = read(getComputedStyle(document.body).fontFamily);
+  s.remove(); return { mono, text, whole: mono.every(v => Math.abs(v - Math.round(v)) < 0.02) }; }"""
+# LETTERS(px): every letter of the page px wider (or closer, px < 0) than the page sets it; 0 puts the page back.
+# Through each element's own style object (the site's policy refuses an added <style>; an element's style set through
+# CSSOM is not markup): every element that has text of its own gets its computed letter-spacing plus px. Then a resize
+# event, for scripts that measure text, and two frames. Answers with the number of texts it set.
+# Why LETTER_PX = 0.4: it is what the runner added to the day's first fault (11 px Plex Mono, 6.6 px a letter here and
+# 7 there: a 25-letter layer name 6 to 8 px wider than its column), and it is enough to give Home's lede its fifth
+# line at 320 px wide, the second. Each letter's own advance rounded to the nearest pixel, which is the arithmetic of
+# whole pixels, was tried instead: it gives the first fault to the pixel (175 px in a 168 px column, CI read 174) and
+# misses the second (the runner sets that 14 px sans wider than rounding does), so it would have let it through.
+# 0.4 px is 6 % of an 11 px mono letter, 5 % of a 16 px sans one and 2 % of a headline's: at each size about what
+# whole pixels can cost, and never more than half a pixel a letter.
+LETTER_PX = 0.4
+LETTERS = r"""async (px) => { const O = window.__ls0 = window.__ls0 || new Map(); let n = 0;
+  for (const [e, [v, pr]] of O) { if (v) e.style.setProperty('letter-spacing', v, pr); else e.style.removeProperty('letter-spacing'); }
+  O.clear();
+  if (px) { const todo = [];
+    for (const e of document.querySelectorAll('body *')) { if (e.closest('svg, script, style, noscript, canvas')) continue;
+      if (![...e.childNodes].some(k => k.nodeType === 3 && k.textContent.trim())) continue;
+      const c = getComputedStyle(e); if (c.display !== 'none') todo.push([e, parseFloat(c.letterSpacing) || 0]); }
+    for (const [e, ls] of todo) { O.set(e, [e.style.getPropertyValue('letter-spacing'), e.style.getPropertyPriority('letter-spacing')]); e.style.setProperty('letter-spacing', (ls + px).toFixed(3) + 'px', 'important'); n++; } }
+  dispatchEvent(new Event('resize'));
+  await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+  return { n }; }"""
+# FIRST_SCREEN(mark): what on the first screen does not fit. Read: every element of which a part can be seen there
+# (laid out, not transparent, and not clipped away by a box or a wipe above it: the part inside every clipping
+# ancestor counts) and that is not in a sideways scroller. 'before' remembers the reading; 'after' answers with what
+# has become worse: `page` a document wider than the window, `out` words or a control whose box leaves the window,
+# `wide` a box whose content has become wider than it (words that spill into what stands beside them, or are cut by a
+# clip), `cut` a clipping box whose content has become taller than it, `hit` a control whose box now lies over words
+# that are not its own (over their lines of text, not over the padding of their box). Only what the wider letters
+# brought: a box that is overfull as the page is (a picture that bleeds, a headline set wider than its
+# column) reads the same in both states and is left to the checks of the page as it is.
+FIRST_SCREEN = r"""(mark) => { const de = document.documentElement, vw = de.clientWidth, vh = innerHeight;
+  const cls = e => String(e.className && e.className.baseVal !== undefined ? e.className.baseVal : e.className || '').trim().split(/\s+/)[0];
+  const name = e => e.tagName.toLowerCase() + (cls(e) ? '.' + cls(e) : '') + ' "' + (e.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 28) + '"';
+  const css = new Map(), cs = e => { let c = css.get(e); if (!c) css.set(e, c = getComputedStyle(e)); return c; };
+  const box = new Map(), bx = e => { let r = box.get(e); if (!r) box.set(e, r = e.getBoundingClientRect()); return r; };
+  // the part of e's box that can be seen: inside the window's first screen and inside every ancestor that clips (null: none of it)
+  const part = e => { let r = bx(e), v = { l: r.left, t: Math.max(r.top, 0), r: r.right, b: Math.min(r.bottom, vh) };
+    for (let q = e; q && q.nodeType === 1; q = q.parentElement) { const c = cs(q);
+      if (c.display === 'none' || c.visibility === 'hidden' || +c.opacity < .05) return null;
+      if (q === e) continue;
+      const k = bx(q), m = /^inset\(([^)]*)\)/.exec(c.clipPath);
+      if (m) { const p = m[1].split(/\s+round\s+/)[0].trim().split(/\s+/).map((x, i) => x.endsWith('%') ? parseFloat(x) / 100 * (i % 2 ? k.width : k.height) : parseFloat(x) || 0);
+        const [t, rr = t, bb = t, ll = rr] = p; v = { l: Math.max(v.l, k.left + ll), t: Math.max(v.t, k.top + t), r: Math.min(v.r, k.right - rr), b: Math.min(v.b, k.bottom - bb) }; }
+      if (/(hidden|clip|auto|scroll)/.test(c.overflowX)) { v.l = Math.max(v.l, k.left); v.r = Math.min(v.r, k.right); }
+      if (/(hidden|clip|auto|scroll)/.test(c.overflowY)) { v.t = Math.max(v.t, k.top); v.b = Math.min(v.b, k.bottom); }
+      if (v.r - v.l <= 1 || v.b - v.t <= 1) return null; }
+    return v.r - v.l > 1 && v.b - v.t > 1 ? v : null; };
+  const loose = e => { for (let q = e; q && q !== document.body; q = q.parentElement) if (/(auto|scroll)/.test(cs(q).overflowX)) return true; return false; };
+  const own = e => [...e.childNodes].some(n => n.nodeType === 3 && n.textContent.trim());
+  const now = { out: new Set(), wide: new Map(), cut: new Map(), hit: new Map(), n: 0 }, ctl = [], txt = [];
+  for (const e of document.querySelectorAll('body *')) {
+    if (e.closest('svg, canvas, script, style, noscript')) continue;
+    const r = bx(e); if (r.width <= 1 || r.height <= 1 || r.bottom <= 0 || r.top >= vh) continue;
+    const v = part(e); if (!v) continue;
+    const c = cs(e), words = own(e), control = e.matches('a, button, input, select, textarea, summary');
+    if (words) { now.n++;
+      // the words themselves: the lines of e's own text, inside the part of e that can be seen
+      const g = document.createRange(), lines = [];
+      for (const n of e.childNodes) if (n.nodeType === 3 && n.textContent.trim()) { g.selectNodeContents(n); for (const q of g.getClientRects()) { const k = { l: Math.max(q.left, v.l), t: Math.max(q.top, v.t), r: Math.min(q.right, v.r), b: Math.min(q.bottom, v.b) }; if (k.r - k.l > 1 && k.b - k.t > 1) lines.push(k); } }
+      if (lines.length) txt.push([e, lines]); }
+    if (control) ctl.push([e, v]);
+    if (loose(e)) continue;
+    if ((words || control) && (r.right > vw + 1 || r.left < -1)) now.out.add(e);
+    if (!(e.textContent || '').trim()) continue;
+    if (e.clientWidth > 2 && e.scrollWidth > e.clientWidth + 1 && c.textOverflow !== 'ellipsis') now.wide.set(e, e.scrollWidth - e.clientWidth);
+    if (e.clientHeight > 2 && e.scrollHeight > e.clientHeight + 1 && /(hidden|clip)/.test(c.overflowY) && c.webkitLineClamp === 'none') now.cut.set(e, e.scrollHeight - e.clientHeight);
+  }
+  for (const [a, ra] of ctl) for (const [t, lines] of txt) { if (a === t || a.contains(t) || t.contains(a)) continue;
+    let over = 0; for (const rt of lines) { const x = Math.min(ra.r, rt.r) - Math.max(ra.l, rt.l), y = Math.min(ra.b, rt.b) - Math.max(ra.t, rt.t); if (x > 1 && y > 1) over = Math.max(over, Math.min(x, y)); }
+    if (over) { if (!now.hit.has(a)) now.hit.set(a, new Map()); now.hit.get(a).set(t, Math.round(over)); } }
+  const page = Math.max(de.scrollWidth, document.body.scrollWidth) - vw;
+  if (mark === 'before') { window.__fs0 = Object.assign(now, { page }); return { n: now.n }; }
+  const was = window.__fs0, bad = [];
+  if (page > Math.max(0, was.page)) bad.push('page: the document is ' + page + ' px wider than the window');
+  for (const e of now.out) if (!was.out.has(e)) { const r = bx(e); bad.push('out: ' + name(e) + ' reaches from ' + Math.round(r.left) + ' to ' + Math.round(r.right) + ' of ' + vw); }
+  for (const [e, v] of now.wide) if (!was.wide.has(e)) bad.push('wide: ' + name(e) + ' holds content ' + v + ' px wider than its ' + e.clientWidth + ' px');
+  for (const [e, v] of now.cut) if (!was.cut.has(e)) bad.push('cut: ' + name(e) + ' clips content ' + v + ' px taller than its ' + e.clientHeight + ' px');
+  for (const [a, m] of now.hit) for (const [t, v] of m) if (v > ((was.hit.get(a) || new Map()).get(t) || 0) + 1) bad.push('hit: ' + name(a) + ' lies ' + v + ' px over ' + name(t));
+  return { n: now.n, bad }; }"""
+# Only a full room reports both outcomes. The blog's optional dust over a still has no fallback signal.
+ROOM_ANY = "(() => { const h = document.querySelector('[data-world], [data-room], [data-room-arch], [data-room-trust], .rr[data-rr]'); return !h || h.classList.contains('is-on') || h.classList.contains('is-off'); })()"
+
+
+async def letters(pg, px):
+    """every letter of the page px wider than the page sets it (LETTERS; 0 puts it back), and three frames for the page
+    to lay itself out again; answers with the number of texts set"""
+    r = await pg.evaluate(LETTERS, px)
+    await wait_frames(pg, f"{pg.url} after changing letter spacing by {px} px")
+    return r["n"]
+
+
+@check
+async def wide_letters(b):
+    """18 Dec 2026 (CI): a phone's first screen with its letters as wide as CI's renderer sets them. The runner sets
+    every letter on a whole pixel, which makes small text up to 6 % wider than on Windows, macOS or a phone, and what
+    that breaks showed only there. On every main page at 390 x 844 and 320 x 568 (touch, device ratio 1, as the phone
+    checks of this file run) the first screen is read twice, with narrow letters and with wide ones, 0.4 px a letter
+    apart (LETTER_PX, and why that much). Where the renderer places letters at fractions of a pixel, narrow is the page
+    as it is and wide is every letter 0.4 px wider; where it sets them on whole pixels itself (WHOLE_PX: CI), wide is
+    the page as it is and narrow is every letter 0.4 px closer. With the wide letters nothing may be worse than with
+    the narrow ones (FIRST_SCREEN): the document no wider than the window; no word or control leaving the window; no
+    box whose content has become wider than it (a word spilling out of its column, or cut by a clip); no clipping box
+    whose content has become taller than it (a line more than it was made for); no control lying over words that are
+    not its own. On Home the wide first screen is also whole by hero_issues (the film and the figures above the
+    foot). Never vacuous: each first screen shows texts, each page's texts were set, and the counts are printed.
+    room_fit reads Home's five stations the same way. On the site as it was before that day's two fixes this check and
+    room_fit, on a laptop, report both: the layer names 6 and 8 px wider than their columns at 390, and the first
+    screen under its foot at 320."""
+    bad, read, set_, mode, adv = [], 0, 0, None, None
+    lim = lambda ms: int(ms * max(1.0, MODE["throttle"]))
+    for w, h in ((390, 844), (320, 568)):
+        for path in MAIN_PAGES:
+            tag, t0 = f"{path}@{w}x{h}", time.monotonic()
+            async def one():
+                nonlocal mode, read, set_, adv
+                ctx, pg = await open_page(b, path, w, h, touch=True)
+                try:
+                    await pg.evaluate("document.fonts.ready.then(() => 1)")
+                    assert await until(pg, ROOM_ANY, patience(30000)), (tag, "room neither drew nor stood down before measuring letters")
+                    assert await until(pg, "document.getAnimations().every(a => a.playState !== 'running' || !(a.effect && a.effect.getComputedTiming().endTime < 1e7) || (a.effect.target && a.effect.target.getBoundingClientRect().top >= innerHeight))", patience(10000)), (tag, "first-screen animations did not settle before measuring letters")
+                    px = await pg.evaluate(WHOLE_PX); whole = px["whole"]
+                    if adv is None: adv = f"an 'n' at 11, 13 and 14 px is {' / '.join(f'{v:g}' for v in px['mono'])} px wide in the mono face and {' / '.join(f'{v:g}' for v in px['text'])} in the text face"
+                    if mode is None: mode = f"whole pixels (the page as it is, read against letters {LETTER_PX} px closer)" if whole else f"fractions of a pixel (letters {LETTER_PX} px wider, read against the page as it is)"
+                    k = await letters(pg, -LETTER_PX) if whole else 0
+                    n0 = await pg.evaluate(FIRST_SCREEN, "before")
+                    k = max(k, await letters(pg, 0 if whole else LETTER_PX))
+                    r = await pg.evaluate(FIRST_SCREEN, "after")
+                    read += r["n"]; set_ += k
+                    assert n0["n"] >= 5 and k >= n0["n"], ("too few texts on the first screen, or the page's letters were not set", n0, k)
+                    found = [f"{tag} with wide letters: {x}" for x in r["bad"][:8]]
+                    if path == "index.html": found += hero_issues(f"{tag} with wide letters", await hero_ready(pg))
+                    if found: await pg.screenshot(path=str(OUT / f"wide-letters-{fname(path[:-5])}-{w}.png"), animations="disabled")
+                    assert not found, "\n  ".join(found)
+                finally: await ctx.close()
+            await gathered(bad, tag, one)
+            note(f"{tag} {time.monotonic() - t0:.0f} s")
+    assert not bad, f"wide_letters: {len(bad)} of {2 * len(MAIN_PAGES)} first screens (this renderer sets letters on {mode}; {adv}):\n  " + "\n  ".join(bad)
+    print(f"wide_letters: on {len(MAIN_PAGES)} main pages at 390 and 320 wide nothing on the first screen leaves the window, outgrows or is cut by its box, or meets a control when every letter is {LETTER_PX} px wider "
+          f"({read} texts read on the first screens, {set_} texts set on the pages; this renderer sets letters on {mode}; {adv})")
+
+
+@check
+async def room_deadline(b):
+    """Trust and Research keep their still when their room is not drawn by the loader's deadline, and nothing of the room
+    is left behind: no Pause control at any time before a first frame, no hook, observer or graphics context at the
+    deadline, no page error, and no restart afterwards. Two causes, each made certain:
+    - models: the last model answers only after the deadline (Research's other three arrive in time, so a part of the
+      hall is there); the late answer reaches the module although the room has cancelled its request;
+    - programs: the driver never reports a shader program as finished, so the deadline falls while three.js is asking
+      (KHR_parallel_shader_compile; a lost context answers at once, as browsers do). A room that dropped its renderer
+      under that question would throw on the page. A renderer without the extension (SwiftShader) is never asked."""
+    bad, done = [], []
+    watch = r"""(() => {
+      const active = new Map(), log = window.__deadline = { pause: false, drew: false, returned: false, off: 0, received: 0 };
+      for (const kind of ['MutationObserver', 'ResizeObserver', 'IntersectionObserver']) {
+        const proto = window[kind].prototype, observe = proto.observe, disconnect = proto.disconnect;
+        proto.observe = function(...args) {
+          if (/\/room-(trust|research)\.js/.test(new Error().stack)) active.set(this, kind);
+          return observe.apply(this, args);
+        };
+        proto.disconnect = function() { active.delete(this); return disconnect.call(this); };
+      }
+      // Let the responses reach the module even if the room tried to cancel the requests.
+      const get = window.fetch;
+      window.fetch = (url, options) => {
+        if (!String(url).endsWith('.bin')) return get(url, options);
+        return get(url, { ...options, signal: null }).then(r => {
+          const read = r.arrayBuffer.bind(r);
+          r.arrayBuffer = async () => { const data = await read(); if (r.ok) log.received++; return data; };
+          return r;
+        });
+      };
+      addEventListener('DOMContentLoaded', () => {
+        const host = document.querySelector('[data-room-trust], .rr'), buttons = [...document.querySelectorAll('.rt-motion, .rr-motion')];
+        const hook = host.matches('.rr') ? '__rr' : '__rt';
+        let gl;
+        const changed = new MutationObserver(records => {
+          for (const m of records) {
+            if (m.target === host) {
+              const marks = (m.oldValue || '').split(' ');
+              if (marks.includes('is-on') || host.classList.contains('is-on')) log.drew = true;
+              if (log.off && (!host.classList.contains('is-off') || marks.includes('is-live') || host.classList.contains('is-live'))) log.returned = true;
+            } else if (!m.target.hidden || m.oldValue === null) log.pause = true;
+          }
+          if (!log.off && host.classList.contains('is-off')) log.off = performance.now();
+        });
+        changed.observe(host, { attributes: true, attributeFilter: ['class'], attributeOldValue: true });
+        for (const btn of buttons) changed.observe(btn, { attributes: true, attributeFilter: ['hidden'], attributeOldValue: true });
+        log.ready = () => {
+          if (!window[hook] || new Set(active.values()).size !== (hook === '__rr' ? 3 : 2) || !buttons.length) return false;   // Research's room follows the list's marks too; Trust's (22 Dec 2026) watches only its size and whether it is on screen
+          gl = host.querySelector('canvas').getContext('webgl2');
+          return gl && !gl.isContextLost();
+        };
+        log.read = () => ({
+          off: host.matches('.is-off:not(.is-on):not(.is-live)') && !log.returned, drew: log.drew,
+          pause: log.pause || buttons.some(b => !b.hidden || b.getClientRects().length),
+          hook: !!window[hook], observers: [...active.values()], context: !gl.isContextLost()
+        });
+      });
+    })()"""
+    never_ready = """(() => { const P = WebGL2RenderingContext.prototype, get = P.getProgramParameter;
+      P.getProgramParameter = function (p, k) { if (k !== 0x91B1 || this.isContextLost()) return get.call(this, p, k); window.__deadline.asked = true; return false; }; })()"""
+
+    async def past_deadline(path, deadline, cause):
+        ctx = await b.new_context(viewport={"width": 390, "height": 844})
+        held, errors = [], []
+        async def hold(route): held.append(route)
+        try:
+            await ctx.add_init_script(watch)
+            if cause == "programs": await ctx.add_init_script(never_ready)
+            pg = await ctx.new_page(); pg.on("pageerror", lambda e: errors.append(str(e)))
+            if cause == "models": await pg.route("**/*.bin", hold)
+            await pg.goto(f"{BASE}/{path}", wait_until="load")
+            waiting = "__deadline.ready()" + (" && __deadline.asked" if cause == "programs" else "")
+            assert await until(pg, f"({waiting}) || __deadline.off || __deadline.drew", patience(25000)), "room setup did not finish"
+            if cause == "programs" and not await pg.evaluate("!!document.createElement('canvas').getContext('webgl2').getExtension('KHR_parallel_shader_compile')"):
+                assert MODE["gl"] == "swiftshader", "a real GPU must report on its programs"
+                done.append(f"{path}, programs: not asked about on this renderer"); return
+            assert await pg.evaluate(waiting), "the room was not waiting, built, with a live renderer and all its observers"
+            early = held[:-1]
+            for route in early: await route.continue_()
+            assert not early or await until(pg, f"__deadline.received === {len(early)}", patience(8000)), "the models let through in time did not arrive"
+            off = await until(pg, "__deadline.off", patience(30000))
+            assert off, "room never gave way to the still"
+            start = await pg.evaluate("performance.getEntriesByType('resource').find(r => r.name.endsWith('/three.core.min.js')).startTime")
+            assert off - start >= (deadline - 1) * 1000, ("room exited before its deadline", off - start)
+            for phase in ("at the deadline", "afterwards"):
+                if phase == "afterwards":
+                    assert cause == "programs" or len(held) > len(early), "no model was held past the deadline"
+                    for route in held[len(early):]: await route.continue_()
+                    assert not held or await until(pg, f"__deadline.received === {len(held)}", patience(15000)), "late responses did not arrive"
+                    await pg.wait_for_timeout(3000)
+                    await wait_frames(pg, f"{path} after the deadline")
+                state = await pg.evaluate("__deadline.read()")
+                if not state["off"] or any(v for k, v in state.items() if k != "off"):
+                    bad.append(f"{path}, {cause} late, {phase}: {state}, exit at {off:.0f} ms")
+            assert not errors, f"page errors {errors[:3]}"
+            done.append(f"{path}, {cause}{f' ({len(early)} of {len(held)} in time)' if held else ''}: exit after {(off - start) / 1000:.1f} s")
+        finally:
+            await ctx.close()
+
+    # the four cases mostly wait, so they run side by side
+    await asyncio.gather(*(gathered(bad, f"{path}, {cause} late", lambda a=(path, deadline, cause): past_deadline(*a))
+                           for path, deadline in (("trust.html", 12), ("research.html", 18)) for cause in ("models", "programs")))
+    assert not bad, "room_deadline:\n  " + "\n  ".join(bad)
+    print("room_deadline: the still stays, no control shown, observers disconnected, context lost and no page error, at the deadline and after it: " + "; ".join(sorted(done)))
+
+
+@check
+async def room_compiling(b):
+    """The other rooms, let go while three.js waits for its shader programs (room_deadline holds Trust and Research): the
+    driver never reports a program as finished, so the room's own deadline falls under that question. The page keeps its
+    still, the room leaves no hook, and nothing throws: a renderer dropped under the question used to throw on the page.
+    A renderer without KHR_parallel_shader_compile (SwiftShader) is never asked, so this runs on a GPU only."""
+    never_ready = """(() => { const P = WebGL2RenderingContext.prototype, get = P.getProgramParameter; window.__asked = 0;
+      P.getProgramParameter = function (p, k) { if (k !== 0x91B1 || this.isContextLost()) return get.call(this, p, k); window.__asked++; return false; }; })()"""
+    pages = (("company.html", "[data-room]", "__rc"), ("access.html", "[data-room]", "__rc"), ("no/such/page", "[data-room]", "__rc"),
+             ("lifecycles.html", "[data-room]", "__lr"), ("platform.html", "[data-room-arch]", "__ra"), ("evidence.html", "[data-room]", "__rp"))
+    bad, done = [], []
+
+    async def one(path, room, hook):
+        ctx = await b.new_context(viewport={"width": 390, "height": 844}); errors = []
+        try:
+            await ctx.add_init_script(never_ready)
+            pg = await ctx.new_page(); pg.on("pageerror", lambda e: errors.append(str(e)))
+            await pg.goto(f"{BASE}/{path}", wait_until="load")
+            if not await pg.evaluate("(() => { const g = document.createElement('canvas').getContext('webgl2'); return !!(g && g.getExtension('KHR_parallel_shader_compile')); })()"):
+                assert MODE["gl"] == "swiftshader", "a real GPU must report on its programs"
+                done.append(f"{path}: not asked about on this renderer"); return
+            assert await until(pg, "window.__asked > 0", patience(20000)), "three.js never asked about a program: nothing was tested"
+            assert not await pg.evaluate(f"document.querySelector({json.dumps(room)}).classList.contains('is-on')"), "the room drew with unfinished programs"
+            t0 = time.monotonic()
+            assert await until(pg, f"document.querySelector({json.dumps(room)}).classList.contains('is-off')", patience(40000)), "the room never gave way to the still"
+            await pg.wait_for_timeout(1500); await wait_frames(pg, f"{path} after the room let go")
+            state = await pg.evaluate("([room, hook]) => ({ off: document.querySelector(room).matches('.is-off:not(.is-on):not(.is-live)'), hook: !!window[hook] })", [room, hook])
+            assert state["off"] and not state["hook"], ("something of the room is left", state)
+            assert not errors, f"page errors {errors[:3]}"
+            done.append(f"{path} after {time.monotonic() - t0:.0f} s")
+        finally: await ctx.close()
+
+    # the cases mostly wait, so they run side by side
+    await asyncio.gather(*(gathered(bad, path, lambda a=(path, room, hook): one(*a)) for path, room, hook in pages))
+    assert not bad, "room_compiling:\n  " + "\n  ".join(bad)
+    print("room_compiling: the still stays, no hook and no page error when the room is let go under three.js' question: " + "; ".join(sorted(done)))
 
 
 # ---------------------------------------------------------------- runner
@@ -6297,14 +8631,15 @@ def parse_args(argv):
 
 
 def parse_modes(argv):
-    """the run modes (into MODE): --swiftshader | --gpu, --cpu-throttle N, --cores N, --check-timeout S; returns the
-    --shards workflow path, if any"""
+    """the run modes (into MODE): --swiftshader | --gpu, --cpu-throttle N, --cores N, --check-timeout S, --notes;
+    returns the --shards workflow path, if any"""
     shards = None
     for i, a in enumerate(argv):
         nxt = argv[i + 1] if i + 1 < len(argv) else ""
         val = lambda name: a.split("=", 1)[1] if a.startswith(name + "=") else nxt if a == name else None
         if a == "--gpu": MODE["gl"] = "gpu"
         elif a == "--swiftshader": MODE["gl"] = "swiftshader"
+        elif a == "--notes": MODE["notes"] = True
         elif val("--cpu-throttle") is not None: MODE["throttle"] = max(1.0, float(val("--cpu-throttle")))
         elif val("--cores") is not None: MODE["cores"] = int(val("--cores"))
         elif val("--check-timeout") is not None: MODE["check_timeout"] = float(val("--check-timeout"))
@@ -6312,9 +8647,26 @@ def parse_modes(argv):
     return shards
 
 
+def twice_named():
+    """the names this file defines twice at its top level. The later definition replaces the earlier one for every check,
+    also the checks written above it: a wait on the replaced script then runs to its time limit and the check goes on
+    without it (RAF_BY and ROOM_SETTLED, December 2026)."""
+    import ast
+    seen, twice = set(), []
+    for n in ast.parse(Path(__file__).read_text(encoding="utf-8")).body:
+        names = [n.name] if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)) else \
+                [t.id for t in n.targets if isinstance(t, ast.Name)] if isinstance(n, ast.Assign) else []
+        for name in names:
+            if name in seen: twice.append(name)
+            seen.add(name)
+    return twice
+
+
 def check_shards(path):
-    """every check sits in exactly one shard of the workflow's browser matrix ('- shard: NAME' followed by 'only: a,b,c');
-    prints the shards; exit status 1 if a check is in no shard or in two, or a shard names an unknown check"""
+    """every check sits in exactly one shard of the workflow's browser matrix ('- shard: NAME' followed by 'only: a,b,c'),
+    and no top-level name of this file is defined twice (twice_named);
+    prints the shards; exit status 1 if a check is in no shard or in two, a shard names an unknown check, or a name is
+    defined twice"""
     shards, cur = {}, None
     for line in Path(path).read_text(encoding="utf-8").splitlines():
         m = re.match(r"\s*-\s*shard:\s*([\w-]+)\s*$", line)
@@ -6328,6 +8680,7 @@ def check_shards(path):
     problems += [f"shard '{s}' names an unknown check '{n}'" for n, s in seen if n not in names]
     for s, lst in shards.items(): print(f"shard {s:14} {len(lst):2} checks: {', '.join(lst)}")
     if not shards: problems.append(f"no '- shard:' / 'only:' matrix entries found in {path}")
+    problems += [f"'{n}' is defined twice in verify_v9.py: the later definition replaces the earlier one" for n in twice_named()]
     for p in problems: print("SHARDS:", p)
     print(f"shards: {len(names)} checks in {len(shards)} shards - {'OK' if not problems else f'{len(problems)} problem(s)'}")
     return 1 if problems else 0

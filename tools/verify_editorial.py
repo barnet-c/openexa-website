@@ -111,8 +111,9 @@ async def main():
             assert abs(co["w"] - co["bw"]) <= 1 and abs(co["h"] - co["bh"]) <= 1, ("company's room canvas is not its box at the room's ratio", co)
             assert co["motion"] and co["pressed"] == "false", ("company's room: Pause motion is offered with motion", co)
             await pg.locator('[data-room="company"] .rc-motion').click(); await pg.wait_for_timeout(700)
+            await V.wait_frames(pg, "Company after Pause motion")
             held = await pg.evaluate(CO); await pg.wait_for_timeout(900); held2 = await pg.evaluate(CO)
-            assert held["pressed"] == "true" and held2["frames"] == held["frames"], ("Pause motion did not hold the room's picture", held["frames"], held2["frames"])
+            assert held["on"] and held2["on"] and held["pressed"] == "true" and held2["frames"] == held["frames"], ("Pause motion did not hold the room's picture", held["frames"], held2["frames"])
             await pg.screenshot(path=shot(f"company-act.png"))
             await pg.locator('[data-room="company"] .rc-motion').click(); await pg.wait_for_timeout(900)
             back = await pg.evaluate(CO)
@@ -120,12 +121,17 @@ async def main():
             print(f"company: the room is live ({co['w']} x {co['h']} px), Pause motion holds it at frame {held['frames']} and gives it back")
         # (hc14) the walk visits every chapter the page lists, whatever their number (§04 #lifecycles left with its heading;
         # its line is §01's): the three chapters, in order. (hc15) "How we build" comes before the team (why, how, who)
+        # 22 Dec 2026: the team follows the story (how far, who, how); the story's four steps stand in the room, on the
+        # screen when the walk visits it (they were revealed by a class as the section came up)
         cids = await pg.evaluate("[...document.querySelectorAll('main section[data-chapter]')].map(s => s.id)")
-        assert cids == ["story", "constants", "team"], ("company chapters", cids)
+        assert cids == ["story", "team", "constants"], ("company chapters", cids)
         for name in cids:
             await pg.evaluate(f"document.getElementById('{name}').scrollIntoView()"); await pg.wait_for_timeout(1800)
             await pg.screenshot(path=shot(f"company-{name}.png"))
-        assert await pg.locator(".timeline").evaluate("el => el.classList.contains('is-in')")
+            if name == "story":
+                steps = await pg.evaluate("""() => [...document.querySelectorAll('.rc-story .timeline .step')].filter(e => { const r = e.getBoundingClientRect(); let o = 1; for (let x = e; x; x = x.parentElement) o *= +getComputedStyle(x).opacity;
+                  return o > 0.95 && r.height > 0 && r.top >= 0 && r.bottom <= innerHeight; }).length""")
+                assert steps == 4, ("company's story: its four steps are not on the screen", steps)
         # homepage research chapter
         await pg.goto(f"{BASE}/index.html", wait_until="load"); await pg.wait_for_timeout(3000)
         await pg.evaluate("document.querySelector('#research').scrollIntoView()"); await pg.wait_for_timeout(1500)
