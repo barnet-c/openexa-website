@@ -86,7 +86,7 @@ jobs:
           - shard: swarm
             only: swarm_rate,swarm_trace_to_ledger,platform_trace,platform_lab,lab_hold,lab_act,pipeline_once,halt_toggle,lab_copy
           - shard: ledger
-            only: ledger_height,ledger_keys,ledger_wheel,ledger_time,counters,nav_handoff,chain_keys,chain_contrast,note_parts
+            only: ledger_height,ledger_keys,ledger_wheel,ledger_time,counters,nav_handoff,chain_keys,chain_contrast,note_parts,cost_words
           - shard: nav
             only: nav_readout,jump_touch,label_in_name,forced_focus,lab_gate_labels,disclosures,deep_links,tab_walk,pill_focus,nav_h_px,readout_end,footer_end,close_step,footer_phone,close_loop
           - shard: plates

@@ -13,7 +13,9 @@
    mail app or copied, text and address. It is never cut: a mail link holds LINK characters, counted as they are encoded
    (a Japanese letter takes nine); the note before the button says so while the visitor types, and a longer letter is
    copied, into an email with the address and the subject filled in. One path at a time: following a link to another path
-   opens the form again on it and takes the old email back. */
+   opens the form again on it and takes the old email back. What has been entered outlives a reload: it is kept with this
+   page's own entry in the tab's history, as the browser keeps it for Back, and nowhere else. Where a browser will not
+   copy, what was asked for is selected on the page (the address too: written out only then). */
 (function () {
   'use strict';
   const $ = (s, r = document) => r.querySelector(s);
@@ -64,6 +66,14 @@
       const col = letter && letter.closest('.access-letter');
       if (col) col.hidden = true; // the letter is the mailto's body; an endpoint receives the fields instead
     }
+
+    // a reload gives nothing back by itself (Chrome, Safari): the entries are saved when the visitor pauses, and put back here
+    const FIELDS = ['interest', 'name', 'email', 'organization', 'role', 'assets', 'message'], entry = k => form.elements.namedItem(k);
+    let saving = 0;
+    const save = () => { clearTimeout(saving); try { history.replaceState({ ...history.state, request: FIELDS.map(k => entry(k).value).concat(tick.checked) }, ''); } catch (err) { /* asked too often (Safari): the next pause */ } };
+    const later = () => { clearTimeout(saving); saving = setTimeout(save, 300); };
+    const kept = (history.state || {}).request;
+    if (kept) { FIELDS.forEach((k, i) => { entry(k).value = kept[i]; }); tick.checked = kept[FIELDS.length]; }
 
     /* the draft: a letter in a fixed order; an empty field leaves its part out; the attestation is the checkbox's own
        sentence, only when it is ticked. Whole, or not in the link at all */
@@ -169,8 +179,9 @@
       if (subject) subject.classList.toggle('is-here', key === 'ask');
       keep(); mark();
     };
-    form.addEventListener('input', () => { live(); keep(); mark(); });
-    form.addEventListener('change', () => { live(); mark(); });
+    form.addEventListener('input', () => { live(); keep(); mark(); later(); });
+    form.addEventListener('change', () => { live(); mark(); later(); });
+    window.addEventListener('pagehide', () => { save(); history.scrollRestoration = 'auto'; });
     form.addEventListener('focusin', e => here(KEYS[e.target.name]));
     form.addEventListener('focusout', () => here(''));
     // a target that is not drawn hands the landing to its choice. Measured after 'load': WebKit runs deferred scripts
@@ -184,26 +195,48 @@
       form.hidden = false;
       if (mail) mail.removeAttribute('href');
       copy.forEach(b => { b.hidden = true; });
-      if (letter) { letter.hidden = false; letter.classList.remove('is-final', 'is-closed'); }
+      if (letter) { letter.hidden = false; letter.classList.remove('is-final', 'is-closed'); $('[data-letter-to]', letter).textContent = 'OpenEXA'; }
       live();
     };
+    // a choice that has just been focused is on screen once the page stands still (a link may glide there; Back, in a
+    // browser that puts the page where it was left after all, may have gone screens away)
+    const reveal = (box, radio) => {
+      const end = performance.now() + 1500; let y = NaN, n = 0;
+      const look = () => {
+        if (document.activeElement !== radio || performance.now() > end) return;
+        n = scrollY === y ? n + 1 : 0; y = scrollY;
+        if (n < 4) { requestAnimationFrame(look); return; }
+        const r = box.getBoundingClientRect();
+        if (r.top < (parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) || 0) || r.bottom > innerHeight) box.scrollIntoView({ block: 'center', behavior: 'instant' });
+      };
+      requestAnimationFrame(look);
+    };
+    // the choice an address names: its own element (#lifecycles, #managers, #partners, #investors, #documents, #compliance), or
+    // anything that names one via data-interest (Firefox warns on getElementById(''))
+    const named = hash => {
+      const at = hash.length > 1 && document.getElementById(hash.slice(1));
+      const radio = !at ? null : form.contains(at) ? $('input[type="radio"]', at) : at.dataset.interest ? $(`input[type="radio"][value="${at.dataset.interest}"]`, form) : null;
+      return radio && { at, radio, box: radio.closest('.opt') || radio };
+    };
     const choosePath = follow => {
-      const id = location.hash.slice(1);
-      if (!id) return; // Firefox warns on getElementById('') (qa-firefox, 31 Oct)
-      const choice = document.getElementById(id);
-      if (!choice) return;
-      // the target is a choice (#lifecycles, #managers, #partners, #investors, #documents, #compliance), or anything that names one via data-interest
-      const radio = form.contains(choice) ? $('input[type="radio"]', choice) : (choice.dataset.interest ? $(`input[type="radio"][value="${choice.dataset.interest}"]`, form) : null);
-      if (!radio) return;
-      radio.checked = true;
-      radio.dispatchEvent(new Event('change', { bubbles: true })); // the letter, the refused line and the room follow the choice
-      if (follow) { const shut = form.hidden; if (shut) reopen(); radio.focus({ preventScroll: true }); if (shut) choice.scrollIntoView({ block: 'center', behavior: 'instant' }); }
-      if (document.readyState === 'complete') land(choice, radio); else window.addEventListener('load', () => land(choice, radio), { once: true });
+      const to = named(location.hash);
+      if (!to) return;
+      to.radio.checked = true;
+      to.radio.dispatchEvent(new Event('change', { bubbles: true })); // the letter, the refused line and the room follow the choice
+      if (follow) { const shut = form.hidden; if (shut) reopen(); to.radio.focus({ preventScroll: true }); if (shut) to.box.scrollIntoView({ block: 'center', behavior: 'instant' }); reveal(to.box, to.radio); }
+      if (document.readyState === 'complete') land(to.at, to.radio); else window.addEventListener('load', () => land(to.at, to.radio), { once: true });
     };
     live();
-    window.addEventListener('hashchange', () => choosePath(true));
-    // a link to the path the address already names changes no address: the choice may have been changed by hand since
-    document.addEventListener('click', e => { const a = e.target.closest && e.target.closest('a[href*="#"]'); if (a && a.hash && a.hash === location.hash && a.pathname === location.pathname) choosePath(true); });
+    window.addEventListener('hashchange', () => { choosePath(true); later(); }); // (a new address is a new entry in the history)
+    // a link to the path the address already names changes no address: the choice may have been changed by hand since. And
+    // Back from a path to the one before goes to its choice, not to where the link was (this entry's own setting; the next
+    // one takes it over; another page's Back is as it was: see pagehide)
+    document.addEventListener('click', e => {
+      const a = e.target.closest && e.target.closest('a[href*="#"]');
+      if (!a || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || (a.target && a.target !== '_self')) return; // opened in another tab or window
+      if (a.pathname !== location.pathname || !named(a.hash)) return;
+      if (a.hash === location.hash) { e.preventDefault(); choosePath(true); } else history.scrollRestoration = 'manual'; // (the browser's own jump would take the focus off the choice)
+    });
     // Back, or a reload: the browser puts the visitor's own entries back after this script has run, without an event
     window.addEventListener('pageshow', () => setTimeout(() => form.dispatchEvent(new Event('change')), 0));
     // keyboard focus on the choices: WebKit stops matching :focus-visible after an arrow key moves the radio, so the
@@ -270,9 +303,11 @@
       try {
         await navigator.clipboard.writeText(to ? CONTACT : letterBody.textContent);
         say.textContent = to ? 'The address is copied.' : long ? 'Copied. Now open the email and paste it in. The address and the subject are filled in.' : 'Copied. Paste it into a new email, then copy the address beside “To”.';
-      } catch (err) { // no clipboard: the text is selected, for the visitor's own copy command
-        if (!to) getSelection().selectAllChildren(letterBody);
-        say.textContent = to ? 'This browser did not copy it. Open the email: the address is filled in.' : 'The whole text is selected. Copy it now, then ' + (long ? 'open the email and paste it in.' : 'paste it into a new email.');
+      } catch (err) { // no clipboard: what was asked for is selected, for the visitor's own copy command
+        const at = to ? $('[data-letter-to]', letter) : letterBody;
+        if (to) at.textContent = CONTACT;
+        getSelection().selectAllChildren(at);
+        say.textContent = to ? 'The address is selected beside “To”. Copy it now.' : 'The whole text is selected. Copy it now, then ' + (long ? 'open the email and paste it in.' : 'paste it into a new email.');
       }
     }));
     const edit = $('[data-form-edit]', result);

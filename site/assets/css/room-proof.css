@@ -25,7 +25,7 @@ body[data-page="proof"] .cost .pf-ck dd > b { display: inline-block; margin-left
 body[data-page="proof"] .rp-foot { position: absolute; left: max(var(--gutter), (100% - var(--max)) / 2 + var(--gutter)); top: calc(var(--nav-h) + .875rem); font: 400 var(--fs-small)/1.3 var(--sans); color: rgba(245, 242, 236, .72); }
 
 /* ---- the pinned stage: a wide window from 600 px high, a narrow or upright one from 740 (its first screen holds the headline and the whole chart) */
-@media screen and (scripting: enabled) and (forced-colors: none) and (min-height: 740px), screen and (scripting: enabled) and (forced-colors: none) and (min-height: 600px) and (min-aspect-ratio: 1/1) {
+@media screen and (scripting: enabled) and (forced-colors: none) and (min-height: 740px), screen and (scripting: enabled) and (forced-colors: none) and (min-height: 600px) and (min-width: 760.02px) and (min-aspect-ratio: 1/1) {
   /* the bar has its own dark ground over the room */
   body[data-page="proof"]:has(.rp:not(.is-off)) .nav:is(:not(.nav--solid), .nav--dark) { background-color: rgba(4, 7, 6, .94); border-bottom-color: rgba(245, 242, 236, .08); }
   /* nine tenths of a screen from station to station (room-proof.js: SMAX); at its end the stage lets go and the closing band follows it up */
@@ -150,6 +150,16 @@ body[data-page="proof"] .rp-foot { position: absolute; left: max(var(--gutter), 
     body[data-page="proof"] .rp:not(.is-off) .cost > .pf-ck > div, body[data-page="proof"] .rp:not(.is-off) .cost > .pf-ck > div:first-child { padding-top: .125rem; }
     body[data-page="proof"] .rp:not(.is-off) .cost .pf-ck :is(dd, .cost-db em) { font-size: .75rem; line-height: 1.05; }
   }
+  /* a landscape window under 920 px wide: what the two short costs are takes the lines it needs (on one it ran on into the second tower), and the
+     towers stand a little shorter for them */
+  @media (max-width: 919.98px) and (orientation: landscape) {
+    body[data-page="proof"] .rp:not(.is-off) .cost { --th: clamp(14rem, 62svh - 6rem, 46rem); }
+    body[data-page="proof"] .rp:not(.is-off) .cost > .pf-ck { grid-template-rows: calc(var(--th) * .45) calc(var(--th) * .37) max-content max-content; }
+    body[data-page="proof"] .rp:not(.is-off) .cost > .pf-ck > div:nth-child(n + 3) { display: block; padding-bottom: .125rem; }
+    body[data-page="proof"] .rp:not(.is-off) .cost > .pf-ck > div:nth-child(n + 3) dd { display: block; margin: 0; white-space: normal; text-wrap: wrap; }
+    body[data-page="proof"] .rp:not(.is-off) .cost > .pf-ck > div:nth-child(n + 3) dd > b { position: absolute; right: 0; top: clamp(.25rem, .9svh, .5rem); }
+    @media (max-height: 680px) { body[data-page="proof"] .rp:not(.is-off) .cost > .pf-ck > div:nth-child(n + 3) dd > b { top: .125rem; } }
+  }
 
   /* the foot: what the picture is, and the motion control */
   body[data-page="proof"] .rp:not(.is-off) .rp-foot { display: flex; align-items: center; min-height: 2rem; justify-content: space-between; top: auto; right: max(var(--gutter), (100% - var(--max)) / 2 + var(--gutter)); bottom: clamp(.5rem, 2svh, 1.125rem); color: rgba(245, 242, 236, .74); }
@@ -209,6 +219,8 @@ body[data-page="proof"] .rp-foot { position: absolute; left: max(var(--gutter), 
     body[data-page="proof"] .rp:not(.is-off) .cost .pf-ck :is(dd, .cost-db em) { font-size: .6875rem; line-height: 1.05; }
     body[data-page="proof"] .rp:not(.is-off) .cost .cost-sum { font-size: .6875rem; }
   }
+  /* a square window: the heading is larger than on a phone and the height is not, so the towers stand shorter and the last cost clears the foot */
+  @media (min-width: 600px) and (min-aspect-ratio: 5/6) { body[data-page="proof"] .rp:not(.is-off) .cost { --th: clamp(15rem, 82svh - 22.5rem, 46rem); } }
   /* the narrowest phones: what the two short costs are takes two lines (on one it ran on across the bright tower), and the towers stand a little shorter for them */
   @media (max-width: 359.98px), (max-width: 379.98px) and (min-height: 820.02px) {
     body[data-page="proof"] .rp:not(.is-off) .cost { --th: clamp(15.75rem, 82svh - 22.25rem, 46rem); }

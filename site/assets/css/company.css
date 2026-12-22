@@ -335,7 +335,9 @@
 .letter-tick { position: absolute; left: .75rem; top: calc(var(--tick-y, .0625rem) - .0625rem); width: .125rem; height: var(--tick-h, 1.5rem); background: var(--accent); transform-origin: 50% 0; opacity: 0; pointer-events: none; }
 .letter.has-tick .letter-tick { opacity: 1; transition: top var(--dur-feedback) var(--ease-out), height var(--dur-feedback) var(--ease-out); }
 .letter-tick.is-no { background: var(--reject); }
-.letter-take { margin: -.25rem 0 -.25rem 1rem; padding: .25rem 0; border: 0; background: none; font: inherit; color: var(--fg); text-decoration: underline var(--hair) var(--line-strong); text-underline-offset: .28em; cursor: pointer; }
+[data-letter-to] { margin-right: 1rem; }
+.is-dark .letter ::selection { background: rgba(30, 122, 90, .22); color: var(--ink); }   /* the sheet is paper in a dark room: what is selected on it stays ink */
+.letter-take { margin: -.25rem 0; padding: .25rem 0; border: 0; background: none; font: inherit; color: var(--fg); text-decoration: underline var(--hair) var(--line-strong); text-underline-offset: .28em; cursor: pointer; }
 .letter-take[hidden] { display: none; }
 @media (max-width: 600px) {
   .letter-head { padding: .875rem 1rem; }

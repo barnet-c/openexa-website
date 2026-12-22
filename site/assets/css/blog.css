@@ -92,6 +92,7 @@
 @media (max-width: 600px) {
   .blog-page .blog-hero { min-height: 100svh; }
   .blog-page .blog-h1 { font-size: clamp(2.25rem, 10vw, 2.75rem); }
+  @media (min-width: 344px) { .blog-page .blog-h1 { font-size: min((100vw - 2.5rem) / 9.5, 2.75rem); } }   /* one line, also in the stand-in face, which sets it a twentieth wider: at 10vw it took two until Newsreader came, and all under it moved */
   .blog-idx { column-gap: 1.25rem; } .blog-idx a { padding: .6875rem 0; }
   .blog-new-h { margin-bottom: 1.5rem; }
   .blog-shelf { gap: 1rem; padding: 0 .25rem 0 0; }

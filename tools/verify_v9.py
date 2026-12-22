@@ -1082,10 +1082,13 @@ async def access_whole(b, inbox, attest):
     role in Japanese (nine encoded characters a letter), no message at all, and the prepared email lost half the attestation,
     the reply address and the signature. Now the note before the button says so before the press; the result shows the whole
     letter, copies it whole, and its email has the address and the subject and no half of a body. Just within the limit the
-    link carries the whole letter; one character more and it is the other way. Without a clipboard the text is selected."""
+    link carries the whole letter; one character more and it is the other way. Without a clipboard the text is selected. The
+    whole message is compared, to its last character, on the page, in what was copied and in what is selected."""
     ctx, pg = await open_page(b, "access.html#investors", 390, 844, touch=True)
-    try: await ctx.grant_permissions(["clipboard-read", "clipboard-write"], origin=BASE)
-    except Exception: pass
+    try: await ctx.grant_permissions(["clipboard-read", "clipboard-write"], origin=BASE); granted = True
+    except Exception: granted = False
+    norm = lambda t: t.replace("\r\n", "\n").replace("\ufffd", "\ud83d")      # (a lone half of an emoji is sent on as the replacement character)
+    flat = lambda t: " ".join(norm(t).split())
     async def fill(name, org, role, msg, tick=True):
         for sel, v in (("#name", name), ("#email", "anna@example.org"), ("#org", org), ("#role", role), ("#msg", msg)): await pg.fill(sel, v)
         await pg.select_option("#assets", index=3)
@@ -1096,25 +1099,26 @@ async def access_whole(b, inbox, attest):
         return await pg.evaluate(ACCESS_STATE)
     org, role = "国際金融市場における資産運用業務および投資調査に関する共同研究開発推進委員会東京事務局" * 2, "国際金融市場における資産運用業務および投資調査に関する共同研究開発推進委員会東京事務局長兼代表取締役執行役員研究開発担当責任者"
     cases = (("a long organization and role in Japanese, no message", "山田杏奈", org, role, ""),
-             ("a message of 1,200 characters", "Test Person", "Example Partners", "Managing Director", ("Custody — timeline — mandate. " * 40)[:1200]),
+             ("a message of 1,200 characters", "Test Person", "Example Partners", "Managing Director", ("Custody — timeline — mandate. " * 40)[:1180] + " Its very last word."),
              ("half an emoji at the end of the message", "Test Person", "Example Partners", "", "🖋" * 200 + "\ud83d"))
     for what, name, o, r, msg in cases:
         before = await fill(name, o, r, msg)
         assert "too long for a link to your mail app" in before["note"] and "Nothing is sent until you send it." in before["note"] and before["noteTop"] < before["buttonTop"], (what, "the page does not say before the press that the letter is too long for a mail link", before["note"])
         g = await press()
         assert g["link"].startswith(f"mailto:{inbox}?subject=") and "&body=" not in g["link"] and len(g["link"]) <= 1900, (what, "the email of a long letter is not the address and the subject alone", g["link"][:200], len(g["link"]))
-        whole = [name, o, r, msg.replace("\ud83d", "")[:400], attest, "Please reply to anna@example.org."]
-        assert all(x in g["letter"] for x in whole) and g["letter"].endswith("\n\n" + name), (what, "the letter on the page is not whole", g["letter"][-260:])
+        whole = [name, o, r, norm(msg), attest, "Please reply to anna@example.org."]
+        assert all(x in norm(g["letter"]) for x in whole) and g["letter"].endswith("\n\n" + name), (what, "the letter on the page is not whole", g["letter"][-260:])
         assert g["take"] == ["letter", "address"] and "copy" in g["title"].lower(), (what, "the text cannot be copied", g["take"], g["title"])
         await pg.locator('[data-take="letter"]').click()
         assert await until(pg, "/^Copied|is selected/.test(document.querySelector('[data-result-body]').textContent)", patience(3000)), (what, "nothing says that the text was copied")
-        if "Copied" in await pg.locator("[data-result-body]").inner_text():
-            got = (await pg.evaluate("navigator.clipboard.readText()")).replace("\r\n", "\n")
-            assert got.replace("\ufffd", "\ud83d") == g["letter"].replace("\ufffd", "\ud83d"), (what, "what was copied is not the letter", got[-200:])
+        copied = "Copied" in await pg.locator("[data-result-body]").inner_text(); assert copied or not granted, (what, "the browser allows a copy and the page did not make one")
+        if copied:
+            got = norm(await pg.evaluate("navigator.clipboard.readText()"))
+            assert got == norm(g["letter"]), (what, "what was copied is not the letter", got[-200:])
         await pg.evaluate("Object.defineProperty(navigator, 'clipboard', { value: undefined, configurable: true })")
         await pg.locator('[data-take="letter"]').click(); await pg.wait_for_timeout(100)
-        sel = await pg.evaluate("[getSelection().toString().replace(/\\r/g, '').trim().length, document.querySelector('[data-letter-body]').textContent.trim().length, document.querySelector('[data-result-body]').textContent]")
-        assert abs(sel[0] - sel[1]) <= 6 and "selected" in sel[2], (what, "without a clipboard the text is not selected", sel)
+        sel = await pg.evaluate("[getSelection().toString(), document.querySelector('[data-result-body]').textContent]")
+        assert flat(sel[0]) == flat(g["letter"]) and "selected" in sel[1], (what, "without a clipboard the whole text is not selected", sel[0][-200:], sel[1])
         await pg.evaluate("delete navigator.clipboard")
         assert inbox not in await pg.evaluate("document.body.innerText"), "the inbox address is visible"
         await pg.locator("[data-form-edit]").click()
@@ -1135,38 +1139,57 @@ async def access_whole(b, inbox, attest):
 
 
 async def access_one_path(b):
-    """22 Dec 2026: the path that is chosen, the letter and the prepared email never disagree. A link to another
-    path while a draft is ready opens the form on that path, with its choice focused and on screen, and takes the old email
-    back; so does a link to the path the address already names, when another was chosen by hand. After Back and after a
-    reload the letter is written from the entries the browser has put back."""
+    """22 Dec 2026: the path that is chosen, the letter and the prepared email never disagree, and nothing entered is lost. A
+    link to another path while a draft is ready opens the form on that path, with its choice focused and on screen, and takes
+    the old email back; so does a link to the path the address already names, when another was chosen by hand. Back straight
+    after such a link leaves the choice it has focused on screen (it was up to 1,700 px away). A link opened in another tab
+    changes nothing here. After Back from another page the letter is written from the entries the browser has put back. A
+    reload, of the form or of a prepared letter, gives back every entry, the tick and the choice made by hand (it emptied the
+    form, also on the live site), and the letter reads as before it."""
     def agree(what, g, path):
         ok = g["path"] == path and g["subject"].endswith("· " + path)
         if g["ready"]: ok = ok and urllib.parse.quote(path) in g["link"]
         else: ok = ok and g["open"] and not g["final"] and not g["link"].startswith("mailto:")
         assert ok, (what, f"the path, the letter and the email do not agree on {path!r}", {k: g[k] for k in ("path", "subject", "link", "open", "ready", "final")})
-    follow = "(id) => { document.querySelectorAll('footer details').forEach(d => { d.open = true; }); document.querySelector(`footer a[href$='#${id}']`).click(); }"
-    for w, h in ((390, 844), (1440, 900)):
-        errs = []; ctx, pg = await open_page(b, "access.html", w, h, touch=w < 500, errs=errs)
+    # from the page's foot, where the link is: Back returns there
+    follow = "(id) => { document.querySelectorAll('footer details').forEach(d => { d.open = true; }); scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' }); document.querySelector(`footer a[href$='#${id}']`).click(); }"
+    ENTRIES = "() => { const f = document.querySelector('form[data-access]'), v = k => f.elements.namedItem(k).value; return [...['interest', 'name', 'email', 'organization', 'role', 'assets', 'message'].map(v), f.elements.namedItem('accredited').checked]; }"
+    for w, h in ((390, 844), (1440, 900), (320, 520)):
+        errs = []; ctx, pg = await open_page(b, "access.html#lifecycles", w, h, touch=w < 500, errs=errs)
+        state = lambda: pg.evaluate(ACCESS_STATE)
         async def pick(v): await pg.evaluate("v => document.querySelector(`input[value='${v}']`).click()", v)
-        await pick("Qualified investor"); await pg.fill("#name", "Robin Example"); await pg.fill("#email", "robin@example.org"); await pg.fill("#msg", "This matters")
-        await pg.locator('button[type="submit"]').click(); g = await pg.evaluate(ACCESS_STATE); agree(f"{w}: prepared", g, "Qualified investor"); assert g["ready"], g
-        await pg.evaluate(follow, "managers"); await pg.wait_for_timeout(patience(300)); g = await pg.evaluate(ACCESS_STATE)
-        agree(f"{w}: a link to another path while the draft is ready", g, "Manager platform")
-        assert g["focus"] == "Manager platform" and g["on"], (w, "the choice of the path that was followed is not focused and on screen", g["focus"], g["on"])
+        async def shown(what, path):
+            g = await state(); agree(f"{w}: {what}", g, path)
+            assert g["focus"] == path and g["on"], (w, what, "the choice is not focused and on screen", g["focus"], g["on"], await pg.evaluate("[scrollY, document.activeElement.getBoundingClientRect().top]"))
+            return g
+        await pick("Qualified investor")
+        for sel, v in (("#name", "Robin Example"), ("#email", "robin@example.org"), ("#org", "Example Partners"), ("#role", "Head of Research"), ("#msg", "This matters:\nline two, to its last word")): await pg.fill(sel, v)
+        await pg.select_option("#assets", index=3); await pg.locator('input[name="accredited"]').set_checked(True)
+        entered = await pg.evaluate(ENTRIES); assert all(entered), entered
+        await pg.locator('button[type="submit"]').click(); g = await state(); agree(f"{w}: prepared", g, "Qualified investor"); assert g["ready"], g
+        # the link to the path the address names, opened in another tab
+        await pg.evaluate("document.querySelectorAll('footer details').forEach(d => { d.open = true; })")
+        async with ctx.expect_page() as other: await pg.locator("footer a[href$='#lifecycles']").first.click(modifiers=["Control"])
+        await (await other.value).close(); await pg.bring_to_front(); await pg.wait_for_timeout(patience(200)); now = await state()
+        assert all(now[k] == g[k] for k in ("path", "letter", "link", "ready", "final", "subject")), (w, "a link opened in another tab changed the request in this one", {k: now[k] for k in ("path", "ready", "link")})
+        await pg.evaluate(follow, "managers"); await pg.wait_for_timeout(patience(400)); g = await shown("a link to another path while the draft is ready", "Manager platform")
         assert "This matters" in g["letter"] and "Robin Example" in g["letter"], (w, "what was typed is lost", g["letter"])
+        await pg.evaluate("history.back()"); await pg.wait_for_timeout(patience(700)); await shown("Back straight after the link", "Bring a lifecycle")
+        assert (await pg.evaluate(ENTRIES))[1:] == entered[1:], (w, "Back lost an entry", await pg.evaluate(ENTRIES))
         await pick("Qualified investor"); await pg.locator('button[type="submit"]').click()
-        await pg.evaluate(follow, "managers"); await pg.wait_for_timeout(patience(300))
-        agree(f"{w}: a link to the path the address already names", await pg.evaluate(ACCESS_STATE), "Manager platform")
+        await pg.evaluate(follow, "lifecycles"); await pg.wait_for_timeout(patience(400)); await shown("a link to the path the address already names", "Bring a lifecycle")
         await pick("Platform partnership"); await pg.goto(f"{BASE}/company.html", wait_until="load"); await pg.go_back(wait_until="load"); await pg.wait_for_timeout(patience(500))
-        g = await pg.evaluate(ACCESS_STATE); agree(f"{w}: after Back", g, await pg.evaluate("document.querySelector('input[name=interest]:checked').value"))
-        typed = await pg.evaluate("[document.querySelector('#name').value, document.querySelector('#msg').value]")
-        assert all(v in g["letter"] for v in typed if v) and ("your name" in g["letter"]) == (not typed[0]), (w, "after Back the letter is not written from the fields", typed, g["letter"][:160])
-        if typed[0]: assert g["path"] == "Platform partnership", (w, "Back put the entries back and the path of the address replaced the one chosen by hand", g["path"])
-        await pg.reload(wait_until="load"); await pg.wait_for_timeout(patience(500)); g = await pg.evaluate(ACCESS_STATE)
-        agree(f"{w}: after a reload", g, await pg.evaluate("document.querySelector('input[name=interest]:checked').value"))
+        g = await state(); agree(f"{w}: after Back", g, "Platform partnership")
+        assert (await pg.evaluate(ENTRIES))[1:] == entered[1:] and "Robin Example" in g["letter"], (w, "after Back from another page an entry is gone", await pg.evaluate(ENTRIES))
+        await pick("Qualified investor"); await pg.wait_for_timeout(patience(500)); before = (await state())["letter"]
+        for what, ready in (("a reload of the form", False), ("a reload of a prepared letter", True)):
+            if ready: await pg.locator('button[type="submit"]').click(); assert (await state())["ready"], (w, "not prepared")
+            await pg.reload(wait_until="load"); await pg.wait_for_timeout(patience(500)); g = await state(); agree(f"{w}: after {what}", g, "Qualified investor")
+            got = await pg.evaluate(ENTRIES); assert got == entered, (w, f"{what} lost what was entered", got, entered)
+            assert g["letter"] == before and g["open"], (w, f"after {what} the letter is another one", g["letter"][:200])
         assert not errs, errs
         await ctx.close()
-    return "a followed path, Back and a reload leave the choice, the letter and the email agreed"
+    return "a followed path, Back and a link in another tab leave the choice, the letter and the email agreed, the choice on screen; a reload loses nothing"
 
 
 @check
@@ -1292,13 +1315,13 @@ async def access_documents(b, inbox):
     their own: chosen and on screen on arrival, with its own subject and its own sentence in the letter. The three documents
     are the three Proof shows, by its own headings; the page says who they are for in the site's words and names no other.
     What a kind does not need is not asked and not in the letter, also when a range had been picked before; and every
-    prepared letter can be copied, word for word, with the address."""
+    prepared letter can be copied, word for word, with the address; where the browser refuses, the address can be selected."""
     for w, h in ((390, 844), (1440, 900)):
         for page, invite, hid, kind, says in (("evidence.html", "Request the confirmations and the ledger.", "documents", "Confirmations and ledger", ["the broker’s confirmations", "the reconciliation reports", "the agents’ own record", "the ten sessions"]),
                                               ("trust.html", "Review this with your compliance team.", "compliance", "Compliance review", ["review OpenEXA with our compliance team"])):
             tag, errs = f"{page}@{w}", []; ctx, pg = await open_page(b, page, w, h, touch=w < 500, errs=errs)
-            try: await ctx.grant_permissions(["clipboard-read", "clipboard-write"], origin=BASE)
-            except Exception: pass
+            try: await ctx.grant_permissions(["clipboard-read", "clipboard-write"], origin=BASE); granted = True
+            except Exception: granted = False
             band = await pg.evaluate("""() => { const c = document.querySelector('.cta-band'), t = e => e.textContent.replace(/\\s+/g, ' ').trim(); return { h: t(c.querySelector('h2')), href: c.querySelector('a.btn').getAttribute('href'), docs: [...document.querySelectorAll('.pf-doc h3')].map(t) }; }""")
             assert band["h"] == invite and band["href"] == f"access.html#{hid}", (tag, "the invitation does not lead to its own request", band)
             if page == "evidence.html": assert len(band["docs"]) == 3 and all(any(d.lower().replace("broker ", "") in s.lower() for s in says) for d in band["docs"]), (tag, "the letter does not ask for the documents Proof shows", band["docs"], says)
@@ -1317,10 +1340,17 @@ async def access_documents(b, inbox):
             for take, want in (("letter", g["letter"]), ("address", inbox)):
                 await pg.locator(f'[data-take="{take}"]').click()
                 assert await until(pg, "/copied|did not copy|selected/i.test(document.querySelector('[data-result-body]').textContent)", patience(3000)), (tag, f"nothing says what became of the {take}")
-                if "opied" in await pg.locator("[data-result-body]").inner_text():
-                    got = (await pg.evaluate("navigator.clipboard.readText()")).replace("\r\n", "\n"); assert got == want, (tag, f"what was copied is not the {take}", got[-160:])
+                copied = "opied" in await pg.locator("[data-result-body]").inner_text(); assert copied or not granted, (tag, f"the browser allows a copy and the {take} was not copied")
+                if copied: got = (await pg.evaluate("navigator.clipboard.readText()")).replace("\r\n", "\n"); assert got == want, (tag, f"what was copied is not the {take}", got[-160:])
                 await pg.wait_for_timeout(60)
-            assert inbox not in await pg.evaluate("document.body.innerText"), (tag, "the inbox address is visible")
+            if granted: assert inbox not in await pg.evaluate("document.body.innerText"), (tag, "the inbox address is visible")
+            # a browser that refuses: the address is written out beside "To" and selected, for the reader's own copy command (it was
+            # nowhere, and a reader without a mail app had no way to it). The form again, and it is gone from the page
+            await pg.evaluate("Object.defineProperty(navigator, 'clipboard', { value: { writeText: () => Promise.reject(new DOMException('refused', 'NotAllowedError')) }, configurable: true })")
+            await pg.locator('[data-take="address"]').click(); assert await until(pg, "/selected/.test(document.querySelector('[data-result-body]').textContent)", patience(3000)), (tag, "a refused copy of the address says nothing of use", await pg.locator("[data-result-body]").inner_text())
+            by_hand = await pg.evaluate("(() => { const e = document.querySelector('[data-letter-to]'), r = e.getBoundingClientRect(); return [getSelection().toString().trim(), e.textContent, r.width > 0 && r.left >= 0 && r.right <= innerWidth, document.documentElement.scrollWidth - innerWidth]; })()")
+            assert by_hand[:3] == [inbox, inbox, True] and by_hand[3] <= 1, (tag, "a refused copy leaves no way to the address", by_hand)
+            await pg.locator("[data-form-edit]").click(); assert await pg.locator("[data-letter-to]").text_content() == "OpenEXA" and inbox not in await pg.evaluate("document.body.innerText"), (tag, "the form is open again and the address stays on the page")
             assert not errs, (tag, errs); await ctx.close()
     return "Proof's and Trust's invitations arrive chosen, with a subject and a sentence of their own, no question about assets, and the letter and the address to copy"
 
@@ -7353,7 +7383,8 @@ async def room_first_frame(b):
     frame the room is armed and its stage is sticky, no frame shows the ordinary layout before it, and until the room answers
     nothing on the first screen shifts (layout shift under 0.01). 22 Dec 2026: and once more with the fonts held back until
     that first frame stands, up to the room's own first picture: the lines keep their places when the letters come (Company's
-    headline took a line more in the stand-in face at 390, 0.046, but only when the fonts lost the race to the first frame).
+    headline took a line more in the stand-in face at 390, 0.046, but only when the fonts lost the race to the first frame),
+    at 1024 x 768 as well (there one sentence of Company's took three lines for two: 0.157).
     Security Architecture asks in a worker whether this machine can draw its room. Where it cannot, the answer may come
     before the first frame (on CI it did, 49 ms after the room was armed): then the page is the ordinary one from its first
     frame on, which is the best such a reader can get, and it has to stay so. On a renderer that can draw the room there is
@@ -7394,9 +7425,9 @@ async def room_first_frame(b):
             await pg.wait_for_timeout(200); r = await pg.evaluate("window.__first"); assert r["shift"] < 0.01, (tag, "the first screen moved when its letters and its room came", r["shift"])
         done.append(tag)
     for path, (room, _, _) in GUARDED.items():
-        await side_by_side([lambda w=w, h=h, late=late: gathered(bad, name(path, w, late), lambda: load(path, room, w, h, late)) for w, h in ((1440, 900), (390, 844)) for late in ("", "turn.js", "the fonts")])
-    assert not bad, f"{len(bad)} of {6 * len(GUARDED)} loads:\n  " + "\n  ".join(bad)
-    assert len(done) == 6 * len(GUARDED), done
+        await side_by_side([lambda w=w, h=h, late=late: gathered(bad, name(path, w, late), lambda: load(path, room, w, h, late)) for w, h, lates in ((1440, 900, ("", "turn.js", "the fonts")), (390, 844, ("", "turn.js", "the fonts")), (1024, 768, ("the fonts",))) for late in lates])
+    assert not bad, f"{len(bad)} of {7 * len(GUARDED)} loads:\n  " + "\n  ".join(bad)
+    assert len(done) == 7 * len(GUARDED), done
     print(f"room_first_frame: {len(done)} loads of {len(GUARDED)} pages (two sizes; as served, turn.js 0.7 s late, the fonts after the first frame): the first frame is the pinned room, no shift" + (f"; this renderer refused the room before the first frame, the ordinary page from then on: {', '.join(early)}" if early else ""))
 
 
@@ -7910,11 +7941,47 @@ async def cost_sum(b):
     print(f"cost_sum: Home and Proof, {n} views: each named cost with its own two weights, printed and drawn; {was:g} to {now:.1f} is said beside the totals")
 
 
+# the words of Proof's cost figure where its stage is pinned: each named cost's lines, its amount, the column they stand in, the towers, the foot
+COST_WORDS = r"""() => { const q = s => document.querySelector(s), b = e => { const r = e.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom]; }, tx = n => { const r = document.createRange(); r.selectNodeContents(n); return [...r.getClientRects()]; };
+  if (q('.rp').classList.contains('is-off')) return null;
+  const ck = q('#economics .pf-ck'), box = b(ck)[2] - parseFloat(getComputedStyle(ck).paddingRight), front = b(document.querySelectorAll('#economics .cost-bar')[1])[0];
+  return { box, front, foot: b(q('.rp-foot'))[1], bar: q('.nav').getBoundingClientRect().bottom, top: b(q('#economics .cost-lab'))[1], rows: [...ck.children].map(d => { const dd = d.querySelector('dd'), t = tx(dd.firstChild), n = tx(d.querySelector('dt')), v = b(dd.querySelector('b'));
+    return { says: d.querySelector('dt').textContent.trim(), right: Math.max(...t.map(x => x.right)), last: Math.max(...t.map(x => x.bottom)), rule: b(d)[1], name: Math.max(...n.map(x => x.right)), amount: v, under: Math.max(...t.map(x => x.right)) > v[0] && Math.min(...t.map(x => x.top)) < v[3] - 3 }; }) }; }"""
+
+
+@check
+async def cost_words(b):
+    """The cost figure of Proof while its stage is pinned, in some sixty windows from 600 to 1440 px wide and 600 to 900 px high (22 Dec
+    2026: in a landscape window under 900 px wide "Infrastructure, routing, reconciliation" was held on one line and ran on into
+    the second tower, and in a square one the last cost stood in the foot; the checks looked at the usual sizes only). No cost's
+    words leave their column (the towers stand outside it), meet their amount or the next cost's rule; the totals clear the bar,
+    the last cost the foot. A window under 760 px wide and 740 high is the ordinary page. Only the words are looked at: the
+    room's own script is replaced by one that holds the stage, so one page is resized through all of them."""
+    ctx, pg = await open_page(b, "company.html", 1280, 900); bad, plain, n = [], [], 0
+    await pg.route("**/js/room-proof.js*", lambda r: r.fulfill(status=200, content_type="text/javascript", body="OXA.room.hold();"))
+    async def fresh(): await pg.set_viewport_size({"width": 1280, "height": 900}); await pg.goto(f"{BASE}/evidence.html", wait_until="load"); await pg.wait_for_timeout(patience(300))
+    sizes = [(w, h) for h in (600, 640, 681, 740, 768, 800, 900) for w in (600, 700, 761, 768, 800, 834, 880, 900, 1024, 1366, 1440) if w >= h]
+    await fresh()
+    for w, h in sizes:
+        await pg.set_viewport_size({"width": w, "height": h}); await wait_frames(pg, f"cost_words {w}x{h}"); r = await pg.evaluate(COST_WORDS); n += 1; tag = f"{w}x{h}"
+        if r is None: plain.append(tag); await fresh(); continue                 # let go for good: the next window gets a page of its own
+        for x in r["rows"]:
+            if x["right"] > r["box"] + 1: bad.append(f"{tag}: the words of {x['says']} run {x['right'] - r['box']:.0f} px out of their column ({x['right'] - r['front']:+.0f} px to the second tower)")
+            if x["name"] > x["amount"][0] - 4 or x["under"]: bad.append(f"{tag}: the words of {x['says']} meet their amount")
+        bad += [f"{tag}: the next cost's rule runs through the words of {x['says']}" for x, y in zip(r["rows"], r["rows"][1:]) if x["last"] > y["rule"] + 2]
+        if r["rows"][-1]["last"] > r["foot"] - 6: bad.append(f"{tag}: the last cost stands {r['rows'][-1]['last'] - r['foot']:.0f} px into the foot")
+        if r["top"] < r["bar"] + 4: bad.append(f"{tag}: the totals run under the bar")
+    small = [f"{w}x{h}" for w, h in sizes if w <= 760 and h < 740]
+    if plain != small: bad.append(f"the ordinary page at {plain}; it is meant for {small}")
+    await ctx.close(); assert not bad, f"cost_words, {len(bad)} faults:\n  " + "\n  ".join(bad[:24])
+    print(f"cost_words: {n} windows, {len(plain)} of them the ordinary page: every cost's words in their column, clear of amount, rule, bar and foot")
+
+
 @check
 async def room_says(b):
     """What the first screens of Proof and Security Architecture are for (22 Dec 2026): the room carries the fact its page
     exists to tell, where a reader lands. At 1440 x 900, 1280 x 720 and 390 x 844, and where the room is tightest (22 Dec,
-    the check ran at the three easy sizes only): Proof at 1366 x 650, 375 x 844 and 320 x 740, Security
+    the check ran at the three easy sizes only): Proof at 1366 x 650, 768 x 740, 375 x 844 and 320 x 740, Security
     Architecture at 375 x 553, 320 x 568 and 320 x 500:
     Proof: at the top of the page the claim, what Lifecycle 01 is, the ten basis points and "not a forecast" are on screen
     with all ten sessions, each with its day; the chart is drawn once (while the room draws, the page's own blocks are
@@ -7930,7 +7997,7 @@ async def room_says(b):
     renderer) the words and the still are on the first screen."""
     slow, bad, notes = max(1.0, MODE["throttle"]), [], []
     near = lambda a, q: max(abs(x - y) for x, y in zip(a, q))
-    for w, h in ((1440, 900), (1280, 720), (1366, 650), (390, 844), (375, 844), (320, 740)):
+    for w, h in ((1440, 900), (1280, 720), (1366, 650), (768, 740), (390, 844), (375, 844), (320, 740)):
         ctx, pg = await open_page(b, "evidence.html", w, h, touch=w < 500); tag = f"evidence.html@{w}x{h}"
         st = await proof_room_state(pg); live = st == "live"
         if st == "pinned": live = await until(pg, "document.querySelector('[data-room]').classList.contains('is-on')", int(20000 * slow))
