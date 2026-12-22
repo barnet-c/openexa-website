@@ -75,12 +75,12 @@
     const FIELDS = ['name', 'email', 'organization', 'role', 'assets', 'message'], entry = k => form.elements.namedItem(k), kinds = $$('[name="interest"]', form);
     const visit = (history.state || {}).request || Date.now().toString(36) + Math.random().toString(36).slice(2, 8), KEPT = 'oxa-request-' + visit;
     const stamp = () => { try { if ((history.state || {}).request !== visit) history.replaceState({ ...history.state, request: visit }, ''); } catch (err) { /* then nothing is kept */ } };
-    const save = () => { try { sessionStorage.setItem(KEPT, JSON.stringify([location.hash, entry('interest').value, tick.checked, ...FIELDS.map(k => entry(k).value)])); } catch (err) { /* nor here */ } };
+    const save = () => { try { sessionStorage.setItem(KEPT, JSON.stringify([location.hash, entry('interest').value, tick.checked, ...FIELDS.map(k => entry(k).value)])); } catch (err) { try { sessionStorage.removeItem(KEPT); } catch (e) { /* no storage at all */ } } }; // (what could not be saved leaves no older request behind)
     const restore = begun => {
       let kept = null; try { kept = JSON.parse(sessionStorage.getItem(KEPT)); } catch (err) { /* nor here */ }
       if (!kept) return;
       const [at, kind, ticked, ...rest] = kept;
-      if (at === location.hash && !(begun && entry('interest').value)) kinds.forEach(r => { r.checked = r.value === kind; }); // the kind chosen by hand; another address names its own
+      if (kind && at === location.hash && !(begun && entry('interest').value)) kinds.forEach(r => { r.checked = r.value === kind; }); // the kind chosen by hand; another address names its own
       if (!(begun && tick.checked)) tick.checked = ticked;
       FIELDS.forEach((k, i) => { if (!(begun && entry(k).value)) entry(k).value = rest[i]; });
     };

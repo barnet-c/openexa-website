@@ -1224,6 +1224,14 @@ async def access_one_path(b):
         got = await pg.evaluate(ENTRIES); assert got[6] == "Typed before the script" and got[1] == "Robin Example" and got[0] == "Qualified investor", ("390", "the script wrote over what was typed before it came, or did not bring back the rest", got)
         assert "Typed before the script" in (await pg.evaluate(ACCESS_STATE))["letter"], "the letter is not written from the fields"
         await ctx.close()
+        # and on a first visit, where only the box had been ticked by then, the kind the address names is chosen and stays so
+        ctx = await b.new_context(viewport={"width": 390, "height": 844}, has_touch=True, is_mobile=True); pg = await ctx.new_page(); gate = asyncio.Event()
+        await pg.route("**/js/access.js*", hold); await pg.goto(f"{BASE}/access.html#managers", wait_until="commit"); await pg.wait_for_selector("#msg", state="visible"); await pg.wait_for_timeout(patience(400))
+        await pg.locator('input[name="accredited"]').click(); gate.set(); await pg.wait_for_load_state("load"); await pg.wait_for_timeout(patience(500))
+        for what in ("on a first visit", "after a reload of it"):
+            g, got = await pg.evaluate(ACCESS_STATE), await pg.evaluate(ENTRIES); agree(f"390: {what}, ticked before the script", g, "Manager platform"); assert got[7] is True and "accredited" in g["letter"], (what, "the tick set before the script is gone", got)
+            if what == "on a first visit": await pg.reload(wait_until="load"); await pg.wait_for_timeout(patience(500))
+        await ctx.close()
     # from the plain page, whose foot led to a path, Back returns to the foot, and the focus to the link there: on screen also when the
     # link had been followed from a prepared letter, and the form, open again, has made the page longer
     async def plain(reduced, ready):
