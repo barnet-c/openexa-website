@@ -1,9 +1,8 @@
 """Security Architecture's room: the building in section. Geometry + baked light for site/assets/js/room-arch.js.
 
-Eight floors of one building, cut open on its front: the four layers that decide above (01 signal intelligence,
+Eight floors of one building, cut open on its front: the four layers that estimate above (01 signal intelligence,
 02 the model layer, 03 domain-specific agents, 04 the Execution Council), the stone boundary with its five
-brass-cased openings, the four that execute below (05 routing, 06 execution, 07 MCP server, 08 authentication),
-and at the right end a shaft for the record, which runs past them all. The same brass, fins, frieze and washers
+brass-cased openings, the four that execute below (05 routing, 06 execution, 07 MCP server, 08 authentication). The same brass, fins, frieze and washers
 as the Council's hall (tools/blender/hall.py); every floor is lit the way the hall is.
 
     <out>/arch.bin         quads, y-up, millimetres (Uint32 quad count, then Int16 x y z u v material, 4 per quad)
@@ -31,7 +30,6 @@ LANES = [-6.0, -3.0, 0.0, 3.0, 6.0]           # where a proposal comes down the 
 Z = {8: 0.0, 7: 3.6, 6: 7.2, 5: 10.8, 4: 16.0, 3: 19.6, 2: 23.2, 1: 26.8}
 B0, B1 = 14.4, 16.0                           # the boundary, in stone
 TOP = 30.5
-SX0, SX1 = 12.3, 14.6                         # the record's shaft
 FINS = [-10.8 + 2.4 * k for k in range(10)]
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -157,13 +155,9 @@ for n, z0 in Z.items():
     if n not in (8, 4): slab_edge(z0 - ST, z0, n in (7, 6, 5, 3))
 slab_edge(Z[1] + CLEAR, TOP, False)
 # the cut through the side walls, the building's outside, its roof
-face('y-', -HW - 0.3, -HW, 0, 0.3, 0, TOP, STONE); face('y-', HW, SX0, 0, 0.3, 0, TOP, STONE); face('y-', SX1, SX1 + 0.3, 0, 0.3, 0, TOP, STONE)
-face('x-', -HW - 0.3, -HW, 0, D + 0.3, 0, TOP, STONE); face('x+', SX1, SX1 + 0.3, 0, D + 0.3, 0, TOP, STONE)
-face('z+', -HW - 0.3, SX1 + 0.3, 0, D + 0.3, TOP - 0.1, TOP, INK, bake=False)
-# the record's shaft: one tall niche, open to the front
-face('y-', SX0, SX1, 1.7, 1.9, 0, TOP, BRASS2); face('x+', SX0 - 0.1, SX0, 0, 1.7, 0, TOP, STONE); face('x-', SX1, SX1 + 0.1, 0, 1.7, 0, TOP, STONE)
-for n, z0 in Z.items(): spot(((SX0 + SX1) / 2, 0.25, z0 + 3.3), ((SX0 + SX1) / 2, 1.6, z0 + 0.4), 70, 70, 0.9)
-spot(((SX0 + SX1) / 2, 0.25, B1), ((SX0 + SX1) / 2, 1.6, B0 - 0.4), 40, 70, 0.9)
+face('y-', -HW - 0.3, -HW, 0, 0.3, 0, TOP, STONE); face('y-', HW, HW + 0.3, 0, 0.3, 0, TOP, STONE)
+face('x-', -HW - 0.3, -HW, 0, D + 0.3, 0, TOP, STONE); face('x+', HW, HW + 0.3, 0, D + 0.3, 0, TOP, STONE)
+face('z+', -HW - 0.3, HW + 0.3, 0, D + 0.3, TOP - 0.1, TOP, INK, bake=False)
 
 # ------------------------------------------------------------------ the boundary: stone, five brass-cased openings cut by the section
 OW, OD = 0.42, 0.95

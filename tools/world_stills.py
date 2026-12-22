@@ -14,7 +14,8 @@ from playwright.sync_api import sync_playwright
 PORT = sys.argv[1] if len(sys.argv) > 1 else '8191'
 OUT = Path(__file__).resolve().parent.parent / 'site' / 'assets' / 'img' / 'world'
 OUT.mkdir(parents=True, exist_ok=True)
-T = 32.1          # a moment when each step shows its event: a proposal stopped at the door, the followed one in the court, a machine run, a changed entry
+T = 31.15         # a moment when each step shows its event: a proposal stopped at the shut doors, the followed one in the court, a press that has run, a changed entry
+T0 = 8.7          # the poster is the room's own first frame (world.js, T0): the doors shut on a stopped proposal, the ranks waiting; live, they part for the next one
 
 def shots(p, vp, dsf, mobile, jobs):
     b = p.chromium.launch(headless=True, args=['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'])
@@ -23,9 +24,9 @@ def shots(p, vp, dsf, mobile, jobs):
     pg.wait_for_function('() => !!window.__nw && document.querySelector("[data-world]").classList.contains("is-on")', timeout=20000)
     time.sleep(2.0)                                   # the hall's textures and the prints
     for name, s, q in jobs:
-        pg.evaluate('(v) => { window.__nw.nowin = v; }', name.startswith('poster'))   # the poster has no lit window: the frame lights when the room is live
+        pg.evaluate('(v) => { window.__nw.poster = v; }', name.startswith('poster'))
         # snap() draws and reads in one task (toDataURL after a later frame would be empty)
-        url = pg.evaluate('([s, t, q]) => { window.__nw.frozen = true; window.__nw.snap(s, t); return document.querySelector(".nw-cv").toDataURL("image/webp", q); }', [s, T, q])
+        url = pg.evaluate('([s, t, q]) => { window.__nw.frozen = true; window.__nw.snap(s, t); return document.querySelector(".nw-cv").toDataURL("image/webp", q); }', [s, T0 if name.startswith('poster') else T, q])
         (OUT / name).write_bytes(base64.b64decode(url.split(',', 1)[1]))
         print(name, (OUT / name).stat().st_size)
     b.close()

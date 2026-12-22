@@ -281,8 +281,8 @@ def rows(people, line):
 
 team_html, r1 = rows(TEAM, True)
 adv_html, r2 = rows(ADVISORS, False)
-SECTION = f'''    <!-- 03 THE TEAM -->
-    <section class="section" id="team" data-chapter="The team" data-n="03">
+SECTION = f'''    <!-- 02 THE TEAM -->
+    <section class="section" id="team" data-chapter="The team" data-n="02">
       <div class="container">
         <div class="ch-head ch-spread team-head">
           <h2 class="display-2 ch-title" data-reveal data-split>A team from systems engineering and capital markets.</h2>
@@ -307,8 +307,12 @@ SECTION = f'''    <!-- 03 THE TEAM -->
 END = "    <!-- /THE TEAM -->"  # hc15: the section's own end marker (the team is no longer followed by §04)
 page = ROOT / "company.html"
 s = page.read_text(encoding="utf-8")
-a, b = s.index("    <!-- 03 THE TEAM -->"), s.index(END)
-page.write_text(s[:a] + SECTION + s[b:], encoding="utf-8", newline="")
+a, b = s.index("    <!-- 02 THE TEAM -->"), s.index(END)
+s = s[:a] + SECTION + s[b:]
+# the first screen's link to this section shows who it leads to: the team's own portraits, small (decorative: alt="")
+faces = "".join(f'<img src="assets/img/team/{STEM.format(slug)}-160.webp" alt="" width="160" height="160" decoding="async">' for slug, *_ in TEAM)
+a, b = s.index("<!-- faces -->"), s.index("<!-- /faces -->")
+page.write_text(s[:a] + "<!-- faces -->" + faces + s[b:], encoding="utf-8", newline="")
 
 for name, where, h in r1 + r2: print(f"{name:24} portrait from {where:12} face {h:.0%} of the frame")
 print(f"team {len(TEAM)} + advisors {len(ADVISORS)}; images {len(list(IMGDIR.glob(STEM.format('*') + '.webp')))}")

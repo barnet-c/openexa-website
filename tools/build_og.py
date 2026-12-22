@@ -45,7 +45,7 @@ SUB = {"index.html": "Every proposal is checked against your policy before code 
        "trust.html": "Custody never moves, and every transition is written to a ledger you can replay.",
        "research.html": "Ten notes on the research behind swarm-based agentic lifecycles.",
        "company.html": "We build the end-to-end infrastructure on which swarms of domain-specific AI agents run the world’s high-value lifecycles.",
-       "access.html": "Four paths. This page writes the email from what you enter."}
+       "access.html": "Say what you need. This page writes the email from what you enter."}
 
 def text(s): return re.sub(r"\s+", " ", H.unescape(re.sub(r"<[^>]+>", " ", s))).strip()
 # v2x r2 (integrate): the pages write a display hyphen as <span class="hy">-</span> (system r2, a11y); text() turns tags into
@@ -108,13 +108,13 @@ def card(rel):
 # rebuild found no picture for them: the card fell back to the globe. Each is cut from its own room's poster now; a
 # fourth field places the picture in the field (the image's width and height on the card, then its left and top), where
 # the room stands elsewhere in its poster than Lifecycles' does.
-PLATE_PAGES = {"platform.html": ("platform", None, "assets/room-arch/poster-1600.webp", (1179, 663, -531, -66)),
+PLATE_PAGES = {"platform.html": ("platform", None, "assets/room-arch/poster-1600.webp", (1040, 585, -380, -70)),
                "lifecycles.html": ("lifecycles", None, "assets/room-lifecycles/poster-1440.webp"),
                "evidence.html": ("proof", None),
-               "trust.html": ("trust", None, "assets/room-trust/poster-1440.webp", (906, 566, -352, -38)),
-               "research.html": ("research", None, "assets/room-research/poster-1440.webp", (978, 611, -462, -102)),
+               "trust.html": ("trust", None, "assets/room-trust/poster-1440.webp", (978, 611, -464, -40)),
+               "research.html": ("research", None, "../data/og_pics/research.webp", (516, 458, 0, 0)),
                "company.html": ("company", None, "assets/room-company/company-0.webp", (826, 516, -310, -52)),
-               "blog/index.html": ("blog", None, "assets/room-research/door-1600.webp", (965, 482, -241, -12))}
+               "blog/index.html": ("blog", None, "../data/og_pics/blog.webp", (516, 458, 0, 0))}
 ROOM_AT = (922, 576, -406, -52)   # Lifecycles' cut, the first one made: the default
 CSS = (ROOT / "assets" / "css")
 
@@ -133,7 +133,7 @@ PROOF_STRIP = """<figure class="hero-plate hero-plate--records" data-reveal styl
                 <div class="pf-ax" aria-hidden="true"><span class="pf-ax-l pf-l-fl">Floor<small><span data-proof="floor">10</span> bps</small></span><span class="pf-ax-n" style="--c:2">01</span><span class="pf-ax-n" style="--c:3">02</span><span class="pf-ax-n" style="--c:4">03</span><span class="pf-ax-n" style="--c:5">04</span><span class="pf-ax-n" style="--c:6">05</span><span class="pf-ax-n" style="--c:7">06</span><span class="pf-ax-n" style="--c:8">07</span><span class="pf-ax-n" style="--c:9">08</span><span class="pf-ax-n" style="--c:10">09</span><span class="pf-ax-n" style="--c:11">10</span><span class="pf-ax-l pf-l-ok">Broker confirmed</span><span class="pf-tk hp-s2" style="--c:2;--t:698ms"><span><svg viewBox="0 0 16 12" focusable="false"><path class="hp-tick" data-plate-tick d="M2.5 6.5l3.5 3.5 7.5-8"/></svg></span></span><span class="pf-tk hp-s2" style="--c:3;--t:779ms"><span><svg viewBox="0 0 16 12" focusable="false"><path class="hp-tick" data-plate-tick d="M2.5 6.5l3.5 3.5 7.5-8"/></svg></span></span><span class="pf-tk hp-s2" style="--c:4;--t:829ms"><span><svg viewBox="0 0 16 12" focusable="false"><path class="hp-tick" data-plate-tick d="M2.5 6.5l3.5 3.5 7.5-8"/></svg></span></span><span class="pf-tk hp-s2" style="--c:5;--t:870ms"><span><svg viewBox="0 0 16 12" focusable="false"><path class="hp-tick" data-plate-tick d="M2.5 6.5l3.5 3.5 7.5-8"/></svg></span></span><span class="pf-tk hp-s2" style="--c:6;--t:907ms"><span><svg viewBox="0 0 16 12" focusable="false"><path class="hp-tick" data-plate-tick d="M2.5 6.5l3.5 3.5 7.5-8"/></svg></span></span><span class="pf-tk hp-s2" style="--c:7;--t:945ms"><span><svg viewBox="0 0 16 12" focusable="false"><path class="hp-tick" data-plate-tick d="M2.5 6.5l3.5 3.5 7.5-8"/></svg></span></span><span class="pf-tk hp-s2" style="--c:8;--t:989ms"><span><svg viewBox="0 0 16 12" focusable="false"><path class="hp-tick" data-plate-tick d="M2.5 6.5l3.5 3.5 7.5-8"/></svg></span></span><span class="pf-tk hp-s2" style="--c:9;--t:1042ms"><span><svg viewBox="0 0 16 12" focusable="false"><path class="hp-tick" data-plate-tick d="M2.5 6.5l3.5 3.5 7.5-8"/></svg></span></span><span class="pf-tk hp-s2" style="--c:10;--t:1116ms"><span><svg viewBox="0 0 16 12" focusable="false"><path class="hp-tick" data-plate-tick d="M2.5 6.5l3.5 3.5 7.5-8"/></svg></span></span><span class="pf-tk hp-s2" style="--c:11;--t:1243ms"><span><svg viewBox="0 0 16 12" focusable="false"><path class="hp-tick" data-plate-tick d="M2.5 6.5l3.5 3.5 7.5-8"/></svg></span></span></div>
                 <span class="hp-reg" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
               </div>
-              <figcaption class="figure-cap hp-cap"><span class="fc-h">Schematic</span></figcaption>
+              <figcaption class="figure-cap hp-cap"><span class="fc-h">Schematic · Illustrative</span></figcaption>
             </figure>"""
 PROOF_STRIP_CSS = """[data-page="proof"] :is(.page-hero, .hero-plate--records) { --ax-l: var(--mono-tick); --ax-h: calc(8.5 * var(--ax-l)); --m: 1.75rem; } /* the figure too: the share card (build_og) has no hero */
 [data-page="proof"] .pf-record { container-type: inline-size; min-width: 0; }
@@ -301,7 +301,7 @@ def still_hedge(rel):
 # rooms run (17 Dec 2026): the three pages named here carry a cut of their room now (PLATE_PAGES); the words are kept in
 # step with launch_meta_v9.STILL_PIC, build_research.INDEX_CARD_ALT and build_blog.CARD_PIC, which write them
 STILL_ALT = {"research.html": "a picture of the page’s room: a hall at night with the notes’ dark plates on brass stands in a row, the first showing note 01, and a lit green door at the far end. Schematic, illustrative.",
-             "company.html": "a picture of the page’s room: the hall seen from outside at night, lines of small lit points on the ground running to it, one green door under its lamps. Schematic, illustrative.",
+             "company.html": "a picture of the page’s room: the building at night, its front made of small lit rooms with a different pixel figure at work in each, a few of them lit green. Schematic, illustrative.",
              "blog/index.html": "a picture of the reading room: the last plates on their brass stands and the lit green door at the end of the hall. Schematic, illustrative."}
 
 def pages():

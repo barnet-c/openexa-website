@@ -1,139 +1,205 @@
-/* OpenEXA: the rooms of Company, Request access and the 404 (room-company.js draws them; this sheet lays the words
-   beside them). Loaded after company.css / notfound.css. Without scripting, without WebGL, in a window too short to
-   stand in, or when the script gives up (.is-off), each page is its ordinary self over a still of its room. */
+/* OpenEXA: the rooms of Company, Request access and the 404 (assets/js/room-load.js starts them, room-kit.js and one
+   script a page draw them; this sheet lays the words beside them). Loaded after company.css / notfound.css.
+   As written each page is its ordinary self (.is-off): the words over a still of the room. The guard in turn.js takes
+   that mark off before the first frame where the rules under "live" hold (--pinned is how it asks). */
 .rc { position: relative; background: #050807; color: var(--paper); }
 .rc-stage { position: relative; isolation: isolate; }
 .rc-view { position: absolute; inset: 0; z-index: -1; overflow: hidden; background: #050807; }
 .rc-poster { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
-.rc-view::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(90deg, rgba(4, 7, 6, .82), rgba(4, 7, 6, .2) 64%), linear-gradient(0deg, rgba(4, 7, 6, .9), rgba(4, 7, 6, 0) 34%); }
 .rc-cv { position: absolute; inset: 0; display: none; width: 100%; height: 100%; opacity: 0; transition: opacity .9s var(--ease-out); }
 .rc-tag, .rc-motion { display: none; }
-.rc-foot { display: flex; align-items: center; justify-content: space-between; gap: 1rem; font: 400 var(--fs-small)/1.4 var(--sans); color: rgba(245, 242, 236, .8); }
+.rc-foot { display: flex; align-items: center; justify-content: space-between; gap: 1rem; min-height: 2.25rem; font: 400 var(--fs-small)/1.4 var(--sans); color: rgba(245, 242, 236, .84); }
 .rc-cap { display: flex; flex-wrap: wrap; align-items: baseline; gap: .125rem 1rem; margin: 0; }
-.rc-cap .fc-h { color: rgba(245, 242, 236, .8); }
+.rc-cap .fc-h { color: rgba(245, 242, 236, .84); }
 .rc-cap .fc-t { color: var(--paper); }
+:is([data-page="company"], [data-page="404"]) .rc-foot { position: absolute; z-index: 1; left: max(var(--gutter), (100% - var(--max)) / 2 + var(--gutter)); right: max(var(--gutter), (100% - var(--max)) / 2 + var(--gutter)); bottom: clamp(.75rem, 2.2vh, 1.25rem); }
 
-/* ---------------------------------------------------------------- Company: the ordinary page */
-[data-page="company"] .rc-stage { display: flex; flex-direction: column; justify-content: center; min-height: min(100svh, 56rem); padding: calc(var(--nav-h) + clamp(2.5rem, 7vw, 5.5rem)) 0 clamp(4.5rem, 8vw, 6.5rem); }
-[data-page="company"] .rc-first h1 { max-width: 12.5ch; margin-top: 1.375rem; font-size: calc(var(--fs-hero) * .95); text-shadow: 0 0 2.5rem rgba(5, 8, 7, .6); }
+/* ---------------------------------------------------------------- Company: the words, in either state. Their widths are ones at which
+   the stand-in faces break the lines where the page's own do (em, not ch: a zero is not as wide in every face) */
+[data-page="company"] .rc-first .container { width: 100%; }
+[data-page="company"] .rc-first [data-copy] { max-width: 35rem; }
+[data-page="company"] .rc-first h1 { max-width: 6.3em; margin-top: 1.125rem; font-size: clamp(2.5rem, min(4.7vw, 10vh), 4.75rem); line-height: 1.02; }
 [data-page="company"] .rc-first h1 em { color: var(--paper); }
-[data-page="company"] .rc-foot { position: absolute; left: max(var(--gutter), (100% - var(--max)) / 2 + var(--gutter)); right: max(var(--gutter), (100% - var(--max)) / 2 + var(--gutter)); bottom: clamp(.75rem, 2.2vh, 1.25rem); }
-[data-page="company"] #story.is-dark { background: var(--ink); }
+[data-page="company"] :is(.co-lead, .co-live) { max-width: 27rem; margin: 0; font-size: var(--fs-body); line-height: 1.5; text-wrap: pretty; color: rgba(245, 242, 236, .84); }
+[data-page="company"] .co-lead { margin-top: clamp(1.25rem, 3vh, 1.75rem); }
+[data-page="company"] .co-live { margin-top: .75rem; color: var(--paper); }
+@media (min-width: 1200px) { [data-page="company"] .co-live { max-width: 33rem; } }
+[data-page="company"] .co-live a { text-decoration: underline var(--hair) rgba(245, 242, 236, .5); text-underline-offset: .28em; }
+[data-page="company"] .co-live a:focus-visible { text-decoration-color: currentColor; }
+/* the way to the people: their faces, and one button */
+[data-page="company"] .co-team { display: inline-flex; align-items: center; gap: .875rem; min-height: 3.5rem; margin-top: clamp(1.5rem, 3.6vh, 2.25rem); padding: .4375rem 1.25rem .4375rem .5rem; border-radius: 1.75rem; background: rgba(245, 242, 236, .1); box-shadow: inset 0 0 0 var(--hair) rgba(245, 242, 236, .3); font: 500 var(--fs-body)/1.2 var(--sans); color: var(--paper); transition: background-color var(--dur-feedback) var(--ease-out); }
+[data-page="company"] .co-faces { display: flex; }
+[data-page="company"] .co-faces img { width: 2.625rem; height: 2.625rem; border-radius: 50%; box-shadow: 0 0 0 .125rem #131816; }
+[data-page="company"] .co-faces img + img { margin-left: -.625rem; }
+[data-page="company"] .co-team .arr { width: 1em; height: 1em; }
+[data-page="company"] .co-team:focus-visible { outline: calc(2 * var(--hair)) solid var(--signal-bright); outline-offset: .1875rem; }
+@media (hover: hover) { [data-page="company"] .co-team:hover { background: rgba(245, 242, 236, .18); } [data-page="company"] .co-live a:hover { text-decoration-color: currentColor; } }
+[data-page="company"] .story-h { max-width: 17ch; }
+[data-page="company"] .story-why { max-width: 34ch; margin: 1.125rem 0 0; font-size: var(--fs-body); line-height: 1.5; color: var(--paper); text-wrap: pretty; }
+[data-page="company"] .rc-story .story-line { max-width: none; margin: .75rem 0 0; font-size: var(--fs-body); color: rgba(245, 242, 236, .8); }
+/* the four steps stand on one line; what is behind is drawn, now is lit, next is dashed */
+[data-page="company"] .rc-story .timeline { position: relative; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0 clamp(1.125rem, 2.4vw, 2rem); margin-top: clamp(2.5rem, 6vh, 4rem); }
+[data-page="company"] .rc-story .timeline .step { padding: 1.25rem 0 0; border-top: calc(1px * var(--stroke)) solid rgba(245, 242, 236, .42); }
+[data-page="company"] .rc-story .timeline .step::before { top: calc(-.34375rem - .5px); background: #070B09; border-color: rgba(245, 242, 236, .8); }
+[data-page="company"] .rc-story .timeline .step.is-past::before { background: var(--paper); }
+[data-page="company"] .rc-story .timeline .step.now { border-top: calc(2px * var(--stroke)) solid var(--signal-bright); padding-top: 1.25rem; }
+[data-page="company"] .rc-story .timeline .step.now::before { background: var(--signal-bright); border-color: var(--signal-bright); box-shadow: 0 0 0 .25rem #070B09, 0 0 1.25rem .25rem rgba(79, 203, 147, .5); }
+[data-page="company"] .rc-story .timeline .step.is-next { border-top: calc(1px * var(--stroke)) dashed rgba(245, 242, 236, .5); }
+[data-page="company"] .rc-story .timeline .step.is-next::before { border: calc(1px * var(--stroke)) dashed rgba(245, 242, 236, .8); }
+[data-page="company"] .rc-story .timeline .k { margin-bottom: .375rem; font-size: var(--fs-body); color: rgba(245, 242, 236, .8); }
+[data-page="company"] .rc-story .timeline .now .k { color: var(--signal-bright); }
+[data-page="company"] .rc-story .timeline h3 { max-width: 20ch; font-size: var(--fs-heading); line-height: 1.18; }
+[data-page="company"] .rc-mark { position: absolute; left: 0; top: 100svh; width: 0; height: calc(100% - 100svh); visibility: hidden; pointer-events: none; }
 
-/* ---------------------------------------------------------------- the rooms, live (the layout holds from first paint, before the script) */
-@media screen and (scripting: enabled) and (min-height: 500px) {
+/* ---- the ordinary page: --co-h is its first screen (the words, the still, the caption): never lower than the words need */
+[data-page="company"] .rc { --co-h: clamp(44.5rem, 100svh, 56rem); }
+[data-page="company"] .rc.is-off .rc-first { display: flex; align-items: center; min-height: var(--co-h); padding-block: calc(var(--nav-h) + 1.5rem) 4.25rem; }
+[data-page="company"] .rc.is-off .rc-view { bottom: auto; height: var(--co-h); }
+[data-page="company"] .rc.is-off .rc-view::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(4, 7, 6, .9) var(--nav-h), rgba(4, 7, 6, 0) calc(var(--nav-h) + 2.5rem)), linear-gradient(90deg, rgba(4, 7, 6, .82), rgba(4, 7, 6, 0) 62%), linear-gradient(0deg, #050807, rgba(5, 8, 7, 0) 20%); }
+[data-page="company"] .rc.is-off .rc-story { padding-block: var(--sec-close, 5rem) var(--sec-foot, 5rem); background: var(--ink); }
+[data-page="company"] .rc.is-off .rc-foot { top: calc(var(--co-h) - 2.75rem); bottom: auto; }
+
+/* the constants' plate stands on paper: its Pause motion takes the page's own ink */
+[data-page="company"] .kplate .figure-motion { color: var(--fg); border-color: var(--line-strong); background: none; }
+
+/* ---------------------------------------------------------------- live */
+@media screen and (scripting: enabled) and (min-height: 500px) and (forced-colors: none) {
+  .rc:not(.is-off) .rc-stage { --pinned: 1; }                       /* turn.js asks for it, and lets go of the room where this rule does not hold */
   .rc:not(.is-off) .rc-cv { display: block; }
-  .rc:not(.is-off) .rc-view::after { content: none; }
   .rc.is-on .rc-cv { opacity: 1; }
   .rc.is-calm .rc-cv { transition-duration: .26s; }
-  .rc.is-live .rc-motion { white-space: nowrap; display: inline-flex; align-items: center; min-height: 2rem; padding: 0 .625rem; margin: 0 -.625rem; border-radius: var(--r); background: rgba(4, 7, 6, .78); font: inherit; color: rgba(245, 242, 236, .86); text-decoration: underline dotted; text-decoration-thickness: var(--hair); text-underline-offset: .3em; cursor: pointer; }
-  .rc.is-live .rc-motion[hidden] { display: none; }
+  .rc.is-live .rc-motion:not([hidden]) { display: inline-flex; align-items: center; min-height: 2.25rem; padding: 0 .625rem; margin: 0 -.625rem; border: 0; border-radius: var(--r); background: rgba(4, 7, 6, .78); font: inherit; white-space: nowrap; color: rgba(245, 242, 236, .86); text-decoration: underline dotted; text-decoration-thickness: var(--hair); text-underline-offset: .3em; cursor: pointer; }
   @media (hover: hover) { .rc-motion:hover { color: var(--paper); } }
   .rc-motion:focus-visible { outline: calc(2 * var(--hair)) solid var(--signal-bright); outline-offset: .125rem; }
   .rc:not(.is-off) .rc-cap { padding: .375rem .625rem; margin: 0 -.625rem; border-radius: var(--r); background: rgba(4, 7, 6, .78); }
-  .rc.is-on .rc-tag { display: flex; align-items: center; gap: .625rem; position: absolute; left: 0; top: 0; z-index: 1; height: 1.875rem; margin: 0; padding: 0 .75rem; border-radius: var(--r); background: rgba(4, 7, 6, .86); box-shadow: 0 0 0 var(--hair) rgba(245, 242, 236, .3); font: 500 var(--fs-small)/1 var(--mono); letter-spacing: .06em; text-transform: uppercase; white-space: nowrap; color: var(--paper); opacity: 0; pointer-events: none; transition: opacity .25s linear; will-change: transform; }
-  .rc-tag b { font-weight: 500; } .rc-tag i { font-style: normal; color: rgba(245, 242, 236, .82); max-width: 18rem; overflow: hidden; text-overflow: ellipsis; }
-  .rc-tag b + i { padding-left: .625rem; border-left: var(--hair) solid rgba(245, 242, 236, .3); }
-  .rc-tag i[hidden] { display: none; } .rc-tag i[data-nf-path] { text-transform: none; }
-  .rc-tag::before { content: ""; position: absolute; right: 100%; top: 50%; width: 1.25rem; height: var(--hair); background: currentColor; opacity: .75; }
+  /* words that ride on a thing in the picture */
+  .rc.is-on .rc-tag { display: block; position: absolute; left: 0; top: 0; z-index: 1; margin: 0; padding: .4375rem .75rem; border-radius: var(--r); background: rgba(4, 7, 6, .9); box-shadow: 0 0 0 var(--hair) rgba(245, 242, 236, .36); font: 500 var(--fs-small)/1.2 var(--sans); white-space: nowrap; color: var(--paper); opacity: 0; pointer-events: none; will-change: transform, opacity; }
+  .rc.is-on .rc-tag.is-ok { color: var(--signal-bright); box-shadow: 0 0 0 var(--hair) rgba(123, 227, 180, .6); }
+  .rc-tag::before { content: ""; position: absolute; right: 100%; top: 50%; width: 1.125rem; height: var(--hair); background: currentColor; opacity: .75; }
   .rc-tag.is-l::before { right: auto; left: 100%; } .rc-tag.is-c::before { content: none; }
-  .rc-tag.is-r, .rc-tag--r { box-shadow: 0 0 0 var(--hair) rgba(240, 132, 120, .7); } .rc-tag.is-r b, .rc-tag--r b { color: #F08478; }
-  .rc-tag.is-ok { box-shadow: 0 0 0 var(--hair) rgba(123, 227, 180, .6); } .rc-tag.is-ok b { color: var(--signal-bright); }
+  :root.rc-over .nav:not(.nav--menu) { background: linear-gradient(180deg, rgba(4, 7, 6, .9), rgba(4, 7, 6, .5) 70%, rgba(4, 7, 6, 0)); border-bottom-color: transparent; color: var(--paper); --accent: var(--signal-bright); --nav-line: rgba(245, 242, 236, .16); --nav-fill: rgba(245, 242, 236, .62); }
+  :root.rc-over body[data-page="access"] .nav:not(.nav--menu) { background: #050807; border-bottom-color: rgba(245, 242, 236, .16); }   /* the letter scrolls under it */
+  :root.rc-over .nav:not(.nav--menu) .brand .mark { color: var(--paper); }
+  :root.rc-over .nav:not(.nav--menu) .btn:not([aria-current]) { --btn-bg: var(--paper); --btn-fg: var(--ink); --btn-line: var(--signal); }
 
-  /* Company: the stage is pinned; the reader's scroll is the walk from the forecourt to the door */
-  [data-page="company"] .rc:not(.is-off) { height: 400svh; }
-  [data-page="company"] .rc:not(.is-off) .rc-stage { display: block; position: sticky; top: 0; height: 100svh; min-height: 0; padding: 0; overflow: clip; }
-  [data-page="company"] .rc:not(.is-off) .rc-first { position: absolute; inset: 0; display: flex; align-items: center; will-change: transform, opacity; }
-  [data-page="company"] .rc:not(.is-off) .rc-first .container { width: 100%; }
-  [data-page="company"] .rc:not(.is-off) :is(.rc-first, .rc-story)::before { content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none; background: radial-gradient(ellipse 50% 60% at 20% 52%, rgba(4, 7, 6, .78), rgba(4, 7, 6, 0) 100%); }
-  [data-page="company"] .rc:not(.is-off) .rc-first::after { content: ""; position: absolute; inset: auto 0 0 0; height: 22%; z-index: -1; pointer-events: none; background: linear-gradient(0deg, rgba(4, 7, 6, .85), rgba(4, 7, 6, 0)); }
-  [data-page="company"] .rc:not(.is-off) .rc-foot { transition: opacity .4s var(--ease-out); }
-  [data-page="company"] .rc.is-out .rc-foot { opacity: 0; visibility: hidden; transition: opacity .4s var(--ease-out), visibility 0s .4s; }
-  /* the story is a real section in the page's flow: it rises over the pinned room, holds, and lets go */
-  [data-page="company"] .rc:not(.is-off) #story { position: relative; z-index: 1; height: 250svh; margin-top: 50svh; padding: 0; background: none; pointer-events: none; scroll-margin-top: calc(-1 * var(--nav-h) - 5svh); }   /* a link to #story lands with the story shown */
-  [data-page="company"] .rc:not(.is-off) .rc-story { position: sticky; top: 0; height: 100svh; }
-  [data-page="company"] .rc:not(.is-off) .rc-story .container { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); column-gap: clamp(1rem, 2.2vw, 2rem); align-content: center; height: 100%; padding-block: calc(var(--nav-h) + 1rem) 4.5rem; }
-  [data-page="company"] .rc:not(.is-off) .rc-story .container > * { grid-column: 1 / span 6; }
-  [data-page="company"] .rc:not(.is-off) .rc-story.is-in a { pointer-events: auto; }
-  [data-page="company"] .rc:not(.is-off) .story-h { text-shadow: 0 0 2.5rem rgba(5, 8, 7, .8); }
-  [data-page="company"] .rc:not(.is-off) .story-line { margin-bottom: clamp(1.5rem, 4vh, 2.75rem); color: rgba(245, 242, 236, .86); }
-  [data-page="company"] .rc:not(.is-off) .timeline { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(1.25rem, 3.2vh, 2rem) clamp(1rem, 2.2vw, 2rem); }
-  [data-page="company"] .rc:not(.is-off) .timeline::before, [data-page="company"] .rc:not(.is-off) .timeline::after { display: none; }
-  [data-page="company"] .rc:not(.is-off) .timeline .step { padding: 1rem 0 0 0; border-top: var(--hair) solid rgba(245, 242, 236, .3); }
-  [data-page="company"] .rc:not(.is-off) .timeline .step::before { display: none; }
-  [data-page="company"] .rc:not(.is-off) .timeline .step.now { padding-top: 1rem; border-top-color: var(--signal-bright); box-shadow: 0 calc(-1 * var(--hair)) 0 var(--signal-bright); }
-  [data-page="company"] .rc:not(.is-off) .timeline .k { margin-bottom: .5rem; color: rgba(245, 242, 236, .8); }
-  [data-page="company"] .rc:not(.is-off) .timeline .step.now .k { color: var(--signal-bright); }
-  :root.rc-over body:is([data-page="company"], [data-page="access"], [data-page="404"]) .nav:not(.nav--menu) { background: linear-gradient(180deg, rgba(4, 7, 6, .9), rgba(4, 7, 6, .55) 70%, rgba(4, 7, 6, 0)); border-bottom-color: transparent; }
+  /* Company: the stage is pinned; the first screen and the story stand in one picture, one after the other */
+  [data-page="company"] .rc:not(.is-off) { height: 340svh; }
+  [data-page="company"] .rc:not(.is-off) .rc-stage { position: sticky; top: 0; height: 100svh; overflow: clip; }
+  [data-page="company"] .rc:not(.is-off) :is(.rc-first, .rc-story) { position: absolute; inset: 0; will-change: transform, opacity; }
+  [data-page="company"] .rc:not(.is-off) .rc-first { display: flex; align-items: center; padding: calc(var(--nav-h) + .5rem) 0 3.25rem; }
+  [data-page="company"] .rc:not(.is-off) .rc-story { opacity: 0; pointer-events: none; }
+  [data-page="company"] .rc:not(.is-off) .rc-story .container { display: flex; flex-direction: column; justify-content: space-between; height: 100%; padding-block: calc(var(--nav-h) + clamp(2rem, 8vh, 5.5rem)) clamp(4.25rem, 10vh, 6rem); }
+  [data-page="company"] .rc:not(.is-off) .rc-story [data-copy] { align-self: flex-start; }
+  [data-page="company"] .rc:not(.is-off) .timeline { margin-top: 0; }
+  [data-page="company"] .rc:not(.is-off) .rc-mark { top: 62svh; height: calc(100% - 62svh); }
+  /* the line is drawn as the story goes: what the light has reached stands, the rest waits (its words are there from the start) */
+  [data-page="company"] .rc.is-on:not(.is-calm) .timeline .step::before { transition: background-color .5s var(--ease-out), box-shadow .5s var(--ease-out), border-color .5s var(--ease-out); }
+  [data-page="company"] .rc.is-on:not(.is-calm) .timeline .step.is-past:not(.is-lit)::before { background: #070B09; }
+  [data-page="company"] .rc.is-on:not(.is-calm) .timeline .step.now:not(.is-lit)::before { background: #070B09; box-shadow: none; }
 
   @media (max-width: 760px), (orientation: portrait) and (max-width: 1100px) {
-    [data-page="company"] .rc:not(.is-off) .rc-first { align-items: flex-end; padding-bottom: clamp(5.5rem, 14svh, 8rem); }
-    [data-page="company"] .rc:not(.is-off) .rc-first h1 { font-size: clamp(2.375rem, 11.4vw, 3.25rem); }
-    [data-page="company"] .rc:not(.is-off) .rc-story .container { display: block; align-content: normal; height: auto; padding-block: 1.5rem 4.75rem; }
-    [data-page="company"] .rc:not(.is-off) :is(.rc-first, .rc-story)::before { background: linear-gradient(0deg, rgba(4, 7, 6, .92) 0, rgba(4, 7, 6, .8) 46%, rgba(4, 7, 6, 0) 68%); }
-    [data-page="company"] .rc:not(.is-off) .rc-story::before { bottom: 4.5rem; }
-    [data-page="company"] .rc:not(.is-off) .rc-first::after { content: none; }
-    [data-page="company"] .rc:not(.is-off) .rc-story { display: flex; align-items: flex-end; }
-    [data-page="company"] .rc:not(.is-off) .rc-story .container { width: 100%; }
-    /* r2: on a short upright screen the story fills most of its panel: its ground follows the words, up to the heading */
-    [data-page="company"] .rc:not(.is-off) .rc-story .container { position: relative; }
-    [data-page="company"] .rc:not(.is-off) .rc-story .container::before { content: ""; position: absolute; inset: -3.5rem 0 4.5rem 0; z-index: -1; pointer-events: none; background: linear-gradient(0deg, rgba(4, 7, 6, .9) 0, rgba(4, 7, 6, .8) calc(100% - 6rem), rgba(4, 7, 6, 0) 100%); }
-    [data-page="company"] .rc:not(.is-off) .story-h { font-size: clamp(1.875rem, 8.6vw, 2.5rem); max-width: 14ch; }
-    [data-page="company"] .rc:not(.is-off) .story-line { margin-bottom: 1.125rem; }
-    [data-page="company"] .rc:not(.is-off) .timeline { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .875rem 1rem; }
-    [data-page="company"] .rc:not(.is-off) .timeline .step { padding: .625rem 0 0; }
-    [data-page="company"] .rc:not(.is-off) .timeline .step.now { padding-top: .625rem; }
-    [data-page="company"] .rc:not(.is-off) .timeline .k { margin-bottom: .25rem; font-size: var(--fs-small); }
-    [data-page="company"] .rc:not(.is-off) .timeline h3 { font-size: 1.0625rem; line-height: 1.25; }
-    .rc.is-on .rc-tag { height: 1.75rem; padding: 0 .625rem; letter-spacing: .05em; }
-    .rc-cap .fc-t { flex-basis: 100%; }
-    [data-page="404"] .rc.is-on .rc-tag { display: none; }   /* an upright screen has no free floor for it: the record line under the links says it */
+    [data-page="company"] .rc:not(.is-off) .rc-first { align-items: flex-start; padding-top: calc(var(--nav-h) + 1.25rem); }
+    [data-page="company"] .rc:not(.is-off) .rc-story .container { justify-content: flex-start; padding-block: calc(var(--nav-h) + 1.25rem) 0; }
+    [data-page="company"] .rc:not(.is-off) .timeline { margin-top: 1.25rem; }
+    .rc.is-on .rc-tag { padding: .375rem .625rem; }
   }
 }
-@media (prefers-reduced-motion: reduce) { .rc-cv, .rc-tag, .rc-foot { transition: none !important; } }
-@media (forced-colors: active) {
-  .rc-motion, .rc-cap, .rc-tag { background: Canvas !important; color: CanvasText !important; border: var(--hair) solid CanvasText; box-shadow: none !important; forced-color-adjust: auto; }
-  .rc-motion:focus-visible { outline: calc(2 * var(--hair)) solid Highlight; }
+@media (max-width: 760px), (orientation: portrait) and (max-width: 1100px) {
+  [data-page="company"] .rc { --co-h: max(100svh, 29.5rem); }
+  [data-page="company"] .rc.is-off .rc-first { align-items: flex-start; padding-top: calc(var(--nav-h) + 1.25rem); }   /* the words above the house here too */
+  [data-page="company"] .rc.is-off .rc-poster { object-position: 50% 0; }
+  [data-page="company"] .rc.is-off .rc-view::after { background: linear-gradient(180deg, rgba(4, 7, 6, .92) 48%, rgba(4, 7, 6, 0) 60%), linear-gradient(0deg, #050807, rgba(5, 8, 7, 0) 16%); }
+  [data-page="company"] .rc-first h1 { max-width: none; margin-top: .625rem; font-size: clamp(1.9375rem, 8.9vw, 3.25rem); line-height: 1.04; }
+  /* a heading, one body size, one small size */
+  [data-page="company"] .rc { --t: 1.0625rem; }
+  [data-page="company"] :is(.company-kicker, .co-lead, .co-live, .story-why) { font-size: var(--t); line-height: 1.42; }
+  [data-page="company"] .co-lead { margin-top: .75rem; }
+  [data-page="company"] .co-live { max-width: 30rem; margin-top: .375rem; }
+  [data-page="company"] .co-team { min-height: 3rem; margin-top: .875rem; padding: .25rem 1rem .25rem .3125rem; font-size: var(--t); }
+  [data-page="company"] .co-faces img { width: 2.375rem; height: 2.375rem; }
+  [data-page="company"] .story-h { max-width: none; font-size: clamp(1.75rem, 8vw, 2.75rem); }
+  [data-page="company"] .story-why { max-width: none; margin-top: .75rem; }
+  [data-page="company"] .rc-story .story-line { margin-top: .375rem; font-size: var(--t); line-height: 1.42; }
+  /* one step a row: its name, its words */
+  [data-page="company"] .rc-story .timeline { grid-template-columns: minmax(0, 1fr); gap: 0; margin-top: 1.5rem; }
+  [data-page="company"] .rc-story .timeline .step, [data-page="company"] .rc-story .timeline .step.now, [data-page="company"] .rc-story .timeline .step.is-next { display: grid; grid-template-columns: 5.75rem minmax(0, 1fr); align-items: baseline; padding: .4375rem 0 .4375rem 1.375rem; border-top: 0; }
+  [data-page="company"] .rc-story .timeline .step::before, [data-page="company"] .rc-story .timeline .step.now::before { left: 0; top: .875rem; }
+  [data-page="company"] .rc-story .timeline .step::after { content: ""; display: block; position: absolute; left: .34375rem; top: 1.5625rem; bottom: -.8125rem; width: 0; border-left: calc(1px * var(--stroke)) solid rgba(245, 242, 236, .42); background: none; }
+  [data-page="company"] .rc-story .timeline .step.now::after { border-left: calc(1px * var(--stroke)) dashed rgba(245, 242, 236, .5); }
+  [data-page="company"] .rc-story .timeline .step.is-next::after { content: none; }
+  [data-page="company"] .rc-story .timeline .k { margin: 0; font-size: var(--t); }
+  [data-page="company"] .rc-story .timeline h3 { max-width: none; font-size: var(--t); line-height: 1.26; }
 }
-@media print { .rc-view, .rc-tag, .rc-motion { display: none !important; } .rc { background: none; color: #000; } }
-
-/* ---------------------------------------------------------------- Request access: the ordinary page is the door as a band over the form */
-[data-page="access"] .rc-stage { display: flex; flex-direction: column; justify-content: flex-start; min-height: clamp(15rem, 44svh, 26rem); padding: calc(var(--nav-h) + 1.25rem) 0 3.5rem; overflow: clip; }
-[data-page="access"] .rc-poster { object-position: 50% 72%; }
-[data-page="access"] .rc .access-h1 { margin: 0; text-shadow: 0 0 2.5rem rgba(5, 8, 7, .7); }
-[data-page="access"] .rc-head { position: relative; }
-[data-page="access"] .rc-head::before { content: ""; position: absolute; inset: -6rem -10% -5rem -10%; z-index: -1; pointer-events: none; background: radial-gradient(ellipse 60% 70% at 26% 50%, rgba(4, 7, 6, .8), rgba(4, 7, 6, 0) 100%); }
-[data-page="access"] .rc-foot, [data-page="404"] .rc-foot { position: absolute; z-index: 1; left: max(var(--gutter), (100% - var(--max)) / 2 + var(--gutter)); right: max(var(--gutter), (100% - var(--max)) / 2 + var(--gutter)); bottom: clamp(.75rem, 2.2vh, 1.25rem); }
-[data-page="access"] .rc + .access-hero { min-height: 0; padding-top: clamp(2rem, 5vh, 3.5rem); }
-/* ---------------------------------------------------------------- the 404: the corridor behind the way back */
-[data-page="404"] .notfound.rc { background: #050807; }
-[data-page="404"] .rc-stage { position: absolute; inset: 0; }
-[data-page="404"] .rc .nf-copy { display: block; max-width: 35rem; }
-[data-page="404"] .rc .nf-next { margin: clamp(1.375rem, 3vw, 1.875rem) 0 0; }
-[data-page="404"] .rc .display-1 { text-shadow: 0 0 2.5rem rgba(5, 8, 7, .7); }
-[data-page="404"] .rc .notfound-log { margin-top: 2rem; }
-[data-page="404"] .rc .lede, [data-page="404"] .rc .nf-more a { color: rgba(245, 242, 236, .86); }
-[data-page="404"] .notfound.rc { padding-bottom: clamp(4rem, 9vh, 6rem); }
-
-@media screen and (scripting: enabled) and (min-height: 500px) {
-  [data-page="access"] .rc:not(.is-off) .rc-stage { min-height: min(60svh, 34rem); overflow: clip; }
-  /* the bar stays dark while the room is behind the form, so it keeps the site's weights for light text on a dark ground
-     all the way down (site.css gives a solid bar the paper weights); its button is this page's own, the outline */
-  :root.rc-over body[data-page="access"] .nav:not(.nav--menu) { background: #050807; border-bottom-color: rgba(245, 242, 236, .16); color: var(--paper); --accent: var(--signal-bright); --nav-line: rgba(245, 242, 236, .16); --nav-fill: rgba(245, 242, 236, .62); --w-ui: 450; --w-ui-x: 500; }
-  :root.rc-over body[data-page="access"] .nav .brand .mark { color: var(--paper); }
-  :root.rc-over body[data-page="access"] .nav .btn:not([aria-current]) { --btn-bg: var(--paper); --btn-fg: var(--ink); --btn-line: var(--signal); }
-  @media (min-width: 961px) {
-    /* the door stays where it is; the form, on its sheet of paper, is the thing that scrolls */
-    [data-page="access"] .rc:not(.is-off) { position: sticky; top: 0; z-index: 0; height: 100svh; }
-    [data-page="access"] .rc:not(.is-off) .rc-stage { height: 100%; min-height: 0; justify-content: flex-start; padding: calc(var(--nav-h) + clamp(1.75rem, 6vh, 4rem)) 0 0; }
-    [data-page="access"] .rc:not(.is-off) + .access-hero { position: relative; z-index: 1; min-height: 100svh; margin-top: -100svh; padding-top: calc(var(--nav-h) + clamp(1.25rem, 3.4vh, 2.25rem)); padding-bottom: clamp(2rem, 6vh, 4rem); background: none; border: 0; pointer-events: none; }
-    [data-page="access"] .rc:not(.is-off) + .access-hero :is(.access-form, .access-letter) { grid-column: 7 / -1; padding: clamp(1.5rem, 2.2vw, 2.25rem); border-radius: var(--r); background: var(--paper); box-shadow: 0 1.5rem 4rem rgba(0, 0, 0, .55); pointer-events: auto; }
-    [data-page="access"] .rc:not(.is-off) + .access-hero .access-letter { align-self: start; margin-top: clamp(1rem, 2.2vw, 2rem); }
-    [data-page="access"] .rc:not(.is-off) + .access-hero .sticky { position: static; }
-    [data-page="access"] .rc-hold { position: relative; }   /* r2: the sticky door's span ends with the form, so the room and the form leave together */
-    [data-page="access"] .rc:not(.is-off) .rc-foot { right: 52%; }
-  }
-  [data-page="404"] .rc:not(.is-off) .rc-cv { display: block; }
-  /* r2: the way back scrolls under the bar on a short screen: the bar is solid there, as on Request access */
-  :root.rc-over body[data-page="404"] .nav:not(.nav--menu) { background: #050807; border-bottom-color: rgba(245, 242, 236, .16); }
+/* The first screen stands still while its faces load. The headline is two lines in any face: at 390 its first line filled the column to the
+   pixel, and in the stand-in face, or with letters set on whole pixels, it took a third and everything under it moved. The caption stands
+   on two lines from the start (it wrapped when Pause motion came beside it) */
+@media (min-width: 344px) and (max-width: 760px) {
+  [data-page="company"] .rc-first h1 { font-size: min((100vw - 3.4rem) / 10.1, 3.25rem); white-space: nowrap; }
+  [data-page="company"] .rc-first h1 em { display: block; }
 }
+@media (min-width: 344px) and (max-width: 374.98px) { [data-page="company"] .co-live { max-width: 18.5rem; } }
+@media (max-width: 479.98px) { [data-page="company"] .rc-cap { flex-direction: column; } }
+@media (max-width: 379.98px) { [data-page="company"] .rc.is-off .rc-poster { top: 5.5rem; } }   /* the narrowest phones' words are longer than the still's own dark */
+@media (min-width: 760.02px) and (max-height: 679.98px) {   /* a short laptop: the same words, closer together */
+  [data-page="company"] .rc { --co-h: clamp(38rem, 100svh, 56rem); }
+  [data-page="company"] .company-kicker { display: none; } [data-page="company"] .rc-first h1 { margin-top: 0; }
+  [data-page="company"] .co-lead { margin-top: 1rem; } [data-page="company"] .co-team { margin-top: 1.125rem; }
+  [data-page="company"] .story-h { font-size: min(var(--fs-display), 8.6vh); }
+  [data-page="company"] .story-why { margin-top: .75rem; } [data-page="company"] .rc-story .story-line { margin-top: .5rem; }
+  [data-page="company"] .rc:not(.is-off) .rc-story .container { padding-block: calc(var(--nav-h) + 1rem) 4.25rem; }
+}
+@media (max-width: 760px) and (max-height: 719.98px) {   /* a phone with its browser's bars out: about 660 px are left */
+  [data-page="company"] .rc:not(.is-off) :is(.rc-first, .rc-story .container) { padding-top: calc(var(--nav-h) + .875rem); }
+  [data-page="company"] .company-kicker { display: none; } [data-page="company"] .rc-first h1 { margin-top: 0; }
+  [data-page="company"] .rc { --t: 1rem; }
+  [data-page="company"] .rc:not(.is-off) .timeline { margin-top: .75rem; }
+  .rc:not(.is-off) .rc-cap { flex-wrap: nowrap; } .rc:not(.is-off) .rc-cap .fc-t { display: none; }
+}
+/* Too short for all four steps of the story over the caption (measured, a width's own need): turn.js finds no pinned stage and Company is its
+   ordinary page, where every line and link is reached by the scroll. Larger letters than usual: room-company.js looks once more */
+@media (max-width: 760px) and (max-height: 559.98px) { [data-page="404"] .rc:not(.is-off) .rc-stage { --pinned: initial; } }   /* the ring has no room between the words and the caption (room-notfound.js): the reason stands under the words */
+@media (max-width: 343.98px) and (max-height: 639.98px), (max-width: 359.98px) and (max-height: 567.98px), (max-width: 760px) and (max-height: 551.98px), (min-width: 760.02px) and (max-height: 559.98px), (min-width: 1000px) and (max-height: 599.98px) {
+  [data-page="company"] .rc:not(.is-off) .rc-stage { --pinned: initial; }
+}
+/* ---------------------------------------------------------------- Request access: the door behind the letter. On a wide
+   screen the room is the whole first screen's ground; else it is the letter's own band, and scrolls with it */
+[data-page="access"] .rc { position: absolute; inset: 0; z-index: -1; background: none; }
+[data-page="access"] .rc-stage { height: 100%; overflow: clip; }
+[data-page="access"] .rc-foot { position: absolute; bottom: .75rem; }
+/* until the door is drawn, and where it cannot be: night, and the sheet's own light on the floor under it */
+[data-page="access"] .rc-view { background: radial-gradient(ellipse 24rem 7rem at 78% 88%, rgba(255, 240, 214, .13), rgba(255, 240, 214, 0)) #050807; }
+@media (min-width: 961px) { [data-page="access"] .rc-foot { right: max(var(--gutter), (100% - var(--max)) / 2 + var(--gutter)); } }
+[data-page="access"] .access-letter .sticky { z-index: 1; }
+@media (max-width: 960px) and (min-height: 520.02px), (max-width: 600.98px) {
+  [data-page="access"] .access-letter { position: relative; isolation: isolate; margin: 1.75rem calc(-1 * var(--gutter)) 0; padding: 1.25rem calc(var(--gutter) + .125rem) 7rem; }
+  [data-page="access"] .access-letter .letter-h { position: relative; margin-bottom: 1rem; }
+  /* the first screen here is the form, and still in the room: the hall's wall under its lamps from where the title ends (one panel, repeated; tools/room_company_stills.py), night under the title */
+  [data-page="access"] .access-hero::before { content: ""; position: absolute; z-index: -1; left: 0; right: 0; top: var(--nav-h); height: 7.5rem; --x: calc(var(--gutter) + 4.9 * var(--h1-plate)); --lamp: 9.75rem 7.5rem;
+    background: linear-gradient(90deg, #050807 var(--x), rgba(5, 8, 7, 0) calc(var(--x) + 1.5rem)), linear-gradient(0deg, #050807, rgba(5, 8, 7, 0) 4.5rem), url("../room-company/hall-lamp.webp") var(--x) 0 / var(--lamp) repeat-x #050807; }
+  [data-page="access"] .rc-foot { left: var(--gutter); }
+  [data-page="access"] .rc-view { background-position: 50% 0; }
+  [data-page="access"] .rc-view::before { content: ""; position: absolute; z-index: 1; inset: 0; background: linear-gradient(180deg, #050807 0, rgba(5, 8, 7, .55) 3.5rem, rgba(5, 8, 7, 0) 6rem), linear-gradient(0deg, #050807 0, rgba(5, 8, 7, 0) 4rem); }
+}
+
+@media (max-width: 351.98px) { [data-page="access"] .access-hero::before { --lamp: 6.5rem 5rem; } }
+
+/* ---------------------------------------------------------------- the 404: the gates behind the way back; the address hangs in the ring */
+[data-page="404"] .rc { position: absolute; inset: 0; z-index: -1; }
+[data-page="404"] .rc-stage { height: 100%; overflow: clip; }
+.nf-tag { display: none; }
+.rc.is-on .nf-tag { display: grid; gap: .375rem; justify-items: center; position: absolute; left: 0; top: 0; width: 17rem; margin: 0; text-align: center; font: 500 var(--fs-body)/1.35 var(--sans); color: #F4988D; opacity: 0; pointer-events: none; will-change: opacity; }
+.nf-tag b { max-width: 100%; font: 500 1em/1.35 var(--mono); overflow-wrap: anywhere; color: var(--paper); }
+.nf-tag span { text-wrap: balance; }
+.rc.is-on ~ .container .notfound-log { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }   /* the ring says it */
+@media (max-width: 760px), (orientation: portrait) and (max-width: 1100px) { .rc.is-on .nf-tag { width: 12.5rem; } .rc.is-on .nf-tag.is-small { font-size: var(--fs-small); } }
+[data-page="404"] .rc.is-off .rc-view::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, rgba(4, 7, 6, .92) 40%, rgba(4, 7, 6, 0) 72%); }
+@media (max-width: 760px), (orientation: portrait) and (max-width: 1100px) { [data-page="404"] .rc.is-off .rc-view::after { background: linear-gradient(180deg, rgba(4, 7, 6, .9) 52%, rgba(4, 7, 6, 0) 62%); } }
+@media (max-width: 480px) {   /* the still hangs from the top, so that its ring stands under the words at any height */
+  [data-page="404"] .rc.is-off .rc-poster { object-position: 50% 0; }
+  [data-page="404"] .rc.is-off .rc-view::after { background: linear-gradient(180deg, rgba(4, 7, 6, .9) 118vw, rgba(4, 7, 6, 0) 130vw); }
+}
+@media (max-width: 379.98px) { [data-page="404"] .rc.is-off .rc-poster { top: 3rem; } }
+
+@media (prefers-reduced-motion: reduce) { .rc-cv, .rc-tag, .rc-foot, [data-page="company"] .co-team { transition: none !important; } }
+@media (forced-colors: active) { .rc-view { display: none; } [data-page="access"] .access-hero::before { content: none; } .rc { background: Canvas; color: CanvasText; } }
+@media print { .rc-view, .rc-tag, .rc-motion { display: none !important; } [data-page="access"] .access-hero::before { content: none; } .rc { background: none; color: #000; } }

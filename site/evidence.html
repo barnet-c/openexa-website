@@ -78,16 +78,17 @@
          session count on this page; edit the sessions here, then the no-JS table and the text to match. Without JavaScript
          the record is the table (Table 1.1's ditto marks); [data-plate-rec] per session and [data-plate-tick] per
          broker-confirmed session (check_static proof_plate compares them with the record). -->
-    <!-- the evidence room (assets/js/room-proof.js, assets/css/room-proof.css; modelled and baked by tools/blender/room_proof.py):
-         one pinned three.js stage, a room of the Home's hall. The page's sections lie over it, one at a time, as the
-         reader's scroll moves the camera along the table: the first screen, the sessions (the chart), the verification,
-         the cost. Without JavaScript, without WebGL, or in a window too short to pin, the room lets go (.is-off) and the
-         sections read as the ordinary page, with the room's stills. site.js knows a pinned scene (data-scene="pin",
-         .scene-stage) and where each chapter stands in it (data-scene-at); data-tone names each section's tone when
-         the scene is not pinned. -->
-    <div class="rp" data-room="proof" data-scene="pin">
+    <!-- the evidence room (assets/js/room-proof.js, assets/css/room-proof.css; the wall is modelled and baked by
+         tools/blender/room_proof.py): one pinned three.js stage, the Home's brass wall. The chart is the wall: ten bays,
+         ten sessions, the light of each passing the rail at the floor of the record. Then the camera goes along it to the
+         three documents, and to the cost index as two towers. The page's own boxes say where each thing stands, so the
+         layout is the stylesheet's on every window. Without JavaScript, without WebGL, or in a window too short to pin,
+         the room lets go (.is-off) and the sections read as the ordinary page. site.js knows a pinned scene
+         (data-scene="pin", .scene-stage) and where each chapter stands in it (data-scene-at); data-tone names each
+         section's tone when the scene is not pinned. -->
+    <div class="rp is-off" data-room="proof" data-room-guard data-scene="pin">
     <div class="scene-stage rp-stage">
-    <div class="rp-view" role="img" aria-label="Schematic, illustrative. The page's record laid out on a long brass table under lamps: a stack of blocks for each session of Lifecycle 01, the three records kept for every session, and the cost index as blocks.">
+    <div class="rp-view" role="img" aria-label="Schematic, illustrative. A brass wall with an opening for each of the ten sessions; the light in every one passes the rail that marks ten basis points. Further along, the three documents kept for every session, and the cost index as two towers of a hundred courses.">
       <picture><source media="(max-width: 760px), (orientation: portrait) and (max-width: 1100px)" srcset="assets/room-proof/poster-780.webp" width="780" height="1688"><img class="rp-poster" src="assets/room-proof/poster-1440.webp" alt="" width="1440" height="900" decoding="async" fetchpriority="low"></picture>
       <canvas class="rp-cv" aria-hidden="true"></canvas>
     </div>
@@ -96,11 +97,11 @@
         <div class="grid page-hero--plate">
           <div class="hero-copy">
             <h1 class="display-1" data-reveal style="--d:60ms"><span class="ln">Agents ran the lifecycle.</span> <em class="ln">The broker <span class="ph">confirmed it.</span></em></h1>
-            <p class="lede" data-reveal style="--d:120ms"><span data-proof="total" data-proof-as="Words">Ten</span> consecutive sessions of&nbsp;Lifecycle&nbsp;01, more&nbsp;than&nbsp;<span data-proof="floor" data-proof-as="words">ten</span> basis points in&nbsp;each, every&nbsp;fill <span class="nw">broker-confirmed</span>.</p>
+            <p class="lede" data-reveal style="--d:120ms"><span data-proof="total" data-proof-as="Words">Ten</span> consecutive sessions of&nbsp;Lifecycle&nbsp;01, <span class="nw">ETF creation</span> and&nbsp;redemption: more&nbsp;than&nbsp;<span data-proof="floor" data-proof-as="words">ten</span> basis points in&nbsp;each, every&nbsp;fill <span class="nw">broker-confirmed</span>.</p>
             <p class="pf-lc-hedge" data-reveal style="--d:150ms">Limited <span class="nw">proof-of-concept</span> period on <span class="nw">live capital</span>&nbsp;· <span class="nw">not a forecast</span></p>
             <p class="pf-go" data-reveal style="--d:170ms"><a class="link-arrow" href="#verification">How each session is documented <svg class="arr" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true" focusable="false"><path d="M2 8h11M9 4l4 4-4 4"/></svg></a></p>
           </div>
-          <figure class="proof-fig pf-record" data-scene-at="0.2941">
+          <figure class="proof-fig pf-record">
             <script type="application/json" id="oxa-sessions">
 {"lifecycle": "Lifecycle 01", "unit": "bps", "floor": 10, "sessions": [
   {"day": "Day 01", "regime": "Discount", "value": ">10", "confirmation": "Broker confirmation", "status": "Settled"},
@@ -115,7 +116,6 @@
   {"day": "Day 10", "regime": "Discount", "value": ">10", "confirmation": "Broker confirmation", "status": "Settled"}
 ]}
             </script>
-            <p class="rp-cap"><span class="nw">Proof-of-concept</span> sessions · bps captured by the&nbsp;agents <span>Every session confirmed by the executing broker</span></p>
             <div class="proof" data-proof-chart>
               <noscript>
               <div class="pf-nojs">
@@ -141,14 +141,14 @@
               </div>
               </noscript>
             </div>
-            <figcaption class="figure-cap figure-cap--stack"><span class="fc-h"><span data-proof="regimes">Five premium, five discount.</span> <span class="pf-js nw">One block per basis point.</span> <a class="nw" href="#disclosures">See the disclosures.</a></span></figcaption>
+            <figcaption class="figure-cap figure-cap--stack"><span class="fc-h"><span class="pf-nv">Exact values above the&nbsp;floor are not published. </span><span data-proof="regimes">Five premium, five discount.</span> <span class="pf-js nw">One block per basis point.</span> <a class="nw" href="#disclosures">See the disclosures.</a></span></figcaption>
           </figure>
         </div>
       </div>
     </section>
 
     <!-- 01 VERIFICATION -->
-    <section class="section is-paper-2" id="verification" data-chapter-short="Verification" data-tone="light" data-scene-at="0.5882">
+    <section class="section is-paper-2" id="verification" data-chapter-short="Verification" data-tone="light" data-scene-at="0.4167">
       <div class="container">
         <div class="sec-head" data-reveal><span class="idx">01</span><span class="lab">Verification</span></div>
         <!-- hc12 (HC12 item 1): from 961 px the head over the paper trail, the three documents in a row on the grid's
@@ -165,21 +165,21 @@
         <ol class="pf-docs pf-trail" role="list" data-scene>
           <li class="pf-doc"><div class="hp-art pf-sheet" aria-hidden="true"><svg viewBox="0 0 100 126" focusable="false"><rect class="hp-h pf-bk" x="12" y="0" width="88" height="114"/><rect class="hp-h pf-bk" x="6" y="6" width="88" height="114"/><rect class="hp-h hp-strong" x="0" y="12" width="88" height="114"/><path class="hp-h hp-strong" d="M11 23H42"/><path class="hp-h" d="M58 23H77"/><path class="hp-h" d="M11 33H26M11 42H26M11 51H26M11 60H26M11 69H26M11 78H26M11 87H26M11 96H26M11 105H26M11 114H26M34 33H62M34 42H56M34 51H64M34 60H58M34 69H66M34 78H54M34 87H60M34 96H65M34 105H57M34 114H63"/><path class="hp-h hp-strong pf-ok" d="M73 32.8l1.4 1.4 2.6-2.8" style="--k:0"/><path class="hp-h hp-strong pf-ok" d="M73 41.8l1.4 1.4 2.6-2.8" style="--k:1"/><path class="hp-h hp-strong pf-ok" d="M73 50.8l1.4 1.4 2.6-2.8" style="--k:2"/><path class="hp-h hp-strong pf-ok" d="M73 59.8l1.4 1.4 2.6-2.8" style="--k:3"/><path class="hp-h hp-strong pf-ok" d="M73 68.8l1.4 1.4 2.6-2.8" style="--k:4"/><path class="hp-h hp-strong pf-ok" d="M73 77.8l1.4 1.4 2.6-2.8" style="--k:5"/><path class="hp-h hp-strong pf-ok" d="M73 86.8l1.4 1.4 2.6-2.8" style="--k:6"/><path class="hp-h hp-strong pf-ok" d="M73 95.8l1.4 1.4 2.6-2.8" style="--k:7"/><path class="hp-h hp-strong pf-ok" d="M73 104.8l1.4 1.4 2.6-2.8" style="--k:8"/><path class="hp-h hp-strong pf-ok" d="M73 113.8l1.4 1.4 2.6-2.8" style="--k:9"/><path class="pf-th pf-tk" d="M-20 118.5H77"/><path class="pf-th pf-sp" d="M-20 118.5V266.5"/></svg></div><h3 class="display-3">Broker confirmations</h3></li>
           <li class="pf-doc"><div class="hp-art pf-sheet" aria-hidden="true"><svg viewBox="0 0 100 126" focusable="false"><rect class="hp-h pf-bk" x="6" y="6" width="88" height="114"/><rect class="hp-h hp-strong" x="0" y="12" width="88" height="114"/><path class="hp-h hp-strong" d="M11 23H30M50 23H69"/><path class="hp-h" d="M11 33H38M11 42H33M11 51H36M11 60H29M11 69H38M11 78H32M11 87H35M11 96H37M11 105H30M11 114H34M50 33H77M50 42H72M50 51H75M50 60H68M50 69H77M50 78H71M50 87H74M50 96H76M50 105H69M50 114H73"/><path class="hp-h pf-id" d="M41 31.6h6M41 34.4h6M41 40.6h6M41 43.4h6M41 49.6h6M41 52.4h6M41 58.6h6M41 61.4h6M41 67.6h6M41 70.4h6M41 76.6h6M41 79.4h6M41 85.6h6M41 88.4h6M41 94.6h6M41 97.4h6M41 103.6h6M41 106.4h6M41 112.6h6M41 115.4h6"/><path class="pf-th pf-tk" d="M-20 118.5H77"/><path class="pf-th pf-sp" d="M-20 118.5V266.5"/></svg></div><h3 class="display-3">Reconciliation reports</h3></li>
-          <li class="pf-doc"><div class="hp-art pf-sheet" aria-hidden="true"><svg viewBox="0 0 100 126" focusable="false"><rect class="hp-h pf-bk" x="12" y="0" width="88" height="114"/><rect class="hp-h pf-bk" x="6" y="6" width="88" height="114"/><rect class="hp-h hp-strong" x="0" y="12" width="88" height="114"/><path class="hp-h hp-strong" d="M11 23H42"/><path class="hp-h pf-id" d="M13 33V114"/><path class="hp-h" d="M21 33H70M21 42H74M21 51H62M21 60H77M21 69H66M21 78H72M21 87H58M21 96H75M21 105H68M21 114H73"/><rect class="hp-rec pf-nd" x="10.8" y="30.8" width="4.4" height="4.4"/><rect class="hp-rec pf-nd" x="10.8" y="39.8" width="4.4" height="4.4"/><rect class="hp-rec pf-nd" x="10.8" y="48.8" width="4.4" height="4.4"/><rect class="hp-rec pf-nd" x="10.8" y="57.8" width="4.4" height="4.4"/><rect class="hp-rec pf-nd" x="10.8" y="66.8" width="4.4" height="4.4"/><rect class="hp-rec pf-nd" x="10.8" y="75.8" width="4.4" height="4.4"/><rect class="hp-rec pf-nd" x="10.8" y="84.8" width="4.4" height="4.4"/><rect class="hp-rec pf-nd" x="10.8" y="93.8" width="4.4" height="4.4"/><rect class="hp-rec pf-nd" x="10.8" y="102.8" width="4.4" height="4.4"/><rect class="hp-gf pf-mk pf-nd" x="10.8" y="111.8" width="4.4" height="4.4"/><path class="pf-th pf-tk" d="M-20 118.5H77"/></svg></div><h3 class="display-3"><a href="trust.html#ledger">The agents’ own record <svg class="arr" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true" focusable="false"><path d="M2 8h11M9 4l4 4-4 4"/></svg></a></h3><p class="pf-rec" data-proof-rec><span>Day 10</span> <span>Discount</span> <span>Broker confirmation</span> <span>Settled</span></p></li>
+          <li class="pf-doc"><div class="hp-art pf-sheet" aria-hidden="true"><svg viewBox="0 0 100 126" focusable="false"><rect class="hp-h pf-bk" x="12" y="0" width="88" height="114"/><rect class="hp-h pf-bk" x="6" y="6" width="88" height="114"/><rect class="hp-h hp-strong" x="0" y="12" width="88" height="114"/><path class="hp-h hp-strong" d="M11 23H42"/><path class="hp-h pf-id" d="M13 33V114"/><path class="hp-h" d="M21 33H70M21 42H74M21 51H62M21 60H77M21 69H66M21 78H72M21 87H58M21 96H75M21 105H68M21 114H73"/><rect class="hp-rec pf-nd" x="10.8" y="30.8" width="4.4" height="4.4"/><rect class="hp-rec pf-nd" x="10.8" y="39.8" width="4.4" height="4.4"/><rect class="hp-rec pf-nd" x="10.8" y="48.8" width="4.4" height="4.4"/><rect class="hp-rec pf-nd" x="10.8" y="57.8" width="4.4" height="4.4"/><rect class="hp-rec pf-nd" x="10.8" y="66.8" width="4.4" height="4.4"/><rect class="hp-rec pf-nd" x="10.8" y="75.8" width="4.4" height="4.4"/><rect class="hp-rec pf-nd" x="10.8" y="84.8" width="4.4" height="4.4"/><rect class="hp-rec pf-nd" x="10.8" y="93.8" width="4.4" height="4.4"/><rect class="hp-rec pf-nd" x="10.8" y="102.8" width="4.4" height="4.4"/><rect class="hp-gf pf-mk pf-nd" x="10.8" y="111.8" width="4.4" height="4.4"/><path class="pf-th pf-tk" d="M-20 118.5H77"/></svg></div><h3 class="display-3"><a href="trust.html#ledger">The agents’ own record <svg class="arr" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true" focusable="false"><path d="M2 8h11M9 4l4 4-4 4"/></svg></a></h3><p class="pf-rec" data-proof-rec><span>Day 10</span> <span>Discount</span> <span>Broker confirmation</span> <span>Settled</span></p><p class="pf-lc-hedge pf-rec-h">Limited <span class="nw">proof-of-concept</span> period <span class="nw">on live capital</span>&nbsp;· <span class="nw">not a forecast</span></p></li>
         </ol>
         </div>
-        <img class="rp-still" src="assets/room-proof/still-2.webp" width="1440" height="900" alt="" loading="lazy" decoding="async">
       </div>
     </section>
 
     <!-- 02 COST & RISK -->
-    <section class="section" id="economics" data-chapter-short="Cost" data-tone="light" data-scene-at="0.8824">
+    <section class="section" id="economics" data-chapter-short="Cost" data-tone="light" data-scene-at="0.8333">
       <div class="container">
         <div class="sec-head" data-reveal><span class="idx">02</span><span class="lab">Cost</span></div>
         <!-- the chapter head (site.css, hc2): a one-line lede sits under its heading, not across the page -->
         <div class="ch-head">
           <h2 class="display-2 ch-title" data-reveal><span class="ln">Two costs are eliminated</span> <span class="ln">and two&nbsp;are reduced.</span></h2>
           <p class="ch-line" data-reveal style="--d:80ms">Agents don’t hold inventory and&nbsp;don’t wait on a&nbsp;counterparty.</p>
+          <p class="ch-line cost-basis" data-reveal style="--d:80ms">One lifecycle’s cost and risk as an&nbsp;index: the&nbsp;traditional way is&nbsp;100. The&nbsp;weights are illustrative. They&nbsp;come from&nbsp;our operating model, separate from the&nbsp;ten sessions.</p>
         </div>
         <!-- the index, decomposed (hc13r, PROOF-2a): the same two bars as Home §04 hold the weights; proof.js draws each
              component's row in the key (production's definitions, check_static cost_definitions) from them, its traditional
@@ -206,20 +206,19 @@
               </div>
               <div class="cost-val is-acc">&lt;10</div>
             </div>
+            <p class="cost-sum">In this illustrative model 100&nbsp;falls to&nbsp;7.3; our&nbsp;90% is&nbsp;that&nbsp;fall, rounded&nbsp;down.</p>
           </div>
           <dl class="pf-ck" data-reveal style="--d:160ms">
-            <div data-scene><dt><i style="--c:var(--ink)"></i>Cost of carry</dt><dd>Interest on working capital</dd></div>
-            <div data-scene><dt><i style="--c:var(--slate)"></i>Counterparty risk</dt><dd>Settlement &amp; credit exposure</dd></div>
-            <div data-scene><dt><i style="--c:var(--khaki-deep)"></i>Technology</dt><dd>Infrastructure, routing, reconciliation</dd></div>
-            <div data-scene><dt><i style="--c:var(--khaki)"></i>Management</dt><dd>Research, oversight, operations</dd></div>
+            <div data-scene><dt><i style="--c:var(--ink)"></i>Cost of carry</dt><dd>Interest on working capital<b>45 → 0</b></dd></div>
+            <div data-scene><dt><i style="--c:var(--slate)"></i>Counterparty risk</dt><dd>Settlement &amp; credit exposure<b>37 → 0</b></dd></div>
+            <div data-scene><dt><i style="--c:var(--khaki-deep)"></i>Technology</dt><dd>Infrastructure, routing, reconciliation<b>10 → 3.3</b></dd></div>
+            <div data-scene><dt><i style="--c:var(--khaki)"></i>Management</dt><dd>Research, oversight, operations<b>8 → 4</b></dd></div>
           </dl>
-          <figcaption class="figure-cap" data-reveal><span class="fc-h">Illustrative weights · <span class="nw">traditional = 100</span> · <span class="nw">OpenEXA operating model</span></span></figcaption>
+          <figcaption class="figure-cap" data-reveal><span class="fc-h">Schematic · Illustrative weights · <span class="nw">traditional = 100</span> · <span class="nw">OpenEXA operating model</span></span></figcaption>
         </figure>
-        <img class="rp-still" src="assets/room-proof/still-3.webp" width="1440" height="900" alt="" loading="lazy" decoding="async">
       </div>
     </section>
-    <span class="rp-tag" aria-hidden="true"><b>Day 10</b><i>Discount · Broker confirmation · Settled</i></span>
-    <div class="rp-foot"><span class="rp-sch">Schematic · Illustrative</span><span class="rp-hedge" aria-hidden="true">Limited proof-of-concept period on live capital · not a forecast</span><button class="rp-motion" type="button" hidden>Pause motion</button></div>
+    <div class="rp-foot"><span class="rp-sch">Schematic · Illustrative</span><button class="rp-motion" type="button" hidden>Pause motion</button></div>
     </div>
     </div>
 
@@ -227,7 +226,7 @@
       <div class="container">
         <h2 class="display-2" data-reveal style="--d:60ms"><span class="ln"><span class="ph">Request the</span> <span class="ph">confirmations</span></span> <span class="ln"><span class="ph">and the&nbsp;ledger.</span></span></h2>
         <div class="row" data-reveal style="--d:120ms">
-          <a class="btn" href="access.html">Request access <svg class="arr" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true" focusable="false"><path d="M2 8h11M9 4l4 4-4 4"/></svg></a>
+          <a class="btn" href="access.html#documents">Request access <svg class="arr" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true" focusable="false"><path d="M2 8h11M9 4l4 4-4 4"/></svg></a>
           <a class="btn btn--ghost" href="trust.html">Trust &amp; governance</a>
         </div>
       </div>

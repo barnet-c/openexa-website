@@ -172,7 +172,7 @@
       if (bEl && bEl.id && bRow) bRow.id = bEl.id; // an anchor on the boundary (Platform #boundary) lands on its row
     }
     // the hedge: a foot caption under the instrument, in the caption register (.fc-h: Illustrative), as every instrument's
-    const cap = H('p', 'figure-cap arch-cap'); H('span', 'fc-h', cap, 'Illustrative');
+    const cap = H('p', 'figure-cap arch-cap'); H('span', 'fc-h', cap, 'Schematic · Illustrative');
     cap.style.setProperty('--ri', N + 2); // Platform's scene: it arrives after the last row (platform.css)
     inst.after(cap);
     // the explorer is an ink instrument: once it stands, its chapter says so (platform.css puts the chapter on ink where the

@@ -13,7 +13,7 @@
 .proof { container-type: inline-size; position: relative; }
 .pf, .proof:not(.is-built)::before {
   --gut: 4.75rem; --b: .75rem; --g: .125rem; --zr: 4.5rem; /* without container units: fixed sizes that fit any width from 320 px */
-  --zg: calc(var(--ng, 1) * (var(--b) + var(--g)) + 2.25rem); /* one open block, and room for its label */ --zc: calc(var(--n, 10) * (var(--b) + var(--g)));
+  --zg: 4.25rem; /* what goes on above the floor, and room for its label over it */ --zc: calc(var(--n, 10) * (var(--b) + var(--g)));
   --zd: 1.875rem; --zo: 1.625rem;
   --top: calc(var(--zg) + var(--zc));
   position: relative;
@@ -93,17 +93,16 @@
 .pf-lane.is-on::before { opacity: .065; }
 .pf-lane:focus-visible::after { box-shadow: inset 0 0 0 calc(2 * var(--hair)) var(--accent); }
 
-/* blocks: solid up to the floor (one per basis point), open above it */
+/* blocks: solid up to the floor (one per basis point), and a light that goes on above it */
 .pf-g, .pf-c { position: relative; z-index: 1; display: flex; flex-direction: column-reverse; align-items: center; gap: var(--g); transition: opacity var(--dur-move) var(--ease); }
 .pf-g { justify-content: flex-start; padding-bottom: var(--g); }
 .pf-c { padding-top: var(--g); }
 .pf-g i, .pf-c i { display: block; flex: none; width: var(--b); height: var(--b); border-radius: .0625rem; }
 .pf-c i { background: var(--accent); opacity: calc(.62 + .38 * var(--k) / (var(--n) - 1)); }
 .pf-c i.is-void { background: none; box-shadow: inset 0 0 0 calc(1px * var(--stroke)) var(--line-strong); opacity: 1; } /* whole device pixels at every density (a2) */
-.pf-g i { position: relative; --ga: calc(.66 - var(--k) * .16); }
-.pf-g i::before { content: ""; position: absolute; inset: 0; border-radius: .0625rem; box-shadow: inset 0 0 0 var(--hair) var(--accent); opacity: var(--ga); }
-/* above the floor each session is ONE open block and nothing more: no chevron over it (the value above is not published,
-   so nothing is drawn to suggest how far; the cut's truth rule, 1 Nov, on Home and Proof alike) */
+.pf-g i { height: 1.875rem; border-radius: 0; background: linear-gradient(0deg, var(--accent), transparent); }   /* a session above the floor passes it and goes on: the value is not published, so the mark has no end */
+/* above the floor each session is one mark that goes out: nothing in it suggests how far (the value above is not published;
+   the cut's truth rule, 1 Nov) */
 
 /* the regime dot (on the trace), the day, the broker tick */
 .pf-r { position: relative; width: 100%; transition: opacity var(--dur-move) var(--ease); }
@@ -188,6 +187,7 @@
 .cost-lab b { display: block; font: 400 var(--fs-heading)/1.1 var(--serif); letter-spacing: var(--track-figure); }
 .cost-val { font: 400 var(--fs-heading)/1 var(--serif); letter-spacing: var(--track-figure); text-align: right; }
 .cost-val.is-acc { color: var(--signal-ink, #186B4F); }
+.cost-sum { max-width: 44ch; font: 400 var(--fs-small)/1.45 var(--sans); color: var(--fg-2); }
 .cost-bar { --cols: 50; --rows: 2; --g: .1875rem; --bw: calc((100cqi - (var(--cols) - 1) * var(--g)) / var(--cols));
   position: relative; display: flex; container-type: inline-size; }
 /* (a4) equal units: the bar takes a whole number of device pixels per block, the spare pixels at its end (without
@@ -353,20 +353,23 @@
     .cost[data-cost-view="rows"]:not(.is-dec) :is(.cost-rows, .figure-cap) { margin-left: 0; }
   }
 }
-/* 9 Dec 2026: the two totals lead the figure, large, on its two columns; the rows under them say where the difference
-   comes from (Home §03, Proof §02). Visual order only; without JavaScript the two bars and the key */
+/* the two totals lead, large, and .cost-sum adds the rows up beside them. Visual order only; without JavaScript the bars and the key */
 @media (scripting: enabled) {
   .cost.is-dec { display: flex; flex-direction: column; }
   .cost.cost[data-cost-view] .pf-ck { order: 0; }
-  .cost.cost[data-cost-view] .cost-rows { order: -1; display: grid; grid-template-columns: calc(var(--lw) + var(--cg)) minmax(0, 1fr); gap: 0; margin: 0 0 clamp(1.25rem, 2.2vw, 2rem); padding-bottom: clamp(1.375rem, 2.4vw, 2.25rem); border-bottom: var(--hair) solid var(--line-strong); }
+  .cost.cost[data-cost-view] .cost-rows { order: -1; display: grid; grid-template-columns: calc(var(--lw) + var(--cg)) auto minmax(0, 1fr); gap: 0; margin: 0 0 clamp(1.25rem, 2.2vw, 2rem); padding-bottom: clamp(1.375rem, 2.4vw, 2.25rem); border-bottom: var(--hair) solid var(--line-strong); }
   .cost.cost[data-cost-view] .cost-row { flex-direction: column; align-items: flex-start; gap: .625rem; }
   .cost.cost[data-cost-view] .cost-lab b { font: 400 var(--fs-heading)/1.15 var(--serif); letter-spacing: var(--track-heading); color: var(--fg-2); }
   .cost.cost[data-cost-view] .cost-val { font-size: clamp(3.75rem, 7.4cqi, 6.25rem); line-height: .86; letter-spacing: -.03em; text-align: left; }
+  .cost.cost[data-cost-view] .cost-sum { align-self: end; margin-left: clamp(2rem, 6cqi, 5rem); }
   .cost.cost[data-cost-view] .pf-ck dt { font: 400 var(--fs-heading)/1.15 var(--serif); letter-spacing: var(--track-heading); }
   .cost.cost[data-cost-view] .pf-ck dd { margin-top: .3em; }
   .cost.is-dec .cost-db em { color: var(--signal-ink); }
   .cost.cost[data-cost-view] > .figure-cap { margin-top: 1rem; }
-  @container cost (max-width: 560px) { .cost.cost[data-cost-view] .cost-rows { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @container cost (max-width: 560px) {
+    .cost.cost[data-cost-view] .cost-rows { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .cost.cost[data-cost-view] .cost-sum { grid-column: 1 / -1; margin: 1rem 0 0; }
+  }
 }
 /* cost:end */
 /* v2:proof:end */

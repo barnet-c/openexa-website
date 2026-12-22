@@ -52,6 +52,7 @@ FIXES = [
     # discount) that the homepage and the Proof page draw from (#oxa-sessions); the source note says six and four
     ("Six sessions were in premium regimes, four in discount regimes.", "Five sessions were in premium regimes, five in discount regimes."),
 ]
+PUB_DAY = "Sep 21, 2026"   # the same day in words (a note's head)
 PUBLISHED = "2026-09-21"  # the research section went live with v10 (docs/site-history.md); the markdown has no dates
 
 # v2x (30 Oct): every figure had a caption written from its own note (PAGES.md §6.3, FC-01..FC-10).
@@ -60,38 +61,19 @@ PUBLISHED = "2026-09-21"  # the research section went live with v10 (docs/site-h
 # index's pinned strip, where the labels do not fit) and the hedge, which stands beside every drawing.
 NB = " "
 CAPTIONS = {
-    "horizon": ("Two runs of dependent steps, one of them gated.", "Illustrative"),
-    "weights": ("One base model, rings of adapters, the record below.", "Illustrative"),
-    "lifecycle": ("A lifecycle as one loop of gates, the last one lit.", "Illustrative"),
-    "swarm": ("One large agent beside a lattice of small ones.", "Illustrative"),
-    "boundary": ("Eight layers and one bright plane between them.", "Illustrative"),
-    "rulebook": ("A dense core, with documents drifting in.", "Illustrative"),
-    "council": ("Proposals arrive from above; rejected ones leave to the side.", "Illustrative"),
-    "ledger": ("Eight blocks in a chain, each linked to the one before.", "Illustrative"),
+    "horizon": ("Two runs of dependent steps, one of them gated.", "Schematic · Illustrative"),
+    "weights": ("One base model, rings of adapters, the record below.", "Schematic · Illustrative"),
+    "lifecycle": ("A lifecycle as one loop of gates, the last one lit.", "Schematic · Illustrative"),
+    "swarm": ("One large agent beside a lattice of small ones.", "Schematic · Illustrative"),
+    "boundary": ("Eight layers and one bright plane between them.", "Schematic · Illustrative"),
+    "rulebook": ("A dense core, with documents drifting in.", "Schematic · Illustrative"),
+    "council": ("Proposals arrive from above; rejected ones leave to the side.", "Schematic · Illustrative"),
+    "ledger": ("Eight blocks in a chain, each linked to the one before.", "Schematic · Illustrative"),
     # note 09: the floor line is not a scale. Each column fills to the floor, one block per basis point, and shows ONE open
     # unit above it (the lattice below), never more; the label "above the floor / exact value not published" stays beside it
-    "sessions": ("Ten sessions, one column each, in the order of the record.", "Illustrative · heights not to scale"),
-    "mastercopy": ("One proven agent above, its copies below, on one control plane.", "Illustrative · roadmap"),
+    "sessions": ("Ten sessions, one column each, in the order of the record.", "Schematic · Illustrative · heights not to scale"),
+    "mastercopy": ("One proven agent above, its copies below, on one control plane.", "Schematic · Illustrative · roadmap"),
 }
-# hill climb hc23 (director item 8): on a phone the plate is a 56 px running foot, a 44 px mark and one line: what is drawn,
-# a middle dot, the hedge (research.css). That line is a phrase of the caption, short enough to stand with its hedge on
-# one line at 390 px (two at 320, the hedge on the second): no new fact, so each word is the caption's (or its stem's)
-STRIP = {
-    "horizon": "Two runs of steps, one gated",
-    "weights": "One base model, rings of adapters",
-    "lifecycle": "One loop of gates, the last lit",
-    "swarm": "One large agent beside small ones",
-    "boundary": "Eight layers, one bright plane",
-    "rulebook": "A core, documents drifting in",
-    "council": "Proposals arrive, rejects leave",
-    "ledger": "Eight blocks in a chain",
-    "sessions": "Ten sessions",
-    "mastercopy": "One agent, its copies",
-}
-def _words(t): return re.findall(r"[a-z]+", t.lower())
-for _f, _s in STRIP.items():
-    _cw = _words(CAPTIONS[_f][0])
-    assert all(any(c.startswith(w[:6]) for c in _cw) for w in _words(_s)), f"STRIP[{_f}]: “{_s}” uses a word its caption does not"
 # hc30r (RETHINK-hc30 RES-1, "the formations redrawn: ordered marks, two tones, full size"; RES-2, note 09's ten sessions
 # as Proof draws them). Every figure is a lattice of hard square marks, set where a plotter would set them: rows of
 # latitude for a sphere, rings, dot grids, fused blocks. One lattice, drawn twice: here as the note's still (inline SVG:
@@ -285,7 +267,9 @@ def _gate(n, dy):  # note 03: gate n of the loop (its block is five cells): the 
 LABELS = {
     "horizon": [("Verification gate", None, (45.25, 13.5), "b", "", (0.5, 0.5)),
                 ("A gate after every step", None, (72.25, -1), "t", "acc", (0.75, 0.85)),
-                ("p to the power n", None, (80.25, 44.5), "t", "", (0.86, 0.92))],  # p, the note's variable, keeps its case
+                # (22 Dec 2026) the falling run said only "p to the power n": nothing told a reader what falls. The note's
+                # own sentence: "The probability that a run of n steps completes correctly is p to the power n"
+                ("p to the power n", "Chance of success", (80.25, 44.5), "t", "", (0.86, 0.92))],  # p, the note's variable, keeps its case
     "weights": [("One base model", None, (42.25, 3.5), "t", "", None),
                 ("Adapters", None, (70.75, 8.25), "t", "", (0.0, 0.5)),
                 ("The record", "Each holds the previous hash", (42.25, 52), "b", "minorsub", (0.55, 0.95))],
@@ -769,14 +753,13 @@ def rr_poster(prefix, name="poster"):
     if not os.path.exists(os.path.join(d, name + "-1440.webp")): return ""
     return (f'<picture><source media="(max-width: 760px), (orientation: portrait) and (max-width: 1100px)" srcset="{prefix}assets/room-research/{name}-780.webp" width="780" height="1688">'
             f'<img class="rr-poster" src="{prefix}assets/room-research/{name}-1440.webp" alt="" width="1440" height="900" decoding="async" fetchpriority="low"></picture>')
-# the head of a note: a still of the room (a bare plate under its lamp; the note's own figure stands on it), the line
-# that says what the picture is, and the control for the little motion room-research-load.js gives it
-def rr_art(prefix, big="plate-1600", small="plate-780", size=(1600, 800), cls=""):
-    d = os.path.join(ROOT, "assets", "room-research")
-    if not os.path.exists(os.path.join(d, big + ".webp")): return ""
-    return (f'<div class="rr-art{cls}" data-rr data-rr-root="{prefix}" aria-hidden="true"><picture><source media="(max-width: 960px)" srcset="{prefix}assets/room-research/{small}.webp" width="780" height="{1280 if small.startswith("door") else 1688}">'
-            f'<img src="{prefix}assets/room-research/{big}.webp" alt="" width="{size[0]}" height="{size[1]}" decoding="async" fetchpriority="low"></picture><canvas class="rr-air"></canvas></div>'
-            f'<div class="rr-foot rr-foot--art"><span class="rr-sch">Schematic · Illustrative</span><button class="rr-motion" type="button" hidden>Pause motion</button></div>')
+# the head of a note: a still of the hall the index stands in, without its boards (tools/room_research_stills.py). It
+# carries no words, no figure and no motion of its own, so it needs neither the picture's line nor a control: the figure
+# in front of it says "Schematic · Illustrative" itself, once
+def rr_art(prefix):
+    if not os.path.exists(os.path.join(ROOT, "assets", "room-research", "hall-1600.webp")): return ""
+    return (f'<div class="rr-art" aria-hidden="true"><picture><source media="(max-width: 960px)" srcset="{prefix}assets/room-research/hall-780.webp" width="780" height="1688">'
+            f'<img src="{prefix}assets/room-research/hall-1600.webp" alt="" width="1600" height="900" decoding="async" fetchpriority="low"></picture></div>')
 # turn.js (18 Dec 2026), the first deferred script, render-blocking: the page turn's opt-in is in force before the first frame
 HEAD_LINKS = '''  <link rel="apple-touch-icon" href="{p}assets/img/apple-touch-icon.png">
   <link rel="manifest" href="{p}site.webmanifest">
@@ -788,6 +771,7 @@ HEAD_LINKS = '''  <link rel="apple-touch-icon" href="{p}assets/img/apple-touch-i
   <link rel="stylesheet" href="{p}assets/css/research.css">
   <link rel="stylesheet" href="{p}assets/css/room-research.css">
   <script src="{p}assets/js/turn.js" defer blocking="render"></script>'''
+DOWNA = '<svg class="arr" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true" focusable="false"><path d="M8 2v11M4 9l4 4 4-4"/></svg>'
 ARROW = '<svg class="arr" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true" focusable="false"><path d="M2 8h11M9 4l4 4-4 4"/></svg>'
 OUTB = '<svg class="arr" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true" focusable="false"><path d="M5 11L11 5M6 5h5v5"/></svg>'
 SCHOLAR = "https://scholar.google.com/citations?user=P40aOHIAAAAJ"
@@ -801,8 +785,8 @@ BLOG = json.load(open(os.path.join(str(DATA), "blog_summary.json"), encoding="ut
 # later. Shared-engine tags are chrome: system signs this off (CHANGE_REQUESTS, award budgets)
 # rooms (17 Dec 2026): room-research-load.js asks for the reading room last (the index's live room; a note's still)
 AFTER_PAINT = ("assets/js/figure.js", "assets/js/site.js", "assets/js/research.js", "assets/js/room-research-load.js")
-def after_paint(prefix):
-    return f'  <script src="{prefix}assets/js/afterpaint.js" defer data-after-paint="{" ".join(prefix + s for s in AFTER_PAINT)}"></script>'
+def after_paint(prefix):   # (22 Dec 2026: a note's still is a picture and nothing more; only the index asks for the live room)
+    return f'  <script src="{prefix}assets/js/afterpaint.js" defer data-after-paint="{" ".join(prefix + s for s in AFTER_PAINT[:3 if prefix else 4])}"></script>'
 
 def chrome(prefix, current):
     nav = NAV.replace('href="', f'href="{prefix}').replace(f'href="{prefix}#', 'href="#')
@@ -816,7 +800,7 @@ def chrome(prefix, current):
 # globe, and the index's card its library still; the index's alt is launch_meta_v9.py's STILL_PIC, word for word, so the
 # head this build writes is the head the chain leaves
 CARD_ALT = " Beside it, the note’s figure, drawn as a still."
-INDEX_CARD_ALT = " Beside it, a picture of the page’s room: a hall at night with the notes’ dark plates on brass stands in a row, the first showing note 01, and a lit green door at the far end. Schematic, illustrative."  # rooms run (17 Dec 2026): the card is cut from the reading room's poster; launch_meta_v9.STILL_PIC, word for word
+INDEX_CARD_ALT = " Beside it, the paper of 18 November, Agents Decide, Code Executes, as a printed cover on a brass ledge under a lamp, the reading hall behind it. Schematic, illustrative."  # rooms run (17 Dec 2026): the card is cut from the reading room's poster; launch_meta_v9.STILL_PIC, word for word
 def og(prefix, url, title, desc, h1=None, pic=CARD_ALT, links=""):
     alt = (h1 or title).rstrip(); alt = (alt if alt[-1] in ".!?" else alt + ".") + pic  # a title without its own stop gets one
     return f'''  <meta name="description" content="{H.escape(desc, quote=True)}">
@@ -913,8 +897,10 @@ for i, post in enumerate(ordered):
       <div class="container">
         <div class="article-hero-grid">
           <div>
+            <p class="note-crumb" data-reveal><a href="../research.html">Research</a><i aria-hidden="true">/</i><span>Note {n} of {len(ordered)}</span></p>
             <h1 class="display-1 article-title{' article-title--long' if long_title else ''}{' article-title--split' if 't-head' in title_html(title) else ''}" data-reveal data-split>{title_html(title)}</h1>
-            <div class="article-meta" data-reveal style="--d:120ms"><span>Founder’s notes</span><span>{post['minutes']}{NB}min read</span></div>
+            <p class="note-short" data-reveal style="--d:90ms">{inline(bind(post['short']))}</p>
+            <div class="article-meta" data-reveal style="--d:120ms"><span>OpenEXA founder’s notes</span><span><time datetime="{PUBLISHED}">{PUB_DAY}</time></span><span>{post['minutes']}{NB}min read</span></div>
           </div>
         </div>
       </div>
@@ -922,6 +908,11 @@ for i, post in enumerate(ordered):
     </section>
 
     <section class="section article-body-section">
+      <!-- phones and tablets: where the reader is, and every part of the note one tap away, the summary too (research.js) -->
+      <details class="note-bar" data-note-bar>
+        <summary><span class="note-bar-k">In this note</span><span class="note-bar-t" data-note-at>{len(heads)} parts</span><svg class="arr" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true" focusable="false"><path d="M3.5 6l4.5 4.5L12.5 6"/></svg></summary>
+        <nav aria-label="In this note"><ol>{toc}</ol></nav>
+      </details>
       <div class="container">
         <div class="grid">
           <nav class="col-3 article-side" aria-label="In this note">
@@ -960,21 +951,28 @@ for i, post in enumerate(ordered):
 
 # ---------------- index ----------------
 nav, foot = chrome("", "research")
+LIVE = {"sessions": "Ten sessions on real capital"}   # the one note that reports results from the market (the page's own description says it so)
 rows = []
 # cut (1 Nov): a row is the note's number, its title and its read time; the summaries under the titles are gone (the
-# plate beside the list shows each note's idea). The row carries the plate's words for that note: what is drawn (the
-# phone strip) and the hedge; hc23: the strip's shorter line (STRIP). hc26r (RES-1): each row's link names the plate
+# plate beside the list shows each note's idea). The row carries the plate's words for that note: what is drawn and the
+# hedge. hc26r (RES-1): each row's link names the plate
 # (data-vt-src, the figure-stage's id) as the drawing that travels into the note's hero; research.js keeps it off a row
 # whose figure the plate has not turned to yet
 for post in ordered:
     t, h = CAPTIONS[post["fig"]]
-    cap = " ".join(f'data-cap-{k}="{H.escape(v, quote=True)}"' for k, v in (("t", t), ("s", STRIP[post["fig"]]), ("h", h)) if v)
-    rows.append(f'''          <li class="post" data-figure-target="{post['fig']}" data-figure-stage="research-figure" {cap}>
+    cap = " ".join(f'data-cap-{k}="{H.escape(v, quote=True)}"' for k, v in (("t", t), ("h", h)) if v)
+    # quality round (22 Dec 2026): titles alone gave no help in choosing. Each row says what its note covers, in the note's
+    # own one-line summary (META, its share description), and the one note that reports live sessions is marked. A phone
+    # has no board beside the list: there each row carries its own drawing (the still the board shows, by reference)
+    live = f'<span class="post-live">{H.escape(LIVE[post["fig"]])}</span>' if post["fig"] in LIVE else ""
+    rows.append(f'''          <li class="post{' post--live' if live else ''}" data-figure-target="{post['fig']}" data-figure-stage="research-figure" {cap}>
             <a href="{post['file']}" data-vt-src="research-figure">
               <span class="post-n">{post['order']:02d}</span>
               <div class="post-main">
-                <h3>{title_html(post['title'])}</h3>
+                {live}<h3>{title_html(post['title'])}</h3>
+                <p class="post-d">{inline(bind(post['short']))}</p>
               </div>
+              <span class="post-fig" style="--k:{min(68 / FORM[post['fig']].w, 48 / FORM[post['fig']].h):.3f}px" aria-hidden="true"><svg viewBox="0 0 {FORM[post['fig']].w:g} {FORM[post['fig']].h:g}" focusable="false"><use href="#still-{post['fig']}"/></svg></span>
               <div class="post-meta"><span>{post['minutes']}{NB}min</span>{ARROW}</div>
             </a>
           </li>''')
@@ -1018,25 +1016,24 @@ def paper():
     return {"href": f"blog/{PAPER}.html", "head": head, "sub": sub, "by": by, "iso": iso, "date": date, "what": what, "pdf": pdf, "name": name, "line": line.group(0)}
 P = paper()
 DOWN = '<svg class="arr" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true" focusable="false"><path d="M8 2v9M4 7l4 4 4-4M2.5 14h11"/></svg>'   # the post's own download mark
-paper_when = f'The paper · <time datetime="{P["iso"]}">{P["date"]}</time>'
-# the hero's line: what it is, when, and its short name (the title's head, as the post's own series rail names it)
-paper_line = f'<p class="rs-paper-line" data-reveal style="--d:200ms"><span>{paper_when}</span><a class="link-arrow" href="{P["href"]}">{H.escape(P["head"])} {ARROW}</a></p>'
-# the block: a spread, as the collections under it are: the title at the left (its head at the display step, its
-# subtitle a step down, as a note's is), and at the right, under one rule, the sentence, the byline and the two actions
-paper_block = f'''<div class="grid rs-paper" id="paper">
-          <div class="col-6" data-reveal>
-            <p class="rs-paper-k">{paper_when}</p>
-            <h2 class="display-2 rs-paper-t"><span class="rs-paper-h">{disp(P["head"] + ":")}</span> <span class="rs-paper-s">{disp(P["sub"])}</span></h2>
-          </div>
-          <div class="col-6 rs-paper-side" data-reveal style="--d:80ms">
-            <p class="rs-paper-d">{inline(bind(P["line"]))}</p>
-            <p class="rs-paper-m">{P["by"] + NB + "· " if PAPER_BYLINE else ""}{P["what"]}</p>
-            <div class="rs-paper-act"><a class="btn" href="{P["href"]}">Read the abstract {ARROW}</a><a class="btn btn--ghost" href="{P["pdf"]}" download="{P["name"]}">Download the paper {DOWN}</a></div>
-          </div>
-        </div>'''
+# quality round (22 Dec 2026): the paper stood as one line in the hero and as a block under the ten notes. It is what the
+# page has to show first, so its cover stands in the first screen, under its own lamp: the title, the byline as the post
+# sets it, the date, its length, the post's own drawing, and the two ways in under it. The whole cover opens the abstract
+ART = re.search(r'<svg class="bp-art"[^>]*>(.*?)</svg>', read(os.path.join(str(DATA), "blog_2026", PAPER + ".html")), re.S)
+assert ART, f"blog_2026/{PAPER}.html: the post has no drawing to read"
+paper_cover = f'''<div class="rs-cover" id="paper" data-reveal style="--d:120ms">
+              <a class="rs-sheet" href="{P["href"]}" data-vt-src="paper-art">
+                <span class="rs-sheet-k"><span>The paper</span><time datetime="{P["iso"]}">{P["date"]}</time></span>
+                <h2 class="rs-sheet-t"><span class="rs-sheet-h">{disp(P["head"])}<span class="sr-only">:</span></span> <span class="rs-sheet-s">{disp(P["sub"])}</span></h2>
+                <svg class="rs-sheet-art" id="paper-art" viewBox="76 52 648 366" fill="none" focusable="false" aria-hidden="true">{ART.group(1)}</svg>
+                <span class="rs-sheet-m">{"<span>" + P["by"] + "</span>" if PAPER_BYLINE else ""}<span>{P["what"]}</span></span>
+              </a>
+              <div class="rs-cover-act"><a class="btn" href="{P["href"]}">Read the abstract {ARROW}</a><a class="btn btn--ghost" href="{P["pdf"]}" download="{P["name"]}">Download the paper {DOWN}</a></div>
+            </div>'''
+SESS = next(p for p in ordered if p["fig"] == "sessions")
 BOOK = library_svg()   # rooms (17 Dec 2026): the hero's book is no longer placed (the room took its place); kept for its checks
 # rooms: each note's drawing as paths, for the plate that carries it in the room (room-research.js draws them on its face)
-rr_stills = "".join(f'<svg data-fig="{p["fig"]}" data-w="{FORM[p["fig"]].w:g}" data-h="{FORM[p["fig"]].h:g}">{_paths(FORM[p["fig"]].marks())}</svg>' for p in ordered)
+rr_stills = "".join(f'<symbol id="still-{p["fig"]}" data-fig="{p["fig"]}" data-w="{FORM[p["fig"]].w:g}" data-h="{FORM[p["fig"]].h:g}" overflow="visible">{_paths(FORM[p["fig"]].marks())}</symbol>' for p in ordered)   # (and for a phone's rows, by reference)
 index_page = f'''<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -1062,24 +1059,29 @@ index_page = f'''<!DOCTYPE html>
     <div class="rr is-dark" data-rr data-rr-root="">
     <div class="rr-stage" aria-hidden="true">{rr_poster("")}<canvas class="rr-cv"></canvas></div>
     <div class="rr-ui"><div class="rr-foot"><span class="rr-sch">Schematic · Illustrative</span><button class="rr-motion" type="button" hidden>Pause motion</button></div></div>
-    <template id="rr-stills">{rr_stills}</template>
+    <svg id="rr-stills" class="rr-stills" width="0" height="0" aria-hidden="true" focusable="false">{rr_stills}</svg>
     <section class="page-hero page-hero--dark is-dark research-hero">
       <div class="container">
         <div class="grid">
-          <div class="col-7">
+          <div class="col-6 rs-first">
             <h1 class="display-1" data-reveal data-split>The thinking behind the swarm.</h1>
             <p class="lede mt-3" data-reveal style="--d:120ms">Ten notes on why high-stakes work should be run by thousands of narrow agents behind one deterministic boundary.</p>
-            {paper_line}
-            <p class="sr-only">The picture behind this page is a room: ten plates on brass stands, one for each note in the list below, in reading order. Schematic.</p>
+            <div class="row-links rs-ways" data-reveal style="--d:200ms"><a class="link-arrow rs-way-n" href="#notes">The ten notes {DOWNA}</a><a class="link-arrow" href="{SESS["file"]}">Results from ten live sessions: note {SESS["order"]:02d} {ARROW}</a></div>
+            <p class="sr-only">The picture behind this page is a room: ten boards on brass stands, one for each note in the list below, in reading order. Schematic.</p>
+          </div>
+          <div class="col-6 rs-cover-col">
+            {paper_cover}
           </div>
         </div>
       </div>
+      <div class="rr-foot rr-foot--hero"><span class="rr-sch">Schematic · Illustrative</span><button class="rr-motion" type="button" hidden>Pause motion</button></div>
     </section>
 
     <!-- v2x: the shelf. The ten notes, and beside them (pinned below them on phones) one plate that shows the figure of
          the note pointed at, focused or, on touch screens, read: research.js. Without JavaScript the plate is not drawn
          and the list takes the full width (research.css, @media (scripting: none)). Cut (1 Nov): no chapter heads; the
-         two research notes and the eight-part series read as one contents page, a wider gap between 02 and 03 -->
+         two research notes and the eight-part series read as one contents page, a wider gap between 02 and 03. The board
+         in the room opens the note it shows (a pointer's way in; the row is the keyboard's and the reader's) -->
     <div class="rs-shelf">
       <section class="section is-dark" id="notes" data-chapter="Research notes" data-chapter-short="Notes" data-n="01">
         <div class="container">
@@ -1108,6 +1110,7 @@ index_page = f'''<!DOCTYPE html>
           <figure class="rs-plate">
             <div class="rs-stage is-dark grain"><div class="figure-stage" id="research-figure" data-figure="{ordered[0]['fig']}">{fg(ordered[0]['fig'], note_still(ordered[0]['fig']))}<canvas></canvas>{"".join(labels_html(p['fig'], pad=True) for p in ordered)}</div></div>
             <figcaption class="rs-caption">{cap_html(ordered[0]['fig'], 'figcap rs-cap', title=True)}</figcaption>
+            <span class="rs-open"><span>Open note <b>{ordered[0]['order']:02d}</b></span> {ARROW}</span>
           </figure>
         </div>
       </div>
@@ -1116,7 +1119,6 @@ index_page = f'''<!DOCTYPE html>
 
     <section class="section is-paper-2" id="blog" data-chapter="The blog" data-n="03">
       <div class="container">
-        {paper_block}
         <div class="grid rs-blog">
           <h2 class="display-2 col-6" data-reveal data-split>{PH("Three collections,", "from market structure", "to AI agents.")}</h2>
           <div class="col-6 rs-blog-side">

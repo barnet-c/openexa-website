@@ -17,18 +17,22 @@
 
 /* what stays with the picture while it is on screen: what it is, and the control that stops it */
 .rr-ui { position: sticky; top: 0; z-index: 3; height: 100vh; height: 100svh; margin-bottom: -100vh; margin-bottom: -100svh; pointer-events: none; }
-.rr-foot { position: absolute; left: max(var(--gutter), env(safe-area-inset-left)); right: max(var(--gutter), env(safe-area-inset-right)); bottom: clamp(.75rem, 2.2vh, 1.25rem); display: flex; align-items: center; justify-content: flex-end; gap: 1.75rem; font: 400 var(--fs-label)/1 var(--mono); letter-spacing: .08em; transition: opacity .4s var(--ease-out); }
+.rr-foot { position: absolute; left: max(var(--gutter), env(safe-area-inset-left)); right: max(var(--gutter), env(safe-area-inset-right)); bottom: clamp(.75rem, 2.2vh, 1.25rem); display: flex; align-items: center; justify-content: space-between; gap: 1.75rem; font: 400 var(--fs-small)/1 var(--sans); color: rgba(245, 242, 236, .82); transition: opacity .4s var(--ease-out); }
 .rr-foot :is(.rr-sch, .rr-motion) { padding: .375rem .625rem; border: 0; border-radius: var(--r); background: rgba(4, 7, 6, .78); color: rgba(245, 242, 236, .82); }
-.rr-motion { margin-right: -.625rem; min-height: 2rem; font: inherit; letter-spacing: inherit; text-decoration: underline dotted; text-decoration-thickness: var(--hair); text-underline-offset: .3em; cursor: pointer; pointer-events: auto; }
+.rr-motion { margin-right: -.625rem; min-height: 2rem; font: inherit; text-decoration: underline; text-decoration-thickness: var(--hair); text-underline-offset: .25em; cursor: pointer; pointer-events: auto; }
 .rr-motion[hidden] { display: none; }
 .rr-foot :is(.rr-sch, .rr-motion) { white-space: nowrap; }
-@media (max-width: 400px) { .rr-foot { gap: .75rem; letter-spacing: .02em; } }
 @media (hover: hover) { .rr-motion:hover { color: var(--paper); } }
+.rr-foot--hero { display: none; }
+/* beside the list the board's own caption says what the picture is: the line stands once */
+.rr.is-plate:not(.at-top) .rr-ui .rr-sch { visibility: hidden; }
 .rr.is-out .rr-foot { opacity: 0; visibility: hidden; transition: opacity .4s var(--ease-out), visibility 0s .4s; }
 
 /* the first screen: the words at the left, the row of plates running away at the right */
-.rr .research-hero { position: relative; z-index: 1; display: flex; flex-direction: column; align-items: stretch; justify-content: center; min-height: 100vh; min-height: 100svh; padding-top: calc(var(--nav-h) + 2rem); padding-bottom: clamp(4rem, 11vh, 7rem); background: none; }
+.rr .research-hero { overflow-x: clip; position: relative; z-index: 1; display: flex; flex-direction: column; align-items: stretch; justify-content: center; min-height: 100vh; min-height: 100svh; padding-top: calc(var(--nav-h) + 2rem); padding-bottom: clamp(4rem, 11vh, 7rem); background: none; }
 .rr .research-hero .lede { max-width: 34ch; }
+.rr .research-hero::after { content: ""; position: absolute; z-index: -1; left: 0; right: 0; bottom: 0; height: 11rem; pointer-events: none; background: linear-gradient(0deg, rgba(4, 7, 6, .86), rgba(4, 7, 6, 0)); transition: opacity .35s var(--ease-out); }
+@media (min-width: 760px) { .rr.is-on:not(.at-top) .research-hero::after { opacity: 0; } }   /* the floor's reflections stay under the buttons and the picture's line */
 
 /* the list, in the room. Until the room draws (and where it never does) the list stands on the room's ink, the
    poster a trace behind it; once it draws, the room itself stands back where the words are (its own scrim) */
@@ -47,7 +51,11 @@
   .rr.is-plate .rs-plate { position: absolute; left: 0; top: 0; width: var(--rr-pw, 440px); height: calc(var(--rr-pw, 440px) * 5 / 6 + 76px); transform-origin: 0 0; opacity: 0; visibility: hidden; will-change: transform, opacity; }
   .rr.is-plate .rs-stage { background: none; border-radius: 0; }
   .rr.is-plate .rs-stage.grain::after { content: none; }
-  .rr.is-plate .rs-caption { height: 76px; padding-top: .75rem; overflow: hidden; }
+  .rr.is-plate .rs-caption { height: 76px; padding-top: .75rem; padding-right: 9.5rem; overflow: hidden; }
+  /* the board opens the note it shows: all of it is the target, the words at its foot say so */
+  .rr.is-plate .rs-open { cursor: pointer; position: absolute; right: 0; bottom: 1.25rem; display: inline-flex; align-items: center; gap: .5rem; min-height: 2.25rem; padding: 0 .75rem; border-radius: var(--r); background: var(--paper); color: var(--ink); font: 500 var(--fs-small)/1 var(--sans); text-decoration: none; }
+  .rr.is-plate .rs-open b { font: 500 var(--fs-small)/1 var(--mono); } .rr.is-plate .rs-open .arr { width: .875rem; height: .875rem; }
+  .rr.is-plate .rs-open::before { content: ""; position: absolute; right: -1rem; bottom: -2rem; width: calc(var(--rr-pw, 440px) + 2rem); height: calc(var(--rr-pw, 440px) * 5 / 6 + 76px + 9rem); }
   /* the last note is read with its plate whole: the room runs on under the list for half a screen, and over that
      half the camera leaves the plate for the far end and the door while the next section rises */
   .rr.is-on.is-plate .rs-shelf > #series { padding-bottom: 54vh; padding-bottom: 54svh; }
@@ -56,30 +64,28 @@
 /* tablets and phones: the room is a walk beside the row, well back behind the words; the figure keeps its place
    (research.css: beside the list on tablets, the strip at the foot of a phone) */
 @media (max-width: 759.98px) {
-  .rr .research-hero { padding-bottom: clamp(3.5rem, 9vh, 5rem); }
-  /* the strip takes the foot of the screen while the list is read: the picture's line stands under the bar */
-  .rr-foot { bottom: auto; top: var(--nav-h); left: 0; right: 0; justify-content: space-between; padding: .25rem max(var(--gutter), env(safe-area-inset-left)) .25rem; background: var(--ink); box-shadow: 0 var(--hair) 0 rgba(245, 242, 236, .14); transition: none; }
-  .rr.at-top .rr-foot { background: none; box-shadow: none; }
-  .rr-foot :is(.rr-sch, .rr-motion) { padding-inline: 0; margin: 0; background: none; }
+  /* the room belongs to the first screen; the list is read on plain ink, and nothing is pinned over it */
+  .rr-ui { display: none; }
+  .rr-foot--hero { display: flex; justify-content: space-between; left: max(var(--gutter), env(safe-area-inset-left)); right: max(var(--gutter), env(safe-area-inset-right)); }
+  .rr-foot--hero :is(.rr-sch, .rr-motion) { padding-inline: 0; margin: 0; background: none; }
+  .rr .rs-shelf { background: var(--ink); } .rr .rs-shelf::before { content: none; }
+  .rr .rs-shelf > #notes { padding-top: 3rem; } .rr .rs-shelf > #series { padding-bottom: 3.5rem; }
 }
 /* phones and upright tablets lead with their words, as every page does (the Home's own phone screen): the h1 under the
    bar and the picture's line, the hall standing below the words (room-research.js heroP; the room's scrim at the top) */
 @media (max-width: 960px) {
-  .rr .research-hero { justify-content: flex-start; padding-top: calc(var(--nav-h) + 3.25rem); padding-bottom: clamp(3.5rem, 9vh, 5rem); }
-  /* the words keep their own ink, sized to them, on the poster and on the room alike (at 320 the lede reaches the lamps) */
-  .rr .research-hero > .container::before { content: ""; position: absolute; z-index: -1; left: 0; right: 0; top: calc(-1 * (var(--nav-h) + 3.25rem)); bottom: -4.5rem; pointer-events: none; background: linear-gradient(to bottom, rgba(14, 21, 18, .9), rgba(14, 21, 18, .82) calc(100% - 4.5rem), rgba(14, 21, 18, 0)); }
+  .rr .research-hero { justify-content: flex-start; padding-top: calc(var(--nav-h) + 2rem); padding-bottom: 4.5rem; }
+  /* the words keep their own dark, sized to them: no lamp shines through a line */
+  .rs-first { position: relative; }
+  .rs-first::before { content: ""; position: absolute; z-index: -1; inset: calc(-1 * var(--nav-h) - 2rem) -50vw -2rem; pointer-events: none; background: linear-gradient(0deg, rgba(5, 8, 7, 0), rgba(5, 8, 7, .95) 3.5rem); }
 }
 @media (max-height: 520px) { .rr .research-hero { min-height: 0; padding-top: calc(var(--nav-h) + 3rem); } }
-/* a short, wide window (a phone on its side): the paper's line reaches the height of the picture's line and its control
-   at the right, so it keeps clear of them (23rem) and breaks into its two parts where it would run under them */
-@media (min-width: 760px) and (max-height: 520px) { .rr .rs-paper-line { max-width: calc(100vw - 2 * var(--gutter) - 23rem); margin-top: 1rem; row-gap: .25rem; } }
-
 /* the hand-over: the room settles into ink at its foot, and the next section rises on a brass rule with its own
    chapter's name hanging from it as a tab (the page's data-n and data-chapter), as the Home's last station hands over */
 .rr::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; z-index: 0; height: min(10rem, 16vh); pointer-events: none; background: linear-gradient(to bottom, rgba(14, 21, 18, 0), rgba(14, 21, 18, .78)); }
 .rr + #blog { position: relative; }
 .rr + #blog::before { content: ""; position: absolute; left: 0; right: 0; top: 0; z-index: 1; height: 2px; background: linear-gradient(90deg, rgba(196, 154, 86, .2), rgba(214, 172, 100, .9) 30%, rgba(214, 172, 100, .9) 70%, rgba(196, 154, 86, .2)); }
-.rr + #blog::after { content: attr(data-n) "  ·  " attr(data-chapter); content: attr(data-n) "  ·  " attr(data-chapter) / ""; position: absolute; top: 2px; left: max(calc((100% - var(--max)) / 2 + var(--gutter)), var(--gutter), env(safe-area-inset-left)); z-index: 2; padding: .5rem .75rem; white-space: pre; border-radius: 0 0 var(--r) var(--r); background: var(--ink); color: rgba(245, 242, 236, .88); font: 400 var(--fs-label)/1 var(--mono); letter-spacing: .08em; }
+.rr + #blog::after { content: attr(data-chapter); content: attr(data-chapter) / ""; position: absolute; top: 2px; left: max(calc((100% - var(--max)) / 2 + var(--gutter)), var(--gutter), env(safe-area-inset-left)); z-index: 2; padding: .5rem .75rem; white-space: pre; border-radius: 0 0 var(--r) var(--r); background: var(--ink); color: rgba(245, 242, 236, .88); font: 400 var(--fs-small)/1 var(--sans); }
 @media (forced-colors: active) { .rr + #blog::before { background: CanvasText; } .rr + #blog::after { background: Canvas; color: CanvasText; border: var(--hair) solid CanvasText; } }
 @media print { .rr::after, .rr + #blog::before, .rr + #blog::after { display: none; } }
 
@@ -92,46 +98,39 @@
 }
 @media print { .rr-stage, .rr-ui, .rr .rs-shelf::before, .rr .research-hero > .container::before { display: none; } .rr { background: none; color: inherit; } .rr .research-hero { min-height: 0; } }
 
-/* ---------- a note, a post, the blog index: a still of the same room at the head ----------
-   .rr-art is the picture's layer in the hero (under the words and under the page's own figure); room-research-load.js
-   gives it a little air where WebGL runs (.rr-air: dust in the lamp's light, a slow breath of the light). The page's
-   figure keeps its place and its script: on a note and a post it stands on the still's bare plate. */
-.rr-art { position: absolute; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; }
-.rr-art img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 78% 50%; }
-.rr-air { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; transition: opacity 1.2s var(--ease-out); }
-.rr-art.is-on .rr-air { opacity: 1; }
-/* where the words stand the room stands back, and under the page's bar. A note's title may run to half the screen
-   ("on Real Markets Taught Us"), past the plate's left edge: the scrim reaches there, so no word stands on lit brass */
-.rr-art::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, rgba(14, 21, 18, .95) 0, rgba(14, 21, 18, .92) 49%, rgba(14, 21, 18, 0) 62%), linear-gradient(to bottom, rgba(14, 21, 18, .82) 0, rgba(14, 21, 18, 0) calc(var(--nav-h) + 2.5rem)); }
-/* a post's title column is wider than a note's, and a long title makes the hero tall and the plate large: the scrim
-   reaches as far as the title can, so no word of it stands on lit brass */
-@media (min-width: 960.02px) { .blog-post .rr-art:not(.rr-art--door)::after { background: linear-gradient(90deg, rgba(14, 21, 18, .95) 0, rgba(14, 21, 18, .92) 46%, rgba(14, 21, 18, 0) 61%), linear-gradient(to bottom, rgba(14, 21, 18, .82) 0, rgba(14, 21, 18, 0) calc(var(--nav-h) + 2.5rem)); } }
-.rr-art--door::after { background: linear-gradient(90deg, rgba(14, 21, 18, .95) 0, rgba(14, 21, 18, .88) 32%, rgba(14, 21, 18, 0) 60%), linear-gradient(to bottom, rgba(14, 21, 18, .82) 0, rgba(14, 21, 18, 0) calc(var(--nav-h) + 2.5rem)); }
-.rr-art--door img { object-position: 60% 50%; }
-/* a note's figure keeps to the plate's face. The still is two to one and covers the hero, so its height (--ih) is the
-   larger of the hero's and half the screen's width; the face stands from 18% to 94% of it (room_research_stills.py) */
+/* ---------- a sheet: a paper or a post, standing in the room (Research's first screen, the blog's) ---------- */
+.rs-sheet { position: relative; display: grid; grid-template-rows: auto auto minmax(0, 1fr) auto; aspect-ratio: 17 / 21.2; padding: 1.5rem 1.625rem 1.375rem; color: var(--ink); text-decoration: none; border-radius: .0625rem;
+  background: radial-gradient(110% 62% at 50% -4%, #FFFDF7, rgba(255, 253, 247, 0) 70%), linear-gradient(180deg, #F8F3E8, #E6DECD); transform: rotateY(-7deg) rotateX(1.5deg); transform-origin: 50% 100%; transition: transform .6s var(--ease-out);
+  box-shadow: 1px 0 0 #C9BFAA, 3px 1px 0 #EFE8DA, 4px 1px 0 #BDB29C, 6px 2px 0 #E6DECE, 7px 2px 0 #AFA48D, 9px 3px 0 #DCD3C1, 10px 3px 0 #9A8F79, 1.75rem 2.5rem 3rem -.5rem rgba(0, 0, 0, .75); }
+.rs-sheet-k { display: flex; justify-content: space-between; gap: 1rem; padding-bottom: .75rem; border-bottom: var(--hair) solid rgba(14, 21, 18, .36); font: 500 var(--fs-small)/1.4 var(--sans); color: rgba(14, 21, 18, .82); }
+.rs-sheet-art { width: 100%; height: 100%; min-height: 0; padding-block: .75rem; color: var(--ink); overflow: visible; }
+.rs-sheet-art :is(.po, .pa) { stroke: currentColor; stroke-width: 1.6; } .rs-sheet-art .po { fill: #F4EEE1; }
+.rs-sheet-art .pr { stroke: currentColor; stroke-width: 2; } .rs-sheet-art .pd { stroke: currentColor; stroke-width: 1.8; stroke-dasharray: 2 6; opacity: .7; } .rs-sheet-art .pc { stroke: currentColor; stroke-width: 1.2; opacity: .55; }
+.rs-sheet-art .pk { fill: currentColor; } .rs-sheet-art .pg { stroke: var(--signal); stroke-width: 4; } .rs-sheet-art .pq { fill: var(--signal); }
+.rs-sheet-art .pt { fill: currentColor; font: 500 21px/1 var(--sans); }
+.rs-sheet-t { margin: 0; padding-top: 1.125rem; font: 400 1rem/1 var(--serif); letter-spacing: var(--track-display); }
+.rs-sheet-h { display: block; font-size: clamp(2rem, 11.2cqw, 3rem); line-height: .98; text-wrap: balance; }
+.rs-sheet-s { display: block; margin-top: .75rem; font-size: var(--fs-body); line-height: 1.18; letter-spacing: var(--track-heading); color: rgba(14, 21, 18, .8); text-wrap: balance; }
+.rs-sheet-m { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .125rem 1rem; padding-top: .75rem; border-top: var(--hair) solid rgba(14, 21, 18, .36); font: 500 var(--fs-small)/1.4 var(--sans); color: rgba(14, 21, 18, .86); }
+.rs-sheet:focus-visible { outline: calc(2 * var(--hair)) solid var(--signal-bright); outline-offset: .5rem; }
+@media (hover: hover) { .rs-sheet:hover { transform: rotateY(-3deg) rotateX(.5deg) translateY(-.375rem); } .rs-sheet:hover .rs-sheet-h { color: var(--signal-ink); } }
+
+/* ---------- a note, a post, the blog index: a still of the same hall at the head ----------
+   .rr-art is the picture's layer in the hero: the hall without its boards, held well back. Nothing frames the page's own
+   figure; it stands in its own light (.article-hero .figure-stage, .post-plate) */
+.rr-art { position: absolute; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; background: #050807; }
+.rr-art img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 0 40%; }
+.rr-art::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(5, 8, 7, .8) 0, rgba(5, 8, 7, 0) calc(var(--nav-h) + 3rem)), linear-gradient(0deg, rgba(5, 8, 7, .9), rgba(5, 8, 7, 0) 9rem), linear-gradient(90deg, rgba(5, 8, 7, .66), rgba(5, 8, 7, .6) 44%, rgba(5, 8, 7, .84) 60%); }
+:is(.article-hero, .blog-hero) { background: #050807; } :is(.article-hero, .blog-hero) > :not(.rr-art) { position: relative; z-index: 1; }
+/* the figure's own light: a warm bar over it, and what it throws on the wall */
 @media (min-width: 961px) {
-  .article-hero > .rr-art ~ .figure-stage { --ih: max(100%, 50vw); top: max(calc(var(--nav-h) + .75rem), calc((100% - var(--ih)) / 2 + var(--ih) * .205)); bottom: calc((100% - var(--ih)) / 2 + var(--ih) * .085); }
+  .article-hero > .figure-stage::before, .post-plate::before { content: ""; position: absolute; z-index: -1; inset: -14% -16%; pointer-events: none; background: radial-gradient(50% 50% at 50% 50%, rgba(255, 206, 128, .13), rgba(255, 190, 110, .04) 62%, rgba(255, 190, 110, 0)); }
+  .article-hero > .figure-stage { position: absolute; z-index: 1; }
 }
-/* the still's line and its control, at the hero's foot (the right, clear of the title and the figure's own caption) */
-.rr-foot--art { z-index: 2; left: auto; }
-
-/* the blog index: the room's far end in place of the book; the words keep the hero's foot */
-.blog-page .blog-hero--room { position: relative; overflow: hidden; display: flex; flex-direction: column; justify-content: flex-end; min-height: min(78vh, 46rem); min-height: min(78svh, 46rem); }
-.blog-hero--room .blog-hero-grid { position: relative; z-index: 1; width: 100%; }
-
-@media (max-width: 960px) {
-  /* the figure follows the title at the hero's foot: the plate stands there, the room above it behind the title */
-  .rr-art:not(.rr-art--door) img { inset: auto 0 0 0; height: auto; object-fit: fill; }
-  /* (the note's second line and its byline reach down to the plate's lit top frame at 390: the scrim holds through it) */
-  .rr-art:not(.rr-art--door)::after { background: linear-gradient(to bottom, rgba(14, 21, 18, .95) 0, rgba(14, 21, 18, .9) 40%, rgba(14, 21, 18, .62) 52%, rgba(14, 21, 18, 0) 66%); }
-  .rr-art--door::after { background: linear-gradient(to top, rgba(14, 21, 18, .94) 0, rgba(14, 21, 18, .8) 34%, rgba(14, 21, 18, 0) 66%), linear-gradient(to bottom, rgba(14, 21, 18, .82) 0, rgba(14, 21, 18, 0) calc(var(--nav-h) + 2.5rem)); }
-  .rr-art--door img { object-position: 50% 30%; }
-  .rr-foot--art { left: max(var(--gutter), env(safe-area-inset-left)); right: max(var(--gutter), env(safe-area-inset-right)); bottom: auto; top: calc(var(--nav-h) + .25rem); justify-content: space-between; padding: 0; background: none; box-shadow: none; }
-  .rr-foot--art :is(.rr-sch, .rr-motion) { padding-inline: 0; margin: 0; background: none; }
-  /* a post's breadcrumb starts a line below the still's line (4 px apart before: the two read as one block) */
-  .rr-foot--art ~ .post-hero .post-crumb { margin-top: 1.75rem; }
-  .blog-page .blog-hero--room { min-height: min(74vh, 40rem); min-height: min(74svh, 40rem); }
-}
-@media (forced-colors: active) { .rr-art::after { background: none; } }
-@media print { .rr-art, .rr-foot--art { display: none; } .blog-page .blog-hero--room { min-height: 0; } }
+@media (max-width: 960px) { .rr-art img { object-position: 0 0; } .rr-art::after { background: linear-gradient(180deg, rgba(5, 8, 7, .86), rgba(5, 8, 7, .74) 60%, rgba(5, 8, 7, .92)); } }
+.post-plate { position: relative; }
+:is(.post-crumb, .note-crumb) { display: flex; flex-wrap: wrap; gap: .25rem .625rem; margin: 0; font: 400 var(--fs-small)/1.5 var(--sans); color: var(--fg-2); }
+:is(.post-crumb, .note-crumb) a { color: var(--fg); border-bottom: var(--hair) solid var(--line-strong); } :is(.post-crumb, .note-crumb) i { font-style: normal; opacity: .6; }
+@media (hover: hover) { :is(.post-crumb, .note-crumb) a:hover { border-color: currentColor; } }
+@media (forced-colors: active) { .rr-art { display: none; } }
+@media print { .rr-art { display: none; } }

@@ -1,36 +1,33 @@
-"""The evidence room of the Proof page (site/evidence.html): geometry and baked light.
+"""The evidence wall of the Proof page (site/evidence.html): geometry and baked light.
 
-A room of the Execution Council's building: the hall's own brass wall (fins, frieze, warm washers) behind one long brass
-table under a row of pendant lamps. On the table, left to right: ten plates, one per session of Lifecycle 01; three
-feet for the three records of each session; a tray for the cost blocks. What stands on them (the session stacks, the
-record leaves, the cost blocks) is drawn live by site/assets/js/room-proof.js; here they only cast their light and
-shadow into the bake.
+The hall's brass wall (the Home's: fins, frieze, washers), in two bays that site/assets/js/room-proof.js repeats:
 
-Two steps. Under Blender it builds the room, lights it and bakes with Cycles:
+  slot    a bay of the record: a tall opening cased in brass, where the light of one session stands. A brass rail crosses
+          it at the floor of the record (10 bps); the page draws the light itself, by the record.
+  plain   the same bay with its panel whole: the wall behind the three documents and the cost index.
+
+Two steps. Under Blender it builds both, lights them between their neighbours and bakes three lights apart, each with a
+white surface, so the page can set them one by one:
 
     "C:/Program Files/Blender Foundation/Blender 5.2/blender.exe" -b -P tools/blender/room_proof.py -- <out abs> <work abs> [res] [samples]
 
-    <out>/wall.bin, table.bin   non-indexed triangles, y-up (Float32: count, then x y z u v material each)
-    <work>/wall.npy, table.npy, floor.npy   the float bakes (diffuse direct + indirect x colour; the floor without colour)
-    <work>/room_proof.blend
+    <out>/bays.bin        both bays, y-up, x across the bay from its middle (Float32: vertices of slot, of plain, then x y z u v material each)
+    <work>/<bay>-<light>.npy
 
-Under plain Python it develops the float bakes into the 8-bit maps the page loads:
+Under plain Python it packs the lights into the one picture the page loads (left half slot, right half plain):
 
     python -X utf8 tools/blender/room_proof.py --tone <work abs> <out abs>
 
-    <out>/room-wall.webp, room-table.webp (1024 each, blurred a little against the bake's grain), room-floor.webp (512, blurred)
+    <out>/room-bays.webp   red: the washers under the frieze; green: the openings' own light; blue: a trough of light along the wall's foot
 
-Materials: 0 brass, 1 deep brass, 2 dark metal, 3 ink. World units 1 = 1 m, floor at 0; the table runs along x, its
-front looks to -y here (+z in three.js). The constants are repeated in room-proof.js.
+Materials: 0 brass, 1 deep brass. World units 1 = 1 m; the floor is y = 0, where the record's scale starts. The constants are repeated in room-proof.js.
 """
 import sys, os, math, struct
 
-WALL_Y, WX0, WX1, H, FZ0 = 2.6, -18.0, 32.0, 6.2, 4.9      # the wall's face, its ends, its height, where the frieze starts
-TX0, TX1, TD, TOP = -5.0, 21.0, 0.8, 0.92                  # the table: its ends, half depth, the height of its top
-NS, SX0, SSTEP = 10, -2.79, 0.62                           # sessions: how many, the first one's x, the step
-DOCS = (7.0, 8.3, 9.6)                                     # the three records
-TRAY = (12.7, 19.3)                                        # the cost blocks
-LAMP0, LAMPSTEP, NLAMP, LAMPZ = -4.35, 1.3, 20, 3.0        # the pendant lamps over the table
+P, SW, DEPTH = 1.5, 0.27, 0.42                  # a bay's width, half the opening, how deep it stands
+LINE, STOP, FR0, FR1 = 3.4, 6.3, 6.62, 7.5      # the floor of the record (10 bps), the opening's top, the frieze
+FIN, FINZ = 0.07, 0.2                           # half a fin, how far it stands out
+LIGHTS = ('wash', 'open', 'trough')
 
 if '--tone' in sys.argv:
     import subprocess
@@ -38,26 +35,16 @@ if '--tone' in sys.argv:
     from PIL import Image
     i = sys.argv.index('--tone'); work, out = sys.argv[i + 1], sys.argv[i + 2]
     srgb = lambda v: np.where(v <= 0.0031308, v * 12.92, 1.055 * np.power(np.clip(v, 0, 1), 1 / 2.4) - 0.055)
-
-    def develop(name, ref, to, blur=0, w=None, q=82):
-        px = np.load(os.path.join(work, name + '.npy')).astype(np.float32)[::-1]     # Blender's rows run bottom-up
-        v = px / ref
-        v = v / np.maximum(v.max(axis=2, keepdims=True), 1.0)                        # clip, hue kept
-        png = os.path.join(work, to + '.png'); Image.fromarray((srgb(v) * 255 + 0.5).astype(np.uint8), 'RGB').save(png)
-        vf = (['gblur=sigma=%g' % blur] if blur else []) + (['scale=%d:-1:flags=lanczos' % w] if w else [])
-        subprocess.check_call(['ffmpeg', '-loglevel', 'error', '-y', '-i', png] + (['-vf', ','.join(vf)] if vf else []) + ['-quality', str(q), os.path.join(out, to + '.webp')])
-        print(to, 'ref %.5f' % ref, os.path.getsize(os.path.join(out, to + '.webp')), 'bytes')
-
-    def warm_ref(name, pct):
-        lm = np.load(os.path.join(work, name + '.npy')).astype(np.float32)
-        wm = lm[(lm[:, :, 0] > lm[:, :, 1] * 1.15) & (lm.max(axis=2) > 1e-4)]         # brass only: the stacks' green cannot set the exposure
-        return float(np.percentile(wm.max(axis=1), pct))
-
-    rw, rt = warm_ref('wall', 99.2), warm_ref('table', 99.5)
-    develop('wall', rw, 'room-wall', blur=1.8); develop('table', rt, 'room-table', blur=0.8)
-    fl = np.load(os.path.join(work, 'floor.npy')).astype(np.float32)
-    rf = float(np.percentile(fl.max(axis=2), 99.0)); develop('floor', rf, 'room-floor', blur=2.0)
-    print('REFS wall %.5f table %.5f floor %.5f  (room-proof.js: wall gain = wall/table = %.4f)' % (rw, rt, rf, rw / rt))
+    halves, refs = [], {}
+    lum = {(b, l): np.load(os.path.join(work, '%s-%s.npy' % (b, l))).astype(np.float32).max(axis=2)[::-1] for b in ('slot', 'plain') for l in LIGHTS if os.path.exists(os.path.join(work, '%s-%s.npy' % (b, l)))}
+    for l in LIGHTS:
+        v = np.concatenate([m[m > 1e-4].ravel() for (b, k), m in lum.items() if k == l]); refs[l] = float(np.percentile(v, 99.3))
+    for b in ('slot', 'plain'):
+        n = lum[(b, 'wash')].shape[0]
+        halves.append(np.stack([srgb(np.clip(lum.get((b, l), np.zeros((n, n), np.float32)) / refs[l], 0, 1)) for l in LIGHTS], axis=2))
+    png = os.path.join(work, 'room-bays.png'); Image.fromarray((np.concatenate(halves, axis=1) * 255 + 0.5).astype(np.uint8), 'RGB').save(png)
+    subprocess.check_call(['ffmpeg', '-loglevel', 'error', '-y', '-i', png, '-vf', 'gblur=sigma=0.8', '-quality', '84', os.path.join(out, 'room-bays.webp')])
+    print('REFS', refs, os.path.getsize(os.path.join(out, 'room-bays.webp')), 'bytes')
     sys.exit(0)
 
 import bpy, bmesh
@@ -66,8 +53,8 @@ import numpy as np
 
 argv = sys.argv[sys.argv.index('--') + 1:]
 OUT, WORK = argv[0], argv[1]
-RES = int(argv[2]) if len(argv) > 2 else 1024
-SPP = int(argv[3]) if len(argv) > 3 else 80
+RES = int(argv[2]) if len(argv) > 2 else 768
+SPP = int(argv[3]) if len(argv) > 3 else 96
 os.makedirs(OUT, exist_ok=True); os.makedirs(WORK, exist_ok=True)
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -77,7 +64,7 @@ scene.cycles.device = 'CPU'
 scene.cycles.samples = SPP
 try: scene.cycles.use_denoising = True
 except Exception: pass
-scene.cycles.max_bounces = 4
+scene.cycles.max_bounces = 5
 world = bpy.data.worlds.new('w'); scene.world = world
 world.use_nodes = True
 world.node_tree.nodes['Background'].inputs[0].default_value = (0, 0, 0, 1)
@@ -88,136 +75,108 @@ def mat(name, rgb, rough=0.6):
     b.inputs['Base Color'].default_value = (*rgb, 1); b.inputs['Roughness'].default_value = rough
     return m
 
-def emit(name, rgb, k):
+def emit(name, k):
     m = bpy.data.materials.new(name); m.use_nodes = True
     nt = m.node_tree; nt.nodes.clear()
     e = nt.nodes.new('ShaderNodeEmission'); o = nt.nodes.new('ShaderNodeOutputMaterial')
-    e.inputs[0].default_value = (*rgb, 1); e.inputs[1].default_value = k
-    nt.links.new(e.outputs[0], o.inputs[0]); return m
+    e.inputs[1].default_value = k; nt.links.new(e.outputs[0], o.inputs[0]); return m
 
-# the hall's own colours (tools/blender/hall.py, works.py); dark metal is baked lighter than it is and taken down on the page
-MATS = [mat('brass', (0.80, 0.55, 0.20)), mat('brass-deep', (0.62, 0.41, 0.14)), mat('dark', (0.30, 0.32, 0.30), 0.5), mat('ink', (0.05, 0.06, 0.055))]
-BRASS, BRASS2, DARK, INK = range(4)
-GREEN = emit('green', (0.31, 0.80, 0.58), 1.6)
-GROUND = mat('ground', (0.05, 0.055, 0.05), 0.4)
+MATS = [mat('brass', (0.6, 0.6, 0.6)), mat('brass-deep', (0.45, 0.45, 0.45))]
+BRASS, DEEP = range(2)
+GROUND = mat('ground', (0.08, 0.08, 0.08), 0.4)      # in the bake for its bounce; the page draws its own floor
 
-def box(name, x0, x1, y0, y1, z0, z1, m, drop='z-'):
-    """A box; `drop` lists the faces nobody sees (x- x+ y- y+ z- z+)."""
-    bm = bmesh.new(); bmesh.ops.create_cube(bm, size=1.0)
-    for v in bm.verts:
-        v.co.x = x0 + (v.co.x + 0.5) * (x1 - x0); v.co.y = y0 + (v.co.y + 0.5) * (y1 - y0); v.co.z = z0 + (v.co.z + 0.5) * (z1 - z0)
-    bm.normal_update()
-    gone = []
-    for f in bm.faces:
-        n = f.normal
-        tag = ('x' if abs(n.x) > 0.5 else 'y' if abs(n.y) > 0.5 else 'z') + ('+' if (n.x + n.y + n.z) > 0 else '-')
-        if tag in drop.split(): gone.append(f)
-    if gone: bmesh.ops.delete(bm, geom=gone, context='FACES')
-    me = bpy.data.meshes.new(name); bm.to_mesh(me); bm.free()
-    ob = bpy.data.objects.new(name, me); scene.collection.objects.link(ob)
-    me.materials.append(MATS[m] if isinstance(m, int) else m)
-    return ob
+def quad(parts, pts, m):
+    """Four corners in the page's axes (x across, y up, z to the reader), counter-clockwise from the side it is seen from."""
+    parts.append((pts, m))
 
-def spot(loc, aim, watts, size_deg, blend=1.0, rgb=(1.0, 0.86, 0.67), soft=0.12):
-    d = bpy.data.lights.new('s', 'SPOT'); d.energy = watts; d.spot_size = math.radians(size_deg); d.spot_blend = blend
-    d.color = rgb; d.shadow_soft_size = soft
-    o = bpy.data.objects.new('s', d); scene.collection.objects.link(o); o.location = loc
-    v = mathutils.Vector((aim[0] - loc[0], aim[1] - loc[1], aim[2] - loc[2]))
-    o.rotation_euler = v.to_track_quat('-Z', 'Y').to_euler(); return o
+def box(parts, x0, x1, y0, y1, z0, z1, m, faces):
+    F = {'f': [(x0, y0, z1), (x1, y0, z1), (x1, y1, z1), (x0, y1, z1)], 'l': [(x0, y0, z0), (x0, y0, z1), (x0, y1, z1), (x0, y1, z0)],
+         'r': [(x1, y0, z1), (x1, y0, z0), (x1, y1, z0), (x1, y1, z1)], 't': [(x0, y1, z1), (x1, y1, z1), (x1, y1, z0), (x0, y1, z0)],
+         'b': [(x0, y0, z0), (x1, y0, z0), (x1, y0, z1), (x0, y0, z1)]}
+    for f in faces: quad(parts, F[f], m)
 
-def join(parts, name):
-    for o in bpy.data.objects: o.select_set(False)
-    for o in parts: o.select_set(True)
-    bpy.context.view_layer.objects.active = parts[0]
-    bpy.ops.object.join()
-    ob = bpy.context.view_layer.objects.active; ob.name = name
-    return ob
+def bay(slot):
+    """One bay, its middle at x = 0. The faces nobody sees are left out."""
+    p, h = [], P / 2
+    for sd in (-1, 1):                                                   # half a fin at each side, two steps deep
+        a, b = sorted((sd * h, sd * (h - FIN))); box(p, a, b, 0, FR0, 0, FINZ, DEEP, 'f' + ('r' if sd < 0 else 'l'))
+        a, b = sorted((sd * (h - FIN), sd * (h - 2 * FIN))); box(p, a, b, 0, FR0, 0, FINZ * 0.45, BRASS, 'f' + ('r' if sd < 0 else 'l'))
+    w = h - 2 * FIN
+    if slot:
+        c = SW + 0.05
+        for sd in (-1, 1):
+            a, b = sorted((sd * w, sd * c)); quad(p, [(a, 0, 0), (b, 0, 0), (b, STOP + 0.05, 0), (a, STOP + 0.05, 0)], BRASS)                       # the panel beside the opening
+            a, b = sorted((sd * c, sd * SW)); box(p, a, b, 0, STOP, 0, 0.07, DEEP, 'flr')                                                           # its casing
+            x = sd * SW; r = [(x, 0, 0.07), (x, 0, -DEPTH), (x, STOP, -DEPTH), (x, STOP, 0.07)]; quad(p, r if sd < 0 else r[::-1], BRASS)               # its cheek
+        box(p, -c, c, STOP, STOP + 0.05, 0, 0.07, DEEP, 'fb')
+        quad(p, [(-w, STOP + 0.05, 0), (w, STOP + 0.05, 0), (w, FR0, 0), (-w, FR0, 0)], BRASS)
+        quad(p, [(-SW, STOP, -DEPTH), (SW, STOP, -DEPTH), (SW, STOP, 0.07), (-SW, STOP, 0.07)], BRASS)
+        box(p, -h, h, LINE, LINE + 0.07, 0.07, 0.27, DEEP, 'ftb')                                                                               # the rail: its foot is the floor of the record
+    else:
+        for k in range(4): a, b = FR0 * k / 4, FR0 * (k + 1) / 4; quad(p, [(-w, a, 0), (w, a, 0), (w, b, 0), (-w, b, 0)], BRASS)
+    box(p, -h, h, FR0, FR1, 0, 0.42, BRASS, 'ftb')                                                                                              # the frieze
+    return p
 
-def unwrap(ob, margin):
+def make(parts, name, dx=0.0):
+    me = bpy.data.meshes.new(name); vs, fs = [], []
+    for pts, m in parts: fs.append(tuple(range(len(vs), len(vs) + 4))); vs += [(x + dx, -z, y) for x, y, z in pts]
+    me.from_pydata(vs, [], fs)
+    for m in MATS: me.materials.append(m)
+    for f, (pts, m) in zip(me.polygons, parts): f.material_index = m
+    me.update(); ob = bpy.data.objects.new(name, me); scene.collection.objects.link(ob); return ob
+
+def spot(loc, aim, watts, deg, blend=0.9, soft=0.06):
+    d = bpy.data.lights.new('s', 'SPOT'); d.energy = watts; d.spot_size = math.radians(deg); d.spot_blend = blend; d.shadow_soft_size = soft
+    o = bpy.data.objects.new('s', d); scene.collection.objects.link(o); o.location = (loc[0], -loc[2], loc[1])
+    v = mathutils.Vector((aim[0] - loc[0], -(aim[2] - loc[2]), aim[1] - loc[1])); o.rotation_euler = v.to_track_quat('-Z', 'Y').to_euler(); return o
+
+def area(loc, aim, sx, sy, watts):
+    d = bpy.data.lights.new('a', 'AREA'); d.shape = 'RECTANGLE'; d.size = sx; d.size_y = sy; d.energy = watts
+    o = bpy.data.objects.new('a', d); scene.collection.objects.link(o); o.location = (loc[0], -loc[2], loc[1])
+    v = mathutils.Vector((aim[0] - loc[0], -(aim[2] - loc[2]), aim[1] - loc[1])); o.rotation_euler = v.to_track_quat('-Z', 'Y').to_euler(); return o
+
+def unwrap(ob):
     for o in bpy.data.objects: o.select_set(False)
     ob.select_set(True); bpy.context.view_layer.objects.active = ob
     bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT')
-    bpy.ops.uv.smart_project(angle_limit=math.radians(66), island_margin=margin)
-    bpy.ops.object.mode_set(mode='OBJECT')
+    bpy.ops.uv.smart_project(angle_limit=math.radians(66), island_margin=0.006); bpy.ops.object.mode_set(mode='OBJECT')
 
-def bake(ob, name, res, passes, margin=8):
-    img = bpy.data.images.new(name, res, res, alpha=False, float_buffer=True)
+def bake(ob, name):
+    img = bpy.data.images.new(name, RES, RES, alpha=False, float_buffer=True)
     for m in ob.data.materials:
         n = m.node_tree.nodes.new('ShaderNodeTexImage'); n.image = img; m.node_tree.nodes.active = n
     for o in bpy.data.objects: o.select_set(False)
     ob.select_set(True); bpy.context.view_layer.objects.active = ob
-    bpy.ops.object.bake(type='DIFFUSE', pass_filter=passes, margin=margin, use_clear=True)
-    px = np.empty(res * res * 4, dtype=np.float32); img.pixels.foreach_get(px)
-    px = px.reshape(res, res, 4)[:, :, :3]
-    np.save(os.path.join(WORK, name + '.npy'), px.astype(np.float16))
-    lum = px.max(axis=2); print('BAKED', name, res, 'p50 %.4f p99 %.4f' % (float(np.percentile(lum[lum > 1e-5], 50)), float(np.percentile(lum[lum > 1e-5], 99))), flush=True)
+    bpy.ops.object.bake(type='DIFFUSE', pass_filter={'DIRECT', 'INDIRECT'}, margin=8, use_clear=True)
+    px = np.empty(RES * RES * 4, dtype=np.float32); img.pixels.foreach_get(px)
+    np.save(os.path.join(WORK, name + '.npy'), px.reshape(RES, RES, 4)[:, :, :3].astype(np.float16)); print('BAKED', name, flush=True)
 
-def export(ob, name):
-    me = ob.data; me.calc_loop_triangles(); uv = me.uv_layers.active.data
-    ids = [MATS.index(m) if m in MATS else 0 for m in me.materials]
-    buf = []
-    for tri in me.loop_triangles:
-        mid = ids[tri.material_index]
-        for li in tri.loops:
-            c = me.vertices[me.loops[li].vertex_index].co; u = uv[li].uv
-            buf += [c.x, c.z, -c.y, u.x, u.y, float(mid)]
-    with open(os.path.join(OUT, name + '.bin'), 'wb') as f:
-        f.write(struct.pack('<f', len(buf) // 6)); f.write(struct.pack('<%df' % len(buf), *buf))
-    print('WROTE', name + '.bin', len(buf) // 6, 'vertices', flush=True)
-
-# ------------------------------------------------------------------ the wall: the hall's own, in five lengths (so its light map packs)
-wall = []
-SEG = (WX1 - WX0) / 5
-for k in range(5):
-    a, b = WX0 + k * SEG, WX0 + (k + 1) * SEG
-    wall += [box('wall', a, b, WALL_Y, WALL_Y + 0.6, 0, H, BRASS, 'x- x+ y+ z-'),
-             box('frieze', a, b, WALL_Y - 0.5, WALL_Y, FZ0, H, BRASS, 'x- x+ y+'),
-             box('plinth', a, b, WALL_Y - 0.9, WALL_Y, 0, 0.1, BRASS2, 'x- x+ y+ z-'),
-             box('coping', a, b, WALL_Y - 0.62, WALL_Y + 0.72, H, H + 0.22, INK, 'x- x+')]
-FINS = [1.3 + 2.6 * k for k in range(-7, 12)]
-for x in FINS: wall.append(box('fin', x - 0.18, x + 0.18, WALL_Y - 0.42, WALL_Y, 0.1, FZ0, BRASS2, 'y+ z-'))
-for k in range(-6, 13):                                                       # a washer in every bay, under the frieze
-    x = 2.6 * k
-    spot((x, WALL_Y - 0.30, FZ0 - 0.06), (x, WALL_Y + 0.12, 0), 46, 96, 0.9)
-for x in (-7.0, 0.0, 7.0):                                                    # the inscription over the sessions
-    spot((x, -9.0, 9.0), (x * 0.55, WALL_Y, 5.5), 1100 if x == 0 else 700, 30, 1.0, soft=0.4)
-
-# ------------------------------------------------------------------ the table and what is fixed to it
-table = []
-TSEG = (TX1 - TX0) / 5
-for k in range(5):
-    a, b = TX0 + k * TSEG, TX0 + (k + 1) * TSEG
-    table += [box('top', a, b, -TD, TD, TOP - 0.06, TOP, BRASS, ('x+ ' if k < 4 else '') + ('x- ' if k else '') + 'z-'),
-              box('apron', max(a, TX0 + 0.08), min(b, TX1 - 0.08), -TD + 0.06, TD - 0.06, 0.70, TOP - 0.06, BRASS2, ('x+ ' if k < 4 else '') + ('x- ' if k else '') + 'z+ z-'),
-              box('rail', max(a, TX0 + 0.6), min(b, TX1 - 0.6), -0.04, 0.04, 0.16, 0.22, BRASS2, 'x- x+ z-')]
-for k in range(9):
-    x = TX0 + 0.6 + 3.1 * k
-    table.append(box('leg', x - 0.07, x + 0.07, -0.62, 0.62, 0, 0.70, DARK, 'z+ z-'))
-for i in range(NS):                                                           # a plate for each session
-    x = SX0 + i * SSTEP
-    table.append(box('plate', x - 0.25, x + 0.25, -0.66, 0.34, TOP, TOP + 0.012, BRASS2, 'z-'))
-    box('stack', x - 0.07, x + 0.07, 0.06, 0.20, TOP + 0.02, TOP + 0.02 + 0.9, GREEN, '')          # casts its green; drawn live
-for x in DOCS:                                                                # a foot for each of the three records
-    table.append(box('foot', x - 0.5, x + 0.5, -0.22, 0.22, TOP, TOP + 0.05, BRASS2, 'z-'))
-    box('leaf', x - 0.45, x + 0.45, -0.03, 0.03, TOP + 0.05, TOP + 0.05 + 1.17, MATS[BRASS], '')   # casts its shadow; drawn live
-table.append(box('tray', TRAY[0], TRAY[1], -0.66, 0.62, TOP, TOP + 0.012, BRASS2, 'z-'))
-for k in range(NLAMP):                                                        # the pendant lamps
-    x = LAMP0 + k * LAMPSTEP
-    spot((x, 0.0, LAMPZ), (x, 0.0, 0.0), 150, 58, 0.85, soft=0.2)
-
-floor = box('floor', WX0, WX1, -14.0, 6.0, -0.01, 0.0, GROUND, 'x- x+ y- y+ z-')
-uvl = floor.data.uv_layers.new(name='lm')
-for poly in floor.data.polygons:
-    for li in poly.loop_indices:
-        co = floor.data.vertices[floor.data.loops[li].vertex_index].co
-        uvl.data[li].uv = ((co.x - WX0) / (WX1 - WX0), (co.y + 14.0) / 20.0)
-
-wall = join(wall, 'wall'); table = join(table, 'table')
-unwrap(wall, 0.004); unwrap(table, 0.006)
-export(wall, 'wall'); export(table, 'table')                                  # geometry first (it does not depend on the bake)
-bpy.ops.wm.save_as_mainfile(filepath=os.path.join(WORK, 'room_proof.blend'))
-
-bake(table, 'table', RES, {'DIRECT', 'INDIRECT', 'COLOR'})
-bake(wall, 'wall', RES, {'DIRECT', 'INDIRECT', 'COLOR'})
-bake(floor, 'floor', RES // 2, {'DIRECT', 'INDIRECT'})
-print('DONE', flush=True)
+data = []
+for kind in ('slot', 'plain'):
+    slot = kind == 'slot'
+    for o in list(bpy.data.objects): bpy.data.objects.remove(o, do_unlink=True)
+    ob = make(bay(slot), kind); unwrap(ob)
+    for k in (-2, -1, 1, 2): make(bay(slot), 'n', k * P)
+    gm = bpy.data.meshes.new('ground'); gm.from_pydata([(-9, 1, 0), (-9, -9, 0), (9, -9, 0), (9, 1, 0)], [], [(0, 1, 2, 3)]); gm.materials.append(GROUND); scene.collection.objects.link(bpy.data.objects.new('ground', gm))
+    me = ob.data; uv = me.uv_layers.active.data; buf = []
+    for f in me.polygons:
+        ix = list(f.loop_indices)
+        for li in (ix[0], ix[1], ix[2], ix[0], ix[2], ix[3]):
+            c = me.vertices[me.loops[li].vertex_index].co; q = uv[li].uv; buf += [c.x, c.z, -c.y, q.x, q.y, float(f.material_index)]
+    data.append(buf)
+    lights = {'wash': [spot((k * P, FR0 - 0.05, 0.3), (k * P, 0, -0.06 if not slot else 0.02), 40, 84) for k in range(-2, 3)] if not slot else [spot((k * P + sd * 0.5, FR0 - 0.04, 0.24), (k * P + sd * 0.5, 0, 0.0), 14, 70) for k in range(-2, 3) for sd in (-1, 1)],
+              'trough': [area((0, 0.03, 0.62), (0, 3.0, -0.1), P * 5, 0.08, 30)], 'open': []}
+    if slot:
+        for k in range(-2, 3):                                          # the light in each opening: whole up to the rail, going out above it
+            for j in range(8):
+                a, b = STOP * j / 8, STOP * (j + 1) / 8; e = 1.0 if b <= LINE + 0.4 else max(0.12, 1 - (a - LINE) / 2.6)
+                x, pts = k * P, None; pts = [(x - SW + 0.01, a, -DEPTH + 0.02), (x + SW - 0.01, a, -DEPTH + 0.02), (x + SW - 0.01, b, -DEPTH + 0.02), (x - SW + 0.01, b, -DEPTH + 0.02)]
+                m2 = bpy.data.meshes.new('g'); m2.from_pydata([(X, -Zz, Y) for X, Y, Zz in pts], [], [(0, 1, 2, 3)]); m2.materials.append(emit('g', 3.0 * e)); g = bpy.data.objects.new('g', m2); scene.collection.objects.link(g); lights['open'].append(g)
+    for l in LIGHTS:
+        if not lights[l]: continue
+        for kk, obs in lights.items():
+            for o in obs: o.hide_render = kk != l
+        bake(ob, '%s-%s' % (kind, l))
+with open(os.path.join(OUT, 'bays.bin'), 'wb') as f:
+    f.write(struct.pack('<ff', len(data[0]) // 6, len(data[1]) // 6)); [f.write(struct.pack('<%df' % len(b), *b)) for b in data]
+print('WROTE bays.bin', len(data[0]) // 6, len(data[1]) // 6, 'DONE', flush=True)

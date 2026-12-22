@@ -651,13 +651,13 @@ PLATES = {
         "Drawdown risk is relevant to all stocks and portfolios."),
 }
 
-# hill climb hc6 (SYSTEM.md "The hedge stamp (hc6: one rule)"): a plate that simulates data (a price path, a curve over
-# a rule, a scatter: a reader could take it for the paper's figure) says "Illustrative"; a conceptual drawing (the
-# stages, the loop, the flow, the shelf, the groups) and the economics rings say nothing
-CONCEPTUAL = {five_stages, agent, credit, shelf, cardinality}
-ILLUSTRATIVE = "Illustrative"
+# 18 Dec 2026 (the site's rule: a picture of the system or of an idea is a schematic and says so,
+# "Schematic · Illustrative"): every drawn plate carries the one stamp, whole. Until now (hc6) only a plate that
+# simulates data said "Illustrative", and a conceptual drawing (the stages, the loop, the flow, the shelf, the groups)
+# and the economics rings said nothing: fifteen posts opened on a drawing with no stamp at all
+ILLUSTRATIVE = "Schematic · Illustrative"
 def stamp(slug, col):
-    return "" if col == "economics" or slug not in PLATES or PLATES[slug][1] in CONCEPTUAL else ILLUSTRATIVE
+    return ILLUSTRATIVE
 
 
 PATH = re.compile(r'^<path class="(\w+)" d="([^"]+)"/>$')

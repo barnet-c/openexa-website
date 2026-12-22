@@ -98,10 +98,8 @@ for s in (-1, 1):
 spot((0, -0.30, FZ0 - 0.06), (0, 0.5, 0), 260, 80, 0.9)                       # over the gate
 for x in (-7.5, 0, 7.5):
     spot((x, -11.5, 9.0), (x * 0.55, 0, 5.2), 2600 if x == 0 else 1500, 30, 1.0, soft=0.4)   # the inscription
-box('glow', -GW + 0.05, GW - 0.05, 0.08, T - 0.08, 0.015, 0.03, GREEN, keep_bottom=True)       # the threshold
-for s in (-1, 1):
-    box('glowj', min(s * (GW - 0.03), s * (GW - 0.012)), max(s * (GW - 0.03), s * (GW - 0.012)), 0.1, T - 0.1, 0.1, GH - 0.1, GREEN, keep_bottom=True)
-
+# (21 Dec 2026: the gate's green is no longer baked. The page hangs two door leaves in it and throws their light itself,
+# world.js, so the baked light is the building's own: warm, and the same whether the doors stand open or shut)
 floor = box('floor', -32, 32, -30, 10, -0.01, 0.0, GREY, keep_bottom=True)
 bm = bmesh.new(); bm.from_mesh(floor.data); bm.normal_update()
 bmesh.ops.delete(bm, geom=[f for f in bm.faces if f.normal.z < 0.5], context='FACES'); bm.to_mesh(floor.data); bm.free()

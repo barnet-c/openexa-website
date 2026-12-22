@@ -4,14 +4,14 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Request access — OpenEXA</title>
-  <meta name="description" content="Request access as an institution bringing a lifecycle, a manager deploying agents on OpenEXA, a partner, or a qualified investor. Onboarding under Reg D 506(c).">
+  <meta name="description" content="Request access as an institution, a manager, a partner or a qualified investor, or ask for the ten sessions’ confirmations and ledger. Onboarding under Reg D 506(c).">
   <meta name="theme-color" content="#0E1512">
   <link rel="canonical" href="https://www.openexa.com/access.html">
   <meta property="og:url" content="https://www.openexa.com/access.html">
   <meta property="og:site_name" content="OpenEXA">
   <meta property="og:type" content="website">
   <meta property="og:title" content="Request access — OpenEXA">
-  <meta property="og:description" content="Request access as an institution bringing a lifecycle, a manager deploying agents on OpenEXA, a partner, or a qualified investor. Onboarding under Reg D 506(c).">
+  <meta property="og:description" content="Request access as an institution, a manager, a partner or a qualified investor, or ask for the ten sessions’ confirmations and ledger. Onboarding under Reg D 506(c).">
   <meta property="og:image" content="https://www.openexa.com/assets/img/og/access.jpg">
   <meta property="og:image:alt" content="Request access. Beside it, the dotted globe of the OpenEXA mark.">
   <meta property="og:image:width" content="1200">
@@ -19,7 +19,7 @@
   <meta property="og:locale" content="en_US">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="Request access — OpenEXA">
-  <meta name="twitter:description" content="Request access as an institution bringing a lifecycle, a manager deploying agents on OpenEXA, a partner, or a qualified investor. Onboarding under Reg D 506(c).">
+  <meta name="twitter:description" content="Request access as an institution, a manager, a partner or a qualified investor, or ask for the ten sessions’ confirmations and ledger. Onboarding under Reg D 506(c).">
   <meta name="twitter:image" content="https://www.openexa.com/assets/img/og/access.jpg">
   <meta name="twitter:image:alt" content="Request access. Beside it, the dotted globe of the OpenEXA mark.">
   <meta name="robots" content="max-image-preview:large">
@@ -35,7 +35,7 @@
   <link rel="stylesheet" href="assets/css/company.css">
   <link rel="stylesheet" href="assets/css/room-company.css">
   <script src="assets/js/turn.js" defer blocking="render"></script>
-  <script type="application/ld+json" id="ld-page">{"@context":"https://schema.org","@graph":[{"@type":"ContactPage","@id":"https://www.openexa.com/access.html#webpage","url":"https://www.openexa.com/access.html","name":"Request access — OpenEXA","description":"Request access as an institution bringing a lifecycle, a manager deploying agents on OpenEXA, a partner, or a qualified investor. Onboarding under Reg D 506(c).","isPartOf":{"@type":"WebSite","@id":"https://www.openexa.com/#website","name":"OpenEXA","url":"https://www.openexa.com/"},"primaryImageOfPage":"https://www.openexa.com/assets/img/og/access.jpg","inLanguage":"en"},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"OpenEXA","item":"https://www.openexa.com/"},{"@type":"ListItem","position":2,"name":"Request access","item":"https://www.openexa.com/access.html"}]}]}</script>
+  <script type="application/ld+json" id="ld-page">{"@context":"https://schema.org","@graph":[{"@type":"ContactPage","@id":"https://www.openexa.com/access.html#webpage","url":"https://www.openexa.com/access.html","name":"Request access — OpenEXA","description":"Request access as an institution, a manager, a partner or a qualified investor, or ask for the ten sessions’ confirmations and ledger. Onboarding under Reg D 506(c).","isPartOf":{"@type":"WebSite","@id":"https://www.openexa.com/#website","name":"OpenEXA","url":"https://www.openexa.com/"},"primaryImageOfPage":"https://www.openexa.com/assets/img/og/access.jpg","inLanguage":"en"},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"OpenEXA","item":"https://www.openexa.com/"},{"@type":"ListItem","position":2,"name":"Request access","item":"https://www.openexa.com/access.html"}]}]}</script>
 </head>
 <body data-page="access" data-nav="dark-start" data-contact="ajit@openexa.com">
   <a class="skip" href="#main">Skip to content</a>
@@ -72,35 +72,26 @@
 
   <main id="main">
 
-    <!-- THE ROOM: the hall's green-lit door, close; the slip before it answers the form's own states (room-company.js).
-         rc-hold: the door stays behind the form and leaves with the form's end (17 Dec, r2) -->
-    <div class="rc-hold">
-    <div class="rc is-dark" data-room="access" data-room-until=".access-next">
-      <div class="rc-stage">
-        <div class="rc-view" aria-hidden="true">
-          <picture><source media="(max-width: 760px)" srcset="assets/room-company/access-0-p.webp"><img class="rc-poster" src="assets/room-company/access-0.webp" alt="" width="1600" height="1000" fetchpriority="high" decoding="async"></picture>
-          <canvas class="rc-cv"></canvas>
-        </div>
-        <div class="container rc-head"><h1 class="display-1 access-h1"><span class="keep">Request</span> <span class="keep">access.</span></h1></div>
-        <p class="rc-tag" aria-hidden="true"><b>Draft</b><i>Not sent</i></p>
-        <div class="rc-foot">
-          <p class="rc-cap"><span class="fc-h">Schematic&nbsp;· Illustrative</span></p>
-          <button class="rc-motion" type="button" aria-pressed="false">Pause motion</button>
-        </div>
-      </div>
-    </div>
-
-    <section class="page-hero access-hero">
+    <!-- the form, and the letter it writes. The letter stands in the room: the Council's green-lit door, with the sheet in its
+         opening (assets/js/room-access.js draws the door round the sheet, wherever the page has put it). On a wide screen the
+         room lies behind the whole first screen; on a phone the form is one piece, from the kind of request to the button, and
+         the room holds the letter below it. Every kind has an address of its own (#documents: Proof's invitation leads there,
+         #compliance: Trust's); its sentence in the letter, its subject and what it needs asked are in assets/js/access.js. -->
+    <section class="access-hero is-dark">
       <div class="container access-grid">
+        <h1 class="display-1 access-h1">Request access.</h1>
         <div class="access-form">
-          <form class="form" data-access data-reveal style="--d:80ms" aria-label="Request access to OpenEXA">
+          <form class="form" data-access aria-label="Request access to OpenEXA">
+            <div class="form-fields">
             <div class="f">
               <label id="interest-label">I am requesting</label>
-              <div class="seg" role="radiogroup" aria-labelledby="interest-label">
-                <div class="opt" id="lifecycles" data-interest="Bring a lifecycle"><label><input type="radio" name="interest" value="Bring a lifecycle" checked><span><b class="seg-k" aria-hidden="true"></b>Bring a lifecycle</span></label></div>
-                <div class="opt" id="managers" data-interest="Manager platform"><label><input type="radio" name="interest" value="Manager platform"><span><b class="seg-k" aria-hidden="true"></b>Manager platform</span></label></div>
-                <div class="opt" id="partners" data-interest="Platform partnership"><label><input type="radio" name="interest" value="Platform partnership"><span><b class="seg-k" aria-hidden="true"></b>Platform partnership</span></label></div>
-                <div class="opt" id="investors" data-interest="Qualified investor"><label><input type="radio" name="interest" value="Qualified investor"><span><b class="seg-k" aria-hidden="true"></b>Qualified investor</span></label></div>
+              <div class="seg" id="interest" role="radiogroup" aria-labelledby="interest-label">
+                <div class="opt" id="lifecycles" data-interest="Bring a lifecycle"><label><input type="radio" name="interest" value="Bring a lifecycle" aria-describedby="lifecycles-for"><span><b class="seg-k" aria-hidden="true"></b>Bring a lifecycle</span></label><p class="opt-for" id="lifecycles-for">Scope one of yours with&nbsp;us.</p></div>
+                <div class="opt" id="managers" data-interest="Manager platform"><label><input type="radio" name="interest" value="Manager platform" aria-describedby="managers-for"><span><b class="seg-k" aria-hidden="true"></b>Manager platform</span></label><p class="opt-for" id="managers-for">Run your own agents on&nbsp;OpenEXA.</p></div>
+                <div class="opt" id="partners" data-interest="Platform partnership"><label><input type="radio" name="interest" value="Platform partnership" aria-describedby="partners-for"><span><b class="seg-k" aria-hidden="true"></b>Platform partnership</span></label><p class="opt-for" id="partners-for">Connect a&nbsp;rail, a&nbsp;feed or a&nbsp;channel.</p></div>
+                <div class="opt" id="investors" data-interest="Qualified investor"><label><input type="radio" name="interest" value="Qualified investor" aria-describedby="investors-for"><span><b class="seg-k" aria-hidden="true"></b>Qualified investor</span></label><p class="opt-for" id="investors-for">The investor path for Lifecycle&nbsp;01.</p></div>
+                <div class="opt" id="documents" data-interest="Confirmations and ledger"><label><input type="radio" name="interest" value="Confirmations and ledger" aria-describedby="documents-for"><span><b class="seg-k" aria-hidden="true"></b>Confirmations and ledger</span></label><p class="opt-for" id="documents-for">Documents for the ten&nbsp;sessions.</p></div>
+                <div class="opt" id="compliance" data-interest="Compliance review"><label><input type="radio" name="interest" value="Compliance review" aria-describedby="compliance-for"><span><b class="seg-k" aria-hidden="true"></b>Compliance review</span></label><p class="opt-for" id="compliance-for">Material for your compliance&nbsp;team.</p></div>
               </div>
             </div>
             <div class="two">
@@ -111,7 +102,8 @@
               <div class="f"><label for="org">Organization</label><input id="org" name="organization" type="text" autocomplete="organization" maxlength="120"></div>
               <div class="f"><label for="role">Role</label><input id="role" name="role" type="text" autocomplete="organization-title" maxlength="120"></div>
             </div>
-            <div class="f">
+            <div class="two">
+            <div class="f" data-only="assets">
               <label for="assets">Assets you are considering</label>
               <select id="assets" name="assets">
                 <option value="">Select a range</option>
@@ -122,30 +114,43 @@
                 <option>Over $1B</option>
               </select>
             </div>
-            <div class="f"><label for="msg">Anything we should know</label><textarea id="msg" name="message" maxlength="1200" placeholder="Mandate, timeline, custody arrangements, questions…"></textarea></div>
-            <div class="f">
+            <div class="f f-said" data-only="documents" hidden><p class="f-l">Available to</p><p>Qualified institutions and&nbsp;partners, on&nbsp;request</p></div>
+            <div class="f"><label for="msg">Anything we should know</label><textarea id="msg" name="message" maxlength="1200" rows="1" placeholder="Mandate, timeline, questions…"></textarea></div>
+            </div>
+            </div>
+            <div class="form-end">
+              <div class="f-attest" role="group" aria-labelledby="attest-for">
+              <p class="f-l" id="attest-for">For investors and&nbsp;regulated institutions</p>
               <label class="f-check"><input type="checkbox" name="accredited" value="yes"><span>I am, or represent, an accredited investor or&nbsp;a&nbsp;regulated financial institution, and&nbsp;I&nbsp;understand that nothing on this site is&nbsp;an&nbsp;offer of&nbsp;securities.</span></label>
+              </div>
+              <p class="form-error small" data-form-error role="alert" hidden></p>
+              <p class="form-note" id="form-note" data-form-note aria-live="polite">This prepares an email in your own mail&nbsp;app. <span class="keep">Nothing is sent until you send it.</span></p>
+              <button class="btn" type="submit" aria-describedby="form-note"><span data-submit-label>Prepare the email</span> <svg class="arr" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true" focusable="false"><path d="M2 8h11M9 4l4 4-4 4"/></svg></button>
+              <noscript><p class="form-error small">The request form needs JavaScript to prepare the email. Enable it and reload. Nothing has been submitted.</p></noscript>
             </div>
-            <p class="form-error small" data-form-error role="alert" hidden></p>
-            <div class="form-go">
-              <button class="btn" type="submit"><span data-submit-label>Prepare request</span> <svg class="arr" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true" focusable="false"><path d="M2 8h11M9 4l4 4-4 4"/></svg></button>
-              <p class="form-note" data-form-note>This prepares an email in your mail app; <span class="keep">nothing is sent until you send it.</span></p>
-            </div>
-            <noscript><p class="form-error small">The request form needs JavaScript to prepare the email. Enable it and reload. Nothing has been submitted.</p></noscript>
           </form>
           <div class="form-ok" role="region" tabindex="-1" aria-labelledby="request-result">
             <h2 class="display-3" id="request-result" data-result-title>Your draft is ready.</h2>
-            <div class="row mt-3"><a class="btn" data-mailto href="#main">Open the email <svg class="arr" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true" focusable="false"><path d="M2 8h11M9 4l4 4-4 4"/></svg></a><button type="button" class="link-arrow" data-form-edit>Edit your details</button></div>
+            <p class="form-ok-p" data-result-body aria-live="polite">Open it in your mail app, read it once more and press send.</p>
+            <div class="row"><a class="btn" data-mailto href="#main">Open the email <svg class="arr" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true" focusable="false"><path d="M2 8h11M9 4l4 4-4 4"/></svg></a><button type="button" class="btn btn--ghost" data-take="letter" hidden>Copy the text</button><button type="button" class="link-arrow" data-form-edit>Edit your details</button></div>
           </div>
         </div>
         <div class="access-letter">
+          <div class="rc is-off" data-room="access" data-room-guard>
+            <div class="rc-stage">
+              <div class="rc-view" aria-hidden="true">
+                <canvas class="rc-cv"></canvas>
+              </div>
+              <div class="rc-foot"><p class="rc-cap"><span class="fc-h">Schematic&nbsp;· Illustrative</span></p></div>
+            </div>
+          </div>
           <div class="sticky">
-            <div class="eyebrow" id="letter-h" role="heading" aria-level="2">The email this page writes</div>
+            <h2 class="letter-h" id="letter-h">The email this page writes</h2>
             <figure class="letter" data-letter aria-labelledby="letter-h">
-              <figcaption class="letter-head"><span><b>To</b><span data-letter-to>OpenEXA</span></span><span><b>Subject</b><span data-letter-subject>OpenEXA introduction&nbsp;· Bring a lifecycle</span></span></figcaption>
+              <figcaption class="letter-head"><span><b>From</b><span>You, in your own mail&nbsp;app</span></span><span><b>To</b><span><span data-letter-to>OpenEXA</span><button type="button" class="letter-take" data-take="address" hidden>Copy the address</button></span></span><span><b>Subject</b><span data-letter-subject>OpenEXA introduction</span></span></figcaption>
               <div class="letter-body" data-letter-body>Hello OpenEXA,
 
-I am <span class="slot" data-slot="name">your name</span><span class="slot is-opt" data-slot="role">, your role</span><span class="slot is-opt" data-slot="organization"> at your organization</span>. I&nbsp;would like to <span class="slot is-filled" data-slot="ask">bring a lifecycle to OpenEXA and scope it against the six traits.</span>
+I am <span class="slot" data-slot="name">your name</span><span class="slot is-opt" data-slot="role">, your role</span><span class="slot is-opt" data-slot="organization"> at your organization</span>. I&nbsp;would like to <span class="slot" data-slot="ask">… (choose a request)</span>.
 
 <span class="slot is-opt" data-slot="message">Your message, if you add one</span>
 
@@ -155,14 +160,11 @@ I am <span class="slot" data-slot="name">your name</span><span class="slot is-op
 Please reply to <span class="slot" data-slot="email">your work email</span>.
 
 <span class="slot is-sign" data-slot="name">your name</span></div>
-              <span class="plate-marks" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
             </figure>
-            <p class="letter-note" data-letter-note></p>
           </div>
         </div>
       </div>
     </section>
-    </div>
 
     <section class="section is-paper-2 section--tight access-next">
       <div class="container">
@@ -199,6 +201,6 @@ Please reply to <span class="slot" data-slot="email">your work email</span>.
 
   <script src="assets/js/site.js" defer></script>
   <script src="assets/js/access.js" defer></script>
-  <script src="assets/js/room-company.js" defer></script>
+  <script src="assets/js/room-load.js" defer></script>
 </body>
 </html>

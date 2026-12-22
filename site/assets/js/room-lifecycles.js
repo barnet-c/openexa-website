@@ -1,10 +1,13 @@
 /* OpenEXA Lifecycles: the works, live. The machine hall of the Home's night room (the same wings, the same boundary,
    the same lamps and wet floor), with six tracks let into its floor: one per lifecycle class. One is live: Lifecycle 01.
-   An action rides it on a brass sled through the page's six gates, Signal, Predict, Decide, Approve, across the
-   boundary, Execute, Settle, and onto the record. The two classes that are next have rails and nothing on them; the
-   three on the roadmap are survey marks. Nothing moves and no lamp burns on a track that is not live.
-   The reader's scroll is the camera: the first screen, the head of the tracks, the six gates and the boundary between
-   the fourth and the fifth. Loaded after first paint by room-lifecycles-load.js as a module; three r181 is vendored.
+   One order rides it, and only one: P-47524, a create, the number the Home follows too. It rides on a brass sled through
+   the page's six gates, Signal, Predict, Decide, Approve, across the boundary, Execute, Settle, and stands at the end in
+   the ledger. It goes where the reader goes: the scroll moves the camera and the order together, each gate does its one
+   thing when the order has arrived, and the sheet is ticked gate by gate. The two classes that are next have rails and
+   nothing on them; the three on the roadmap are survey marks. No lamp burns on a track that is not live.
+   Stations: the first screen, the head of the tracks, the six gates and the boundary between the fourth and the fifth.
+   The words of a station leave before the camera travels and come when it has nearly arrived; a reader who stops between
+   two stations is carried to the nearer one (the picture goes on, the page does not move), so the words are always whole. Loaded after first paint by room-lifecycles-load.js as a module; three r181 is vendored.
    The stations' pieces are modelled and their light baked in Blender (tools/blender/room_lifecycles.py ->
    assets/room-lifecycles/); the hall's own pieces are the Home's (assets/world/). No frame is drawn while the stage is
    off screen or the tab is hidden. Reduced motion: no camera travel and no clock, one still per station, crossfaded. */
@@ -30,8 +33,9 @@ const GATES = ['01 Signal', '02 Predict', '03 Decide', '04 Approve', '05 Execute
 // the classes and their states, word for word as the page's own list gives them
 const TRACKS = [[['ETF NAV GAPS'], 'LIVE'], [['LETTERS OF CREDIT'], 'NEXT'], [['MBS / ABS'], 'NEXT'], [['ENERGY SETTLEMENT'], 'ROADMAP'], [['ORDER-TO-WAFER'], 'ROADMAP'], [['BATCH RELEASE', 'TRACEABILITY'], 'ROADMAP']];
 const SMAX = 9;                                  // stations: 0 the first screen, 1 the head of the track, 2-5 four gates, 6 the boundary, 7-8 two gates, then the hand-over
-const P = 5.5, SLOTS = 6, PER = P * SLOTS;        // the line indexes: every P seconds each action is carried one gate on, so an action stands in every gate
-const STILL_T = [4.3, 4.3, 4.3, 4.3, 4.3, 4.3, 0.75, 4.3, 4.3];   // the moment each station is shown at when nothing moves (all actions standing; at the boundary one is in the opening)
+const STILL_T = [4.3, 4.3, 4.3, 4.3, 4.3, 4.3, 4.3, 4.3, 4.3];    // the moment each station is shown at when nothing moves
+const ORDER = 'P-47524', SIDE = 'Create';                           // the one order: its number and its direction, the same from Signal to Settle
+const SAYS = [['Price above NAV'], ['Scoring the gap', 'Gap scored'], ['Proposed'], ['Checking policy', 'Approved'], ['Routing', 'Executed once'], ['Matching', 'In the ledger']];   // what each gate has to say of it: on arrival, and when it has done its one thing
 
 // the camera's line: [station, position, target, field of view]
 const KEYS = [
@@ -57,13 +61,16 @@ const HASH = /* glsl */`float h11(float n){ return fract(sin(n * 127.1 + 311.7) 
 // the quiet space the words stand in: light under the text column stands down (in the scene, before the lens)
 const QUIET = /* glsl */`uniform vec4 uQuiet; uniform vec2 uView; uniform float uQS; float quiet(){ vec2 n = gl_FragCoord.xy / uView * 2.0 - 1.0; return 1.0 - uQuiet.z * (1.0 - smoothstep(uQuiet.x, uQuiet.y, n.x * uQS)) - uQuiet.w * (1.0 - smoothstep(-0.62, -0.05, n.y)); }`;
 
-const fail = () => { if (!host) return; host.classList.add('is-off'); host.classList.remove('is-live', 'is-on'); root.classList.remove('lr-over'); };
-if (host) setTimeout(() => { boot().catch(fail); }, 0);
+// the one way out is the guard's (turn.js); stop ends the loop and the graphics context
+let stop = null;
+const guard = window.OXA && window.OXA.room, fail = guard && guard.off;
+if (host && guard) { host.addEventListener('room:off', () => { if (stop) stop(); }); setTimeout(() => { boot().catch(fail); }, 0); }
 
 async function boot() {
   let sliceT = performance.now();
   const slice = async () => { if (performance.now() - sliceT > 5) { await new Promise((r) => setTimeout(r, 0)); sliceT = performance.now(); } };
   const stage = host.querySelector('.lr-stage'), canvas = host.querySelector('.lr-cv');
+  if (host.classList.contains('is-off')) return;                    // let go before the room arrived: it stays the ordinary page
   if (!stage || !canvas) return fail();
   let renderer;
   try { renderer = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: false, powerPreference: 'high-performance', stencil: false }); } catch (e) { return fail(); }
@@ -71,7 +78,6 @@ async function boot() {
   await slice();
   const mqReduce = matchMedia('(prefers-reduced-motion: reduce)');
   const mqNarrow = matchMedia('(max-width: 760px), (orientation: portrait) and (max-width: 1100px)');   // room-lifecycles.css's narrow layout: the words stand under the picture
-  const mqTall = matchMedia('(min-height: 500px)');
   const phone = matchMedia('(max-width: 760px), (pointer: coarse) and (max-width: 1024px)').matches;
   // a machine that draws this room in software (no GPU), or cannot hold it at the lowest resolution, gets the calm room:
   // one still per station, as under reduced motion
@@ -93,15 +99,16 @@ async function boot() {
   };
   const GREEN = lin(C.green), HOT = lin(C.hot), AGENT = lin(C.agent), PAPER = lin(C.paper), LAMP = lin(C.lamp);
   const u = (o) => Object.assign({}, G, o);
-  let dirty = true;
+  let dirty = true, rouse = () => {};
+  const ask = () => { dirty = true; rouse(); };   // the picture has changed: a frame is owed
 
   // ---------------------------------------------------------------- the floor: wet black, a grid that shows only where light falls, six tracks let into it
-  const floorU = u({ uG: { value: GREEN }, uInk: { value: lin('#060A08') }, uSt: { value: ST.slice() }, uLit: { value: [1, 1, 1, 1, 1, 1] }, uPulse: { value: new THREE.Vector4(0, 0, -1, 0) }, uRec: { value: new THREE.Vector3(0, REC.z0, 0) } });
+  const floorU = u({ uG: { value: GREEN }, uInk: { value: lin('#060A08') }, uSt: { value: ST.slice() }, uLit: { value: [1, 1, 1, 1, 1, 1] }, uRec: { value: new THREE.Vector3(0, REC.z0, 0) } });
   const floor = new THREE.Mesh(new THREE.PlaneGeometry(600, 600), new THREE.ShaderMaterial({
     uniforms: floorU, transparent: true, depthWrite: false,
     vertexShader: /* glsl */`varying vec3 vW; void main(){ vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
     fragmentShader: /* glsl */`
-      uniform float uTime, uSt[6], uLit[6]; uniform vec3 uCam, uG, uInk, uRec; uniform vec4 uPulse; varying vec3 vW; ${FOG}
+      uniform float uTime, uSt[6], uLit[6]; uniform vec3 uCam, uG, uInk, uRec; varying vec3 vW; ${FOG}
       ${QUIET}
       void main(){
         vec2 p = vW.xz; float d = length(uCam - vW);
@@ -118,7 +125,6 @@ async function boot() {
         L += warm * hall * wallK * (0.8 * exp(-(be * be * 1.3 + pow(zb - 1.0, 2.0) * 1.6)) + 0.5 * exp(-(be * be * 1.3 + pow(zb + 1.0, 2.0) * 1.6)));   // the uplights at the foot of the boundary
         L += uG * wallK * exp(-p.x * p.x * 5.0) * exp(-abs(zb) / 2.4) * 0.8;                                                 // green through its one opening
         L += vec3(1.0, 0.82, 0.6) * uRec.z * exp(-(pow(p.x - uRec.x, 2.0) * 0.12 + pow(p.y - uRec.y, 2.0) * 0.012));        // the record's lamp
-        float pr = length(p - uPulse.xy); L += vec3(1.0, 0.25, 0.2) * uPulse.w * exp(-pow((pr - uPulse.z) / 0.22, 2.0));
         vec3 col = uInk * 0.55 + L * (0.13 + grid * 0.3);
         // the tracks. 0: live, two rails, ties, all the way to the record. 1-2: next, rails as far as the boundary. 3-5: roadmap, survey marks
         float qz = quiet();
@@ -209,7 +215,7 @@ async function boot() {
   // ---------------------------------------------------------------- baked pieces (Blender): the hall's own and this room's, each drawn many times
   const texLoader = new THREE.TextureLoader();
   const texes = [];
-  const loadTex = (path, done) => { texes.push(new Promise((res) => texLoader.load(SITE(path), (t) => { t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; done(t); dirty = true; res(); }, undefined, res))); };
+  const loadTex = (path, done) => { texes.push(new Promise((res) => texLoader.load(SITE(path), (t) => { t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; done(t); ask(); res(); }, undefined, res))); };
   const atlasU = () => u({ tLM: { value: null }, uHas: { value: 0 }, uG: { value: GREEN } });
   const hallU = atlasU(), roomU = atlasU();
   const bakedMat = (U, mir, gain, lampK) => new THREE.ShaderMaterial({
@@ -254,8 +260,8 @@ async function boot() {
       const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); geo.setAttribute('aMat', new THREE.BufferAttribute(mt, 1)); geo.computeVertexNormals();
       geo.setAttribute('aCol', h.col); geo.setAttribute('aLit', h.lit);
       const a = new THREE.InstancedMesh(geo, bakedMat(U, 1, gain, opt.lampK), mats.length), b = new THREE.InstancedMesh(geo, bakedMat(U, -1, gain, opt.lampK), mats.length);
-      mats.forEach((m, i) => a.setMatrixAt(i, m)); b.instanceMatrix = a.instanceMatrix; b.scale.y = -1; a.frustumCulled = b.frustumCulled = false; scene.add(a, b); h.mesh = a; dirty = true;
-    }).catch(() => {});
+      mats.forEach((m, i) => a.setMatrixAt(i, m)); b.instanceMatrix = a.instanceMatrix; b.scale.y = -1; a.frustumCulled = b.frustumCulled = false; scene.add(a, b); h.mesh = a; ask();
+    }).catch(fail);   // a part does not arrive: no room
     return h;
   };
   const T4 = (x, z, ry = 0) => new THREE.Matrix4().makeRotationY(ry).setPosition(x, 0, z);
@@ -263,8 +269,8 @@ async function boot() {
   const E = 3.6, W = 'assets/world/', R = 'assets/room-lifecycles/';
   const wings = []; for (let k = 0; k < 44; k++) { const z = 30.7 - k * 2.6; wings.push(T4(WL, z, Math.PI / 2), T4(WR, z, -Math.PI / 2)); }
   const bays = []; for (let k = -2; k <= 7; k++) if (k !== 0) bays.push(T4(k * 3, ZB));
-  const machine = unit(W + 'module.bin', hallU, [1, 1], [T4(0, ST[4])], 0.2659 * 2.5, { lampK: 0.9 });
-  const sleds = unit(R + 'sled.bin', roomU, [0, 1], Array.from({ length: SLOTS }, () => T4(0, 0)), 1.5, { lampK: 0.5 });
+  const machine = unit(W + 'module.bin', hallU, [1, 1], [T4(0, ST[4])], 1.2, { lampK: 0.5 });
+  const sleds = unit(R + 'sled.bin', roomU, [0, 1], [T4(0, 0)], 1.5, { lampK: 0.5 });
   const steles = unit(R + 'stele.bin', roomU, [1, 1], TRACKS.map((t, i) => T4(TX(i), HEAD)), 1.25);
   steles.lit.array.set([0.8, 0.3, 0.3, 0.2, 0.2, 0.2]);                                                // only the live track's marker stands under a lamp
   const GG = [0, 1, 2, 4, 5];                                                                          // the gates that are gantries (the fourth is the Council's hoop)
@@ -282,8 +288,8 @@ async function boot() {
   { const len = HEAD - 0.5 - ST[5], m = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.008, len), glowMat(GREEN, 0.5)); m.position.set(0, 0.012, ST[5] + len / 2); m.renderOrder = 3; scene.add(m); }   // the live track carries current: one green line between its rails
   const ringGlow = (r0, r1, color) => { const m = new THREE.Mesh(new THREE.RingGeometry(r0, r1, 72), glowMat(color, 1)); m.renderOrder = 3; scene.add(m); return m; };
   const apprRing = ringGlow(0.955, 0.995, GREEN); apprRing.position.set(0, 1.34, ST[3]);                       // inside the Approve ring
-  const propRing = ringGlow(0.4, 0.425, PAPER); propRing.rotation.x = -Math.PI / 2; propRing.position.set(0, 0.6, ST[2]);   // Decide: the proposal's ring, as the desk's legend draws it
-  const propRing2 = ringGlow(0.62, 0.632, PAPER); propRing2.rotation.x = -Math.PI / 2; propRing2.position.set(0, 0.6, ST[2]);
+  const propRing = ringGlow(0.4, 0.425, PAPER); propRing.rotation.x = -Math.PI / 2; propRing.position.set(0, 0.335, ST[2]);   // Decide: the proposal's ring, as the desk's legend draws it
+  const propRing2 = ringGlow(0.62, 0.632, PAPER); propRing2.rotation.x = -Math.PI / 2; propRing2.position.set(0, 0.335, ST[2]);
 
   // ---------------------------------------------------------------- words in the world (the film's own prints)
   const fontsReady = (document.fonts && document.fonts.load) ? Promise.all([document.fonts.load('500 64px "IBM Plex Mono"'), document.fonts.load('400 64px "IBM Plex Mono"')]).catch(() => {}) : Promise.resolve();
@@ -316,7 +322,7 @@ async function boot() {
       names.forEach((nm, j) => print(nm, { h: 0.105, maxW: 0.84, at: [x, 1.2 - j * 0.15, z], flat: false, ink: live, k: 0.85, opt: small }));
       print(state, { h: 0.1, maxW: 0.84, at: [x, 0.42, z], flat: false, ink: live, k: 0.55, opt: { px: 72, weight: live ? 500 : 400, ls: 0.3 } });
     });
-    dirty = true;
+    ask();
   });
   await slice();
 
@@ -329,6 +335,10 @@ async function boot() {
       if (vW.y * uMir < 0.0) discard;
       vec3 col = vec3(0.0);
       ${kind === 0 ? 'col = vCol.rgb * vCol.a * (0.04 + 0.96 * smoothstep(1.2, 4.5, length(uCam - vW))) * quiet();' : ''}
+      ${kind === 1 ? /* glsl */`
+        float b = 0.6 + 0.4 * h11(floor(vW.x * 130.0) + vAux.x), up = smoothstep(0.5, -0.5, vL.y);            // the head of the press: dark steel, a brass collar, a hot face (as the Home draws it)
+        col = vec3(0.030, 0.034, 0.032) * b * (0.35 + 0.65 * up) * 2.2; col = mix(col, vec3(0.62, 0.40, 0.13) * b * 0.55, smoothstep(0.06, 0.04, abs(vL.y + 0.2)) * (1.0 - step(0.5, vN.y)));
+        col += vCol.rgb * vCol.a * smoothstep(-0.30, -0.5, vL.y);` : ''}
       ${kind === 2 ? /* glsl */`
         float front = step(0.5, abs(vN.z)); vec2 q = vL.xy + 0.5;
         float dl = length(vW - uLamp); float lit = exp(-dl * dl / 70.0) * 0.95 + 0.02;
@@ -336,7 +346,7 @@ async function boot() {
         float brush = 0.6 + 0.4 * h11(floor(vW.y * 140.0) + vAux.x * 7.0);
         vec3 brass = vec3(0.86, 0.58, 0.2) * lit * brush * mix(0.3, 1.0, front);
         float row = floor(q.y * 16.0), fr = fract(q.y * 16.0); float len = 0.3 + 0.55 * h11(row * 3.7 + vAux.x * 91.0);
-        float ink = front * step(2.0, row) * step(row, 11.0) * step(0.36, fr) * step(fr, 0.6) * step(0.12, q.x) * step(q.x, 0.12 + len * 0.76);
+        float ink = front * step(2.0, row) * step(row, 11.0 - 3.0 * vAux.y) * step(0.36, fr) * step(fr, 0.6) * step(0.12, q.x) * step(q.x, 0.12 + len * 0.76);
         ink = max(ink, front * step(13.0, row) * step(row, 13.5) * step(0.2, fr) * step(fr, 0.75) * step(0.12, q.x) * step(q.x, 0.88));   // the hash line
         brass *= 1.0 - ink * 0.8;
         vec3 e2 = abs(vL) * 2.0; float rim = smoothstep(0.93, 1.0, max(e2.x, e2.y)) * front;
@@ -374,105 +384,92 @@ async function boot() {
     lamps.done(); }
   // the opening is lit green from inside its jambs
   { const jl = boxes(2, 0, true), jg = lin('#2FA873'); [-1, 1].forEach((sd, k) => { jl.put(k, sd * 0.372, 1.23, ZB, 0.012, 2.26, 0.84); jl.tint(k, jg, 0.3); }); jl.done(); }
-  const NSC = 9, sheets = boxes(SLOTS, 0, true), trails = boxes(SLOTS, 0, true), scores = boxes(NSC + 1, 0, true), exe = boxes(2, 0, true);
+  // a lamp under the press's yoke, front and back
+  { const yl = boxes(2, 0, true); [0.40, -0.40].forEach((dz, k) => { yl.put(k, 0, 1.612, ST[4] + dz, 1.1, 0.012, 0.03); yl.tint(k, LAMP, k ? 1.2 : 1.8); }); yl.done(); }
+  const NSC = 9, scores = boxes(NSC + 1, 0, true), exe = boxes(2, 0, true), head = boxes(2, 1, false);
   const recs = boxes(REC.n, 2, false), links = boxes(REC.n, 0, true);
-  const PAPERHOT = lin('#FFF1D8', 0.85), APPROVED = lin(C.hot, 1.6), REJ = lin(C.reject, 2.8), DASH = lin(C.hot, 3.0);
-  const Z0 = 5.3, ZA = ST[3] + 0.75, ZM = ST[4] + 1.02;                                                     // where a sled starts, waits before the ring, stops at the machine
-  // one action's round, by its age. It is carried to a gate in MV seconds and stands there until the line indexes again.
-  // TA: the Council answers. TL: it leaves for the boundary. TM: the machine has it. TD: what was executed runs on. TR: the record has it
-  const MV = 1.5, TA = 3 * P + MV + 0.6, TL = 4 * P - 0.6, TM = TL + 2.5, TD = 5 * P, TR = TD + 1.2;
-  const zAt = (a) => a < P ? lerp(Z0, ST[0], sstep(0, MV, a)) : a < 2 * P ? lerp(ST[0], ST[1], sstep(P, P + MV, a)) : a < 3 * P ? lerp(ST[1], ST[2], sstep(2 * P, 2 * P + MV, a)) : a < TL ? lerp(ST[2], ZA, sstep(3 * P, 3 * P + MV, a)) : lerp(ZA, ZM, sstep(TL, TM, a));
-  const onMove = (a) => (a < 3 * P + MV ? a % P < MV : a > TL && a < TM);
-  const GON = [MV, P + MV, 2 * P + MV, 3 * P + MV, TM, TR], GOFF = [P, 2 * P, 3 * P, TL, TD, PER];          // when an action stands at each gate
-  const tagHero = new THREE.Vector3(); let heroGate = 0, heroOk = 0, heroOn = 0, heroKind = 0, curS = 0;
-  const fx = { sig: 0, pred: 0, predP: 0, dec: 0, appr: 0, rej: 0, exe: -1, exeK: 0 };
+  const MINT = new THREE.Vector3(0.46, 1.0, 0.72), WHITE = new THREE.Vector3(1.0, 0.95, 0.86);
+  const ZA = ST[3] + 0.75, ZM = ST[4] + 1.02, stroke = (a) => a < 0 ? 0 : a < 0.16 ? sstep(0, 0.16, a) : a < 0.55 ? 1 : 1 - sstep(0.55, 1.5, a);   // the press: down hard, a moment's weight, up slowly
+  // the order's sheet: its number, what it is, and a line for each gate, ticked as it passes (drawn again only when it changes)
+  const sheetCv = document.createElement('canvas'), sheetTex = new THREE.CanvasTexture(sheetCv); sheetCv.width = 288; sheetCv.height = 400; sheetTex.colorSpace = THREE.SRGBColorSpace; sheetTex.anisotropy = 8;
+  let ticked = -2;
+  const drawSheet = (n) => {
+    if (n === ticked) return; ticked = n; const c = sheetCv.getContext('2d'), ink = '#000';
+    c.fillStyle = '#FFFFFF'; c.fillRect(0, 0, 288, 400); c.fillStyle = ink; c.textBaseline = 'alphabetic';
+    c.font = '600 56px "IBM Plex Mono", ui-monospace, monospace'; c.fillText(ORDER, 24, 66, 242); c.font = '600 34px "IBM Plex Sans", sans-serif'; c.fillText(SIDE, 24, 112); c.fillRect(24, 134, 240, 3);
+    GATES.forEach((g, i) => { const y = 176 + i * 38, on = i < n; c.globalAlpha = on ? 1 : 0.55; c.font = '500 27px "IBM Plex Sans", sans-serif'; c.fillText(g.slice(3), 62, y); c.lineWidth = 3; c.strokeStyle = ink; c.strokeRect(27, y - 19, 18, 18); if (on) { c.fillStyle = '#147A55'; c.fillRect(25.5, y - 20.5, 21, 21); c.fillStyle = ink; } });
+    c.globalAlpha = 1; sheetTex.needsUpdate = true;
+  };
+  const SW = 0.36, SH = 0.5, sheetMat = () => new THREE.MeshBasicMaterial({ map: sheetTex, side: THREE.DoubleSide });
+  const sheet = new THREE.Mesh(new THREE.PlaneGeometry(SW, SH), sheetMat()), sheetImg = new THREE.Mesh(sheet.geometry, sheetMat()); sheetImg.scale.y = -1; scene.add(sheet, sheetImg); fontsReady.then(() => { ticked = -2; ask(); });
+  // and its entry in the ledger: the same number, cut in the newest record
+  const entry = []; fontsReady.then(() => { entry.push(print(ORDER, { h: 0.19, maxW: 0.72, at: [-0.375, 1.17, REC.z0 + 0.045], flat: false, ink: true, align: 1, opt: { ls: 0 } }), print(SIDE.toUpperCase(), { h: 0.1, at: [-0.375, 1.03, REC.z0 + 0.045], flat: false, ink: true, align: 1, opt: { px: 72, ls: 0.12 } })); });
+  // where the order stands, by the camera's own line (sw): it leaves each gate with the reader
+  const WAY = [[0, 0.1], [2, 0.1], [3, ST[1]], [4, ST[2]], [5, ZA], [6, ZB - 1.35], [7, ZM], [9, ZM]];
+  const zAt = (sw) => { let i = 0; while (i < WAY.length - 2 && sw > WAY[i + 1][0]) i++; const [a, za] = WAY[i], [b, zb] = WAY[i + 1]; return lerp(za, zb, clamp((sw - a) / (b - a))); };
+  const tagHero = new THREE.Vector3(), tagSide = [0, 0]; let heroOn = 0, heroGate = 0, heroDone = false, ev = 0, evZone = -1;   // ev: for how long the order has stood where it is
   // one story: the reader's place is one number (0 the first screen, 1 the head of the track, 2-5 four gates, 6 the boundary,
   // 7-8 two gates). The words, the lit gate, the number on the rail and the label on the action all follow it, so they name the same gate
   const ZGATE = [-1, -1, 0, 1, 2, 3, -1, 4, 5];
-  let zone = 0, narrowNow = false; const op = new Float32Array(9), glw = new Float32Array(6).fill(1), glT = new Float32Array(6); op[0] = 1;
+  const tmpC = new THREE.Vector3(); let zone = 0, narrowNow = false; const op = new Float32Array(9), glw = new Float32Array(6).fill(1), glT = new Float32Array(6); op[0] = 1;
   function setStage(sv, dt, portrait) {
     narrowNow = portrait; let z = sv < 0.5 ? 0 : Math.min(8, Math.floor(sv + 0.5));
     if (Math.abs(z - zone) === 1 && Math.abs(sv - (Math.min(z, zone) + 0.5)) < 0.03) z = zone;                 // no flicker on the line between two places
     zone = z;
     // only the reader's gate is lit; the next one's sign stays dark until the hand-over. The first screen shows them all, the head of the tracks none (its markers are the lit thing), the boundary shows what lies past it
     for (let g = 0; g < 6; g++) glT[g] = z === 0 ? (portrait && g ? 0.3 : 1) : z === 1 ? 0.1 : z === 6 ? [0.1, 0.1, 0.1, 0.55, 0.9, 0.55][g] : ZGATE[z] === g ? 1 : 0.1;
-    const now = !(dt < 1); let busy = false, out = 0;
+    const now = !(dt < 1), here = reduced || Math.abs(sv - z) < 0.3 || sv > 8; let busy = false, out = 0;   // here: near enough to its station for its words to stand
     for (let i = 0; i < 9; i++) if (i !== z) out = Math.max(out, op[i]);
-    for (let i = 0; i < 9; i++) {                                                                              // the words: the old line goes, then the new one comes; never two over each other, never none at rest
-      const to = i === z ? 1 : 0; if (to && out > 0.35 && !now) { busy = true; continue; }
+    for (let i = 0; i < 9; i++) {                                                                              // the words: the old line goes, then the new one comes; never two over each other; at rest never none (rest(), below)
+      const to = i === z && here ? 1 : 0; if (to && out > 0.04 && !now) { busy = true; continue; }
       op[i] += (to - op[i]) * (now ? 1 : 1 - Math.exp(-dt / (to ? 0.11 : 0.06))); if (Math.abs(to - op[i]) < 0.004) op[i] = to; else busy = true;
     }
     for (let g = 0; g < 6; g++) { glw[g] += (glT[g] - glw[g]) * (now ? 1 : 1 - Math.exp(-dt / 0.16)); if (Math.abs(glT[g] - glw[g]) < 0.004) glw[g] = glT[g]; else busy = true; }
+    if (z !== evZone) { evZone = z; ev = 0; }
+    if (now) ev = 9; else if (Math.abs(sv - z) < 0.16 || sv > 8) ev += dt;      // past the last station the page below rises and a reader may stop anywhere: the order still gets to the record
     return busy;
   }
-  function updateWorld(t) {
-    let pulse = null, appended = 0, best = 1e9; heroOn = 0;
-    fx.sig = fx.pred = fx.dec = fx.appr = fx.rej = fx.exeK = 0; fx.exe = -1;
-    const near = ZGATE[zone] >= 0 ? ZGATE[zone] : zone < 2 ? 0 : curS < 6 ? 3 : 4;                            // the gate the reader stands at
-    for (let i = 0; i < SLOTS; i++) {
-      const tt = t + i * P, cyc = Math.floor(tt / PER), a = tt - cyc * PER;
-      const rej = i === 2 && cyc % 3 === 2;                                                                  // now and then one is stopped at Approve: it goes no further (the page's own drawing of that gate shows it)
-      const gate = a < P ? 0 : a < 2 * P ? 1 : a < 3 * P ? 2 : a < TL ? 3 : a < TD ? 4 : 5;
-      const zs = zAt(rej ? Math.min(a, TL) : a);
-      let z = zs, x = 0, y = 0.34, sx = 0.3, sy = 0.4, sz = 0.02, c = PAPERHOT, kk = sstep(0, 0.5, a), sk = kk, tl = onMove(a) ? 1.1 : 0;
-      if (a < P + 0.4) fx.sig = Math.max(fx.sig, sstep(MV - 0.2, MV + 0.4, a) * (1 - sstep(P - 0.1, P + 0.4, a)));
-      if (a > P + MV - 0.2 && a < 2 * P + 0.4) { fx.pred = sstep(P + MV - 0.2, P + MV, a) * (1 - sstep(2 * P - 0.1, 2 * P + 0.4, a)); fx.predP = clamp((a - P - MV) / 0.9); }
-      if (a > 2 * P && a < 3 * P + 0.6) fx.dec = Math.max(fx.dec, sstep(2 * P + MV - 0.1, 2 * P + MV + 0.4, a) * (1 - sstep(3 * P - 0.1, 3 * P + 0.5, a)));
-      if (rej) {
-        if (a > TA) {
-          const b = a - TA, dn = sstep(2.4, 3.1, b); c = REJ;
-          y = lerp(0.34, 0.03, dn); x = lerp(0, -0.78, dn); sy = lerp(0.4, 0.02, dn); sz = lerp(0.02, 0.4, dn);   // it is laid down beside the track
-          kk = (0.8 + 0.2 * Math.sin(b * 16) * (1 - sstep(0, 0.9, b))) * (1 - 0.8 * sstep(2.8, 4.0, b)) * (1 - sstep(8.5, 11.5, b));
-          sk = 1 - sstep(3.0, 4.2, b); fx.rej = Math.max(fx.rej, 1 - sstep(0, 2.2, b)); tl = 0;
-          if (b < 1.2) pulse = [0, z, b * 1.6, (1 - b / 1.2) * 0.9];
-        }
-      } else {
-        if (a > TA) { c = APPROVED; if (a < TM) fx.appr = Math.max(fx.appr, (0.5 + 0.5 * (1 - sstep(0, 1.4, a - TA))) * (1 - sstep(TL + 0.7, TM, a))); }   // the ring answers and stays green while the action stands in it
-        if (a > TM) { const e = a - TM; if (e < 4.4) { fx.exe = e; fx.exeK = 1 - sstep(TD - TM - 0.3, TD - TM + 0.7, e); } kk *= 1 - sstep(1.1, 1.5, e); sk = 1 - sstep(2.2, 3.4, e); tl = 0; }
-        if (a > TD && a < TD + 1.5) { const e = (a - TD) / 1.2; c = DASH; z = lerp(ST[4] - 0.62, ST[5], clamp(e)); y = -0.025; sx = 0.07; sy = 0.03; sz = 0.8; kk = sstep(0, 0.1, e) * (1 - sstep(0.92, 1.1, e)); }   // what was executed runs on to Settle
-      }
-      appended += (i === 2 ? cyc - Math.floor((cyc + 1) / 3) : cyc) + (rej ? 0 : sstep(TR, TR + 0.7, a));
-      const cp0 = camera.position, dc = Math.hypot(x - cp0.x, y - cp0.y, z - cp0.z); kk *= 0.1 + 0.9 * sstep(0.9, 3.2, dc);
-      if (a < TD) kk *= 0.22 + 0.78 * glw[gate];                                                              // the action at the reader's gate is the lit one
-      sheets.put(i, x, y + 0.085, z, sx, sy, sz); sheets.tint(i, c, kk);
-      trails.put(i, x, 0.3, z + 0.02 + tl / 2, 0.02, 0.006, Math.max(tl, 0.001)); trails.tint(i, c, tl > 0.01 ? kk * 0.3 : 0);
-      if (sleds.mesh) { const M = sleds.mesh.instanceMatrix.array, o = i * 16; M[o + 13] = sk < 0.02 ? -4 : 0; M[o + 14] = zs; sleds.lit.array[i] = sk * (0.3 + 0.7 * Math.max(...ST.map((sz0, g) => Math.exp(-Math.pow(zs - sz0, 2) / 3) * glw[g]))); }
-      // the label rides with the action that stands at the reader's gate (never one that was stopped), for as long as it stands there
-      if (!rej && gate === near) {
-        best = 0; heroGate = gate; heroOk = a > TA ? 1 : 0; heroKind = (cyc + i) % 2;
-        heroOn = sstep(GON[gate] + 0.05, GON[gate] + 0.4, a) * (1 - sstep(GOFF[gate] - 0.45, GOFF[gate] - 0.1, a));
-        if (a > TR) tagHero.set(-0.48, 1.74, REC.z0); else if (a > TD) tagHero.set(0, 0.3, z); else tagHero.set(0, 0.74, z);
-      }
-    }
-    sheets.done(); trails.done();
-    if (sleds.mesh) { sleds.mesh.instanceMatrix.needsUpdate = true; sleds.lit.needsUpdate = true; }
-    if (pulse) floorU.uPulse.value.set(pulse[0], pulse[1], pulse[2], pulse[3]); else floorU.uPulse.value.w = 0;
-    swarmU.uSig.value = fx.sig; swarmU.uLit.value = 0.12 + 0.88 * glw[0];
+  function updateWorld(t, sw) {
+    const g = ZGATE[zone], past = (st, after = 0) => zone > st || (zone === st && ev > after);
+    // each gate does its one thing when the order has arrived
+    const pred = zone === 3 ? clamp((ev - 0.25) / 1.1) : zone > 3 ? 1 : 0, dec = zone === 4 ? sstep(0.2, 0.9, ev) : 0, appr = past(5, 1.0) ? (zone === 5 ? sstep(1.0, 1.5, ev) : 1) : 0;
+    const press = zone === 7 ? ev - 0.75 : zone > 7 ? 9 : -1, kept = zone === 8 ? sstep(0.35, 1.5, ev) : 0, z = zAt(sw), gone = zone === 8 ? 1 : 0;
+    // the order: on its sled, white; mint once it is approved
+    const show = (1 - gone) * (1 - op[1]), k = (0.62 + 0.38 * Math.max(glw[0] * (zone < 3 ? 1 : 0), g >= 0 ? glw[g] : 1)) * show, c = tmpC.copy(WHITE).lerp(MINT, appr).multiplyScalar(1.45 * k);
+    sheet.position.set(0, 0.34 + 0.02 + SH / 2, z + 0.012); sheetImg.position.set(0, -sheet.position.y, z + 0.012); sheet.visible = sheetImg.visible = show > 0.02;
+    sheet.material.color.setRGB(c.x, c.y, c.z); sheetImg.material.color.setRGB(c.x * 0.5, c.y * 0.5, c.z * 0.5);
+    drawSheet(zone < 2 ? 0 : Math.min(6, (g >= 0 ? g : 4) + (g < 0 ? 0 : g === 0 ? 1 : g === 1 ? (pred >= 1 ? 1 : 0) : g === 2 ? (dec > 0.5 ? 1 : 0) : g === 3 ? (appr > 0.5 ? 1 : 0) : press > 0.1 ? 1 : 0)));
+    if (sleds.mesh) { const M = sleds.mesh.instanceMatrix.array; M[13] = show > 0.02 ? 0 : -4; M[14] = z; sleds.lit.array[0] = 0.35 + 0.65 * k; sleds.mesh.instanceMatrix.needsUpdate = true; sleds.lit.needsUpdate = true; }
+    // the label rides with it: its number and its direction never change, what is said of it does
+    heroGate = zone < 2 ? 0 : g >= 0 ? g : 3; heroDone = zone === 6 || (heroGate === 0 ? true : heroGate === 1 ? pred >= 1 : heroGate === 2 ? dec > 0.5 : heroGate === 3 ? appr > 0.5 : heroGate === 4 ? press > 0.1 : kept > 0.6);
+    heroOn = zone === 1 ? 0 : 1;
+    if (zone === 8) { tagHero.set(0, 1.62, REC.z0 + 0.04); tagSide[0] = -0.49; tagSide[1] = 0.49; } else { tagHero.set(0, sheet.position.y, z); tagSide[0] = -0.24; tagSide[1] = 0.24; }
+    swarmU.uSig.value = zone < 3 ? 0.55 : 0; swarmU.uLit.value = 0.12 + 0.88 * glw[0];
     // each gate's lamp, its brass, its pool on the floor and its name before it: lit for the gate the reader stands at
     for (let g = 0; g < 6; g++) floorU.uLit.value[g] = glw[g];
     GG.forEach((g, j) => { lamps.tint(j, LAMP, 2.6 * glw[g]); gantries.lit.array[j] = 0.06 + 0.94 * glw[g]; }); lamps.tint(5, LAMP, 2.6 * glw[3]); lamps.done();
     gantries.lit.needsUpdate = true; hoop.lit.array[0] = 0.25 + 0.75 * glw[3]; hoop.lit.needsUpdate = true; machine.lit.array[0] = 0.3 + 0.7 * glw[4]; machine.lit.needsUpdate = true;
     floorNames.forEach((m, g) => { if (m) m.material.color.setRGB(PAPER.x, PAPER.y, PAPER.z).multiplyScalar(0.34 * (0.12 + 0.88 * glw[g]) * (narrowNow ? 1 - op[0] : 1)); });
     // Predict: models score. A short row of marks under the lintel fills, left to right
-    for (let k = 0; k < NSC; k++) { const on = fx.pred * sstep(k / NSC, (k + 1) / NSC, fx.predP), hgt = 0.12 + 0.5 * hash(k * 7.3 + Math.floor(t / P) * 3.1); scores.put(k, -0.72 + k * 0.18, 2.0 + hgt / 2, ST[1], 0.05, hgt, 0.02); scores.tint(k, k === 6 ? HOT : PAPER, (0.16 + on * (k === 6 ? 2.4 : 1.3)) * (0.15 + 0.85 * glw[1])); }
+    for (let k = 0; k < NSC; k++) { const on = (zone === 3 || zone < 2 ? 1 : 0) * sstep(k / NSC, (k + 1) / NSC, zone < 2 ? 1 : pred), hgt = 0.12 + 0.5 * hash(k * 7.3 + 3.1); scores.put(k, -0.72 + k * 0.18, 2.0 + hgt / 2, ST[1], 0.05, hgt, 0.02); scores.tint(k, k === 6 ? HOT : PAPER, (0.16 + on * (k === 6 ? 2.4 : 1.3)) * (0.15 + 0.85 * glw[1])); }
     scores.put(NSC, 0, 1.985, ST[1], 1.62, 0.008, 0.02); scores.tint(NSC, PAPER, 0.5 * (0.15 + 0.85 * glw[1])); scores.done();
     // Decide: the proposal's ring
-    propRing.material.color.setRGB(PAPER.x, PAPER.y, PAPER.z).multiplyScalar((0.12 + fx.dec * 1.5) * (0.2 + 0.8 * glw[2])); propRing.scale.setScalar(0.6 + 0.4 * fx.dec);
-    propRing2.material.color.setRGB(PAPER.x, PAPER.y, PAPER.z).multiplyScalar((0.06 + fx.dec * 0.5) * (0.2 + 0.8 * glw[2])); propRing2.scale.setScalar(0.7 + 0.3 * fx.dec);
-    // Approve: the ring answers, green or (the one that is stopped) orange-red
-    { const no = fx.rej > fx.appr, c = no ? REJ : GREEN; apprRing.material.color.setRGB(c.x, c.y, c.z).multiplyScalar((no ? 0.15 + fx.rej * 0.6 : 0.35 + fx.appr * 2.6) * (0.1 + 0.9 * glw[3])); }
-    // Execute: the machine runs it once. Its bar fills left to right, once
-    { const k = fx.exe >= 0 ? fx.exeK : 0, w = 1.2 * Math.max(0.02, sstep(0.1, 1.2, fx.exe));
-      exe.put(0, 0, 0.535, ST[4] + 0.42, 1.2, 0.022, 0.03); exe.tint(0, HOT, 0.1 + k * 0.25);
-      exe.put(1, -0.6 + w / 2, 0.54, ST[4] + 0.42, w, 0.03, 0.05); exe.tint(1, HOT, k * 3.4); exe.done();
-      machine.col.array.set([GREEN.x, GREEN.y, GREEN.z, k]); machine.col.needsUpdate = true; }
-    // Settle: the record, a row that only grows; each entry links to the one before
-    const base = Math.floor(appended), sl = appended - base;
+    propRing.material.color.setRGB(PAPER.x, PAPER.y, PAPER.z).multiplyScalar((0.12 + dec * 1.5) * (0.2 + 0.8 * glw[2])); propRing.scale.setScalar(0.6 + 0.4 * dec);
+    propRing2.material.color.setRGB(PAPER.x, PAPER.y, PAPER.z).multiplyScalar((0.06 + dec * 0.5) * (0.2 + 0.8 * glw[2])); propRing2.scale.setScalar(0.7 + 0.3 * dec);
+    // Approve: the ring is pale while the policy is checked, and green when the order has passed
+    { const a = appr, m = 0.4 + a * 2.2; apprRing.material.color.setRGB(lerp(PAPER.x * 0.6, GREEN.x, a), lerp(PAPER.y * 0.6, GREEN.y, a), lerp(PAPER.z * 0.6, GREEN.z, a)).multiplyScalar(m * (0.1 + 0.9 * glw[3])); }
+    // Execute: the press comes down once, and its bed answers
+    { const down = stroke(press), y = 1.36 - 0.52 * down, hot = down * 2.4 + (press > 0.16 ? 0.5 * glw[4] : 0), w = 1.2 * Math.max(0.02, sstep(0.12, 0.7, press));
+      head.put(0, 0, y, ST[4], 0.98, 0.42, 0.62); head.tint(0, HOT, hot); head.put(1, 0, (y + 0.21 + 1.64) / 2, ST[4], 0.13, Math.max(0.01, 1.64 - y - 0.21), 0.13); head.tint(1, HOT, 0); head.done();
+      exe.put(0, 0, 0.535, ST[4] + 0.505, 1.4, 0.014, 0.012); exe.tint(0, HOT, 0.1); exe.put(1, 0, 0.537, ST[4] + 0.508, w * 1.16, 0.018, 0.014); exe.tint(1, HOT, press > 0.1 ? 2.2 * glw[4] : 0); exe.done();
+      machine.col.array.set([GREEN.x, GREEN.y, GREEN.z, press > 0.1 ? 0.35 + 0.65 * down : 0]); machine.col.needsUpdate = true; }
+    // Settle: the ledger, a row that only grows; this order's entry is the newest, and it links to the one before
+    entry.forEach((m) => { m.material.opacity = sstep(0.75, 1, kept); });
     for (let i = 0; i < REC.n; i++) {
-      const slot = i + sl - 1, z = REC.z0 - Math.max(slot, 0) * REC.step, rise = clamp(slot + 1);
-      recs.put(i, 0, 0.78 * rise + (rise - 1) * 0.8, z, 0.95, 1.56, 0.07); recs.aux.array[i * 4] = hash((base - i) * 3.3);
-      recs.tint(i, GREEN, i === 0 ? 0.5 * (1 - sstep(0.5, 1, sl)) * Math.min(1, sl * 6) : 0);
-      links.put(i, -0.3, 1.63 * rise, z - REC.step / 2, 0.022, 0.022, slot > 0 ? REC.step : 0.001); links.tint(i, GREEN, 1.1 * rise);
+      const slot = i + kept - 1, z = REC.z0 - Math.max(slot, 0) * REC.step, rise = clamp(slot + 1);
+      recs.put(i, 0, 0.78 * rise + (rise - 1) * 0.8, z, 0.95, 1.56, 0.07); recs.aux.array[i * 4] = hash((40 - i) * 3.3); recs.aux.array[i * 4 + 1] = i ? 0 : 1;
+      recs.tint(i, GREEN, i === 0 ? 0.5 * (1 - sstep(0.6, 1, kept)) * Math.min(1, kept * 6) : 0);
+      links.put(i, -0.3, 1.63 * rise, z - REC.step / 2, 0.022, 0.022, slot > 0 ? REC.step : 0.001); links.tint(i, GREEN, (i ? 1.1 : 2.4) * rise);
     }
     recs.aux.needsUpdate = true; recs.done(); links.done();
   }
@@ -509,10 +506,10 @@ async function boot() {
   const devU = {
     tScene: { value: null }, tBloom: { value: null }, tStreak: { value: null }, uRes: { value: new THREE.Vector2(1, 1) },
     uExposure: { value: 1.0 }, uBloom: { value: 0.62 }, uStreak: { value: 0.16 }, uGrain: { value: 0.018 }, uVig: { value: 0.5 }, uFrame: { value: 0 },
-    uFade: { value: 0 }, uInk: { value: lin(C.ink) }, uScrim: { value: new THREE.Vector4(0, 0, 0, 0) }, uSide: { value: 1 }, uTop: { value: 0.08 }, uKnee: { value: 0.35 }, uLift: { value: 0 }, uStrip: { value: 0 }, uScrimT: { value: new THREE.Vector2(0, 0) }, uRail: { value: 0 },
+    uFade: { value: 0 }, uInk: { value: lin(C.ink) }, uScrim: { value: new THREE.Vector4(0, 0, 0, 0) }, uSide: { value: 1 }, uTop: { value: 0.08 }, uKnee: { value: 0.35 }, uLift: { value: 0 }, uStrip: { value: 0 }, uScrimT: { value: new THREE.Vector2(0, 0) },
   };
   const developMat = fsMat(devU, /* glsl */`
-      uniform sampler2D tScene, tBloom, tStreak; uniform vec2 uRes; uniform float uExposure, uBloom, uStreak, uGrain, uVig, uFrame, uFade; uniform vec4 uScrim; uniform vec3 uInk; uniform float uSide, uTop, uKnee, uLift, uStrip; uniform vec2 uScrimT; uniform float uRail; varying vec2 vUv;
+      uniform sampler2D tScene, tBloom, tStreak; uniform vec2 uRes; uniform float uExposure, uBloom, uStreak, uGrain, uVig, uFrame, uFade; uniform vec4 uScrim; uniform vec3 uInk; uniform float uSide, uTop, uKnee, uLift, uStrip; uniform vec2 uScrimT; varying vec2 vUv;
       vec3 rrt(vec3 v){ vec3 a = v * (v + 0.0245786) - 0.000090537; vec3 b = v * (0.983729 * v + 0.4329510) + 0.238081; return a / b; }
       vec3 film(vec3 c){
         const mat3 inM = mat3(0.59719, 0.07600, 0.02840, 0.35458, 0.90834, 0.13383, 0.04823, 0.01566, 0.83777);
@@ -530,7 +527,6 @@ async function boot() {
         sc = max(sc, uScrimT.y * smoothstep(1.0 - uScrimT.x, 1.0 - uScrimT.x * 0.55, vUv.y));          // or from the top, under a line set across the picture
         c *= 1.0 - clamp(sc, 0.0, 0.985);                                                 // where the words stand, the room is quieter
         c *= 1.0 - mix(0.78, 0.9, uStrip) * smoothstep(1.0 - uTop * mix(2.4, 2.6, uStrip), 1.0 - uTop * mix(0.7, 1.8, uStrip), vUv.y);            // and under the page's own bar
-        c *= 1.0 - uRail * smoothstep(0.895, 0.965, vUv.x) * smoothstep(0.24, 0.38, vUv.y) * (1.0 - smoothstep(0.62, 0.76, vUv.y));   // and behind the gate numbers
         c *= uExposure * 1.2;
         c *= mix(vec3(0.9, 1.0, 0.965), vec3(1.0), smoothstep(0.02, 0.5, dot(c, LW)));   // the darks lean to the brand's ink green
         c = film(c);
@@ -546,7 +542,7 @@ async function boot() {
 
   let Wd = 2, Hd = 2, CW = 1, CH = 1, quality = 1, sceneRT = null, bd = [], bu = [], sk = [];
   const NB = phone ? 4 : 5;
-  const rt = (w, h, depth) => new THREE.WebGLRenderTarget(Math.max(2, Math.round(w)), Math.max(2, Math.round(h)), { type: rtType, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: false, depthBuffer: !!depth });
+  const rt = (w, h, depth) => new THREE.WebGLRenderTarget(Math.max(2, Math.round(w)), Math.max(2, Math.round(h)), { type: rtType, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: false, depthBuffer: !!depth, samples: depth && hdr && quality === 1 ? (phone ? 2 : 4) : 0 });   // smooth edges, the first thing a slow card gives up
   function resize() {
     CW = stage.clientWidth || 1; CH = stage.clientHeight || 1;
     const dpr = Math.min(window.devicePixelRatio || 1, phone ? 2 : 1.5) * quality;
@@ -557,7 +553,7 @@ async function boot() {
     sceneRT = rt(Wd, Hd, true); bd = []; bu = [];
     for (let i = 0; i < NB; i++) { const k = 2 ** (i + 1); bd.push(rt(Wd / k, Hd / k)); bu.push(rt(Wd / k, Hd / k)); }
     sk = [rt(Wd / 4, Hd / 4), rt(Wd / 4, Hd / 4)];
-    devU.uRes.value.set(Wd, Hd); camera.aspect = Wd / Hd; dirty = true;
+    devU.uRes.value.set(Wd, Hd); camera.aspect = Wd / Hd; ask();
     const nav = document.querySelector('.nav'); devU.uTop.value = nav && innerHeight ? Math.min(0.14, nav.getBoundingClientRect().height / innerHeight) : 0.08;
   }
   await slice();
@@ -583,20 +579,21 @@ async function boot() {
   const show = (el, o, y) => { el.style.opacity = o.toFixed(3); el.style.transform = reduced || y == null ? 'none' : `translate3d(0,${y.toFixed(1)}px,0)`; };   // never visibility:hidden: a screen reader reads the whole story in order wherever the camera is
 
   const foot = host.querySelector('.lr-foot'), join = host.querySelector('.lr-join'), lastBeat = beats[beats.length - 1];
-  let cover = 0, lastH = 0, lastB = 0, navB = 72, joinN = null, firstF = 0.34;
+  let cover = 0, lastH = 0, lastB = 0, lastTop = 1e4, navB = 72, joinN = null, firstF = 0.34;
   const measure = () => { lastH = lastBeat ? lastBeat.offsetHeight : 0; lastB = lastBeat && mqNarrow.matches ? parseFloat(getComputedStyle(lastBeat).bottom) || 0 : 0; const nav = document.querySelector('.nav'); navB = nav ? nav.getBoundingClientRect().height : 72; if (first && mqNarrow.matches && scrollY < 8) firstF = clamp((stage.getBoundingClientRect().bottom - first.getBoundingClientRect().top) / CH, 0.3, 0.45); };   // on a short phone the headline starts higher: its ground follows it
   function updateDom(sv) {
     const portrait = mqNarrow.matches;
     // how much of the stage's foot the next section has risen over
     const nx = host.nextElementSibling, sr = stage.getBoundingClientRect(); cover = nx ? clamp(sr.bottom - nx.getBoundingClientRect().top, 0, CH) : 0;
-    if (first) { show(first, op[0], (1 - op[0]) * -12); first.inert = op[0] < 0.05; }
-    if (intro) { show(intro, op[1], (1 - op[1]) * (zone === 1 ? 14 : -10)); intro.inert = op[1] < 0.05; }
+    // unseen words stay in the reading order for a screen reader; they cannot be hit, and focus on their link brings them back
+    if (first) { show(first, op[0], (1 - op[0]) * -12); first.style.pointerEvents = op[0] < 0.05 ? 'none' : ''; }
+    if (intro) show(intro, op[1], (1 - op[1]) * (zone === 1 ? 14 : -10));
     beats.forEach((li, i) => {
-      let o = op[i + 2], ty = (1 - o) * (zone === i + 2 ? 14 : -10);
+      let o = op[i + 2], ty = (1 - o) * (zone === i + 2 ? 14 : -10); if (li === lastBeat) lastTop = 1e4;
       if (reduced) ty = 0;
       if (li === lastBeat && cover > 0) {                                           // the last gate's words ride above the seam while the next section rises: they stay readable for as long as there is room under the bar
         if (!lastH) measure();
-        const bottom = portrait ? CH - lastB : CH / 2 + lastH / 2, ride = Math.max(0, bottom - (CH - cover - 56)), top = bottom - lastH - ride;
+        const bottom = portrait ? CH - lastB : CH / 2 + lastH / 2, ride = Math.max(0, bottom - (CH - cover - 56)), top = bottom - lastH - ride; lastTop = top;
         ty -= ride; o *= clamp((top - navB - (portrait ? 28 : -14)) / 36) * (1 - sstep(0.22, 0.34, cover / CH));   // and give way once the session's own heading has arrived
       }
       li.style.opacity = o.toFixed(3); li.style.transform = ty ? `translate3d(0,${ty.toFixed(1)}px,0)` : 'none';
@@ -623,32 +620,28 @@ async function boot() {
       devU.uScrimT.value.set(0.5, 0.93 * k6);   // the boundary's two lines stand on night: no lamp of the next gate reads through them
       G.uQuiet.value.set(-0.34, 0.16, Math.max(0.9 * scL, 0.86 * q0), 0.5 * q0);
     }
-    devU.uRail.value = portrait ? 0 : 0.8 * sstep(1.5, 1.8, sv);
     devU.uFade.value = Math.max(0.28 * sstep(8.5, 9.0, sv), sstep(0.32, 0.45, cover / CH));   // past half a screen of the session the room is night, and its foot line leaves with it
-    root.classList.toggle('lr-over', onScreen && host.getBoundingClientRect().bottom - CH * 0.6 > 120);
+    root.classList.toggle('lr-over', onScreen && host.getBoundingClientRect().bottom - CH * 0.5 > 120);
   }
-  // the words that ride on the action the reader is beside: what it is, and the gate it is at
-  let tagW = 0, tagTxt = '';
+  // the label that rides on the order: its number, its direction, and what the gate it stands at has to say of it. At the
+  // record a phone has it over the entry whatever it says: beside it the shorter word fitted and the longer one did not
+  let tagTxt = '';
+  const [tagNo, tagSay] = tag ? [tag.firstElementChild, tag.lastElementChild] : [];
   function placeTag(sv) {
     if (!tag) return;
-    const narrow = mqNarrow.matches;
-    let o = heroOn * (ZGATE[zone] >= 0 ? op[zone] : 0);
+    const narrow = mqNarrow.matches; let o = heroOn * op[zone];
     if (o > 0.02) {
-      const txt = heroKind + '|' + heroGate + '|' + heroOk;
-      if (txt !== tagTxt) { tagTxt = txt; tag.firstElementChild.textContent = heroKind ? 'Create' : 'Redeem'; tag.lastElementChild.textContent = GATES[heroGate]; tag.classList.toggle('is-ok', !!heroOk); tagW = 0; }
-      tmp.copy(tagHero).project(camera);
-      if (tmp.z >= 1 || Math.abs(tmp.x) > 0.98 || Math.abs(tmp.y) > 0.9 || (-tmp.y * 0.5 + 0.5) * CH > CH - cover - 30) o = 0;
-      else {
-        if (!tagW) tagW = tag.offsetWidth;
-        const w = tagW, px = (tmp.x * 0.5 + 0.5) * CW, py = (-tmp.y * 0.5 + 0.5) * CH, pad = narrow ? 10 : 24;
-        const minL = narrow ? pad : CW * 0.44, lim = CW - pad - (narrow ? 0 : 76);
-        const fitR = px + 20 + w <= lim, fitL = px - 20 - w >= minL, left = !fitR && fitL;
-        let x = left ? px - 20 - w : px + 20, y = py - 15, side = left ? 'is-l' : '';
-        if (!left && !fitR) { x = clamp(px - w / 2, minL, Math.max(minL, lim - w)); y = py - 54; side = 'is-c'; }
-        if (px < minL - 40 || px > lim + 60) o = 0; else if (cover > 0) o *= narrow ? 1 - clamp(cover / 90) : 1 - sstep(0.32, 0.45, cover / CH);   // on a phone the last gate's words ride up into the label's place as the session rises: the label gives way
-        if (tag._side !== side) { tag.classList.remove('is-l', 'is-c'); if (side) tag.classList.add(side); tag._side = side; }
-        tag.style.transform = `translate3d(${x.toFixed(1)}px,${y.toFixed(1)}px,0)`;
-      }
+      const says = zone === 6 ? 'Approved' : SAYS[heroGate][heroDone ? SAYS[heroGate].length - 1 : 0], ok = heroDone && heroGate > 2;
+      if (says + ok !== tagTxt) { tagTxt = says + ok; tagNo.textContent = ORDER; tag.children[1].textContent = SIDE; tagSay.textContent = says; tag.classList.toggle('is-ok', ok); }
+      tag.dataset.gate = zone === 6 ? 'Boundary' : GATES[heroGate];
+      const at = (dx) => { tmp.copy(tagHero); tmp.x += dx; tmp.project(camera); return [(tmp.x * 0.5 + 0.5) * CW, (-tmp.y * 0.5 + 0.5) * CH, tmp.z]; };
+      const R = at(tagSide[1]), L = at(tagSide[0]), w = tag.offsetWidth, h = tag.offsetHeight, pad = narrow ? 10 : 24, minL = narrow ? pad : CW * 0.42, lim = CW - pad;
+      let side = narrow && zone === 8 ? 'is-c' : R[0] + 18 + w <= lim ? '' : L[0] - 18 - w >= minL ? 'is-l' : 'is-c', x = side ? L[0] - 18 - w : R[0] + 18, y = R[1] - h / 2;
+      if (side === 'is-c') { x = clamp((L[0] + R[0]) / 2 - w / 2, minL, Math.max(minL, lim - w)); y = at(0)[1] - h - (zone === 8 ? 12 : Math.abs(R[0] - L[0]) * 0.72 + 14); if (narrow && zone === 0) y = Math.min(at(0)[1] + Math.abs(R[0] - L[0]) * 1.4 + 10, CH * (1 - firstF) - h - 12); }
+      if (narrow) y = Math.min(y, lastTop - h - 12); x = Math.min(x, lim - w);                 // the last gate's words ride up a phone's screen as the session rises: the label goes up before them and stays in the window
+      if (R[2] >= 1 || y > CH - cover - 30) o = 0; else if (cover > 0) o *= 1 - sstep(0.32, 0.45, cover / CH);   // and it stands for as long as the picture does: the order is followed to its last state, in the record
+      if (tag._side !== side) { tag.classList.remove('is-l', 'is-c'); if (side) tag.classList.add(side); tag._side = side; }
+      tag.style.transform = `translate3d(${x.toFixed(1)}px,${Math.max(y, navB + (narrow ? 58 : 8)).toFixed(1)}px,0)`;
     }
     tag.style.opacity = o > 0.02 ? Math.min(1, o).toFixed(2) : '0';
   }
@@ -666,7 +659,7 @@ async function boot() {
     // where the lens looks is where the picture's weight sits: right of the words, square at the boundary
     const e = sstep(0.02, 0.5, sv), ex = sstep(8.3, 8.9, sv);
     let bx = 0.66, by = 0.5;
-    if (portrait) { bx = 0.5; by = lerp(lerp(0.4, 0.46, sstep(1.5, 2, sv)), 0.14, 1 - sstep(0.45, 0.62, Math.abs(sv - 1))); }      // under the step strip the gates stand lower: each lintel's sign clears it      // the head of the tracks: the picture stands higher, its words (and their drawing) need the room
+    if (portrait) { bx = 0.5 - 0.15 * (1 - sstep(0.25, 0.6, Math.abs(sv - 7))); by = lerp(lerp(0.4, 0.46, sstep(1.5, 2, sv)), 0.14, 1 - sstep(0.45, 0.62, Math.abs(sv - 1))); }      // under the step strip the gates stand lower: each lintel's sign clears it      // the head of the tracks: the picture stands higher, its words (and their drawing) need the room
     else { bx = lerp(bx, 0.5, sstep(5.46, 5.66, sv) * (1 - sstep(6.5, 6.8, sv))); by = lerp(0.5, 0.64, sstep(5.46, 5.7, sv) * (1 - sstep(6.3, 6.56, sv))); }
     const fx0 = portrait ? 0.5 : 0.73, fy0 = portrait ? 0.35 : 0.5;                       // the first screen: the track's line stands clear of the headline
     let cx = lerp(lerp(fx0, bx, e), 0.5, ex), cy = lerp(lerp(fy0, by, e), 0.5, ex);
@@ -677,10 +670,9 @@ async function boot() {
     G.uTime.value = t; G.uCam.value.copy(camera.position); G.uView.value.set(Wd, Hd);
     G.uPx.value = Hd / (2 * Math.tan((camera.fov * Math.PI) / 360));
     G.uFocus.value = lerp(24, 6, sstep(0.2, 1.6, sv)); G.uAp.value = lerp(0.02, 0.008, sstep(0.2, 1.6, sv));
-    curS = sv;
     floorU.uRec.value.set(-1.0, Math.min(camera.position.z - 9, REC.z0 - 2), 0.5 * sstep(6.6, 7.6, sv));
     boxU.uLamp.value.set(2.2, 2.6, Math.min(camera.position.z - 5, REC.z0 + 4));
-    updateWorld(t);
+    updateWorld(t, sw);
     renderer.setRenderTarget(sceneRT); renderer.clear(); renderer.render(scene, camera);
     brightMat.uniforms.tex.value = sceneRT.texture; brightMat.uniforms.px.value.set(1 / Wd, 1 / Hd); pass(brightMat, bd[0]);
     for (let i = 1; i < NB; i++) { downMat.uniforms.tex.value = bd[i - 1].texture; downMat.uniforms.px.value.set(1 / bd[i - 1].width, 1 / bd[i - 1].height); pass(downMat, bd[i]); }
@@ -696,80 +688,89 @@ async function boot() {
   const span = () => host.getBoundingClientRect().height - CH;
   function scrollS() { const r = host.getBoundingClientRect(), sp = r.height - CH; return sp > 0 ? clamp(-r.top / sp) * SMAX : 0; }
   const goTo = (st, smooth) => { const r = host.getBoundingClientRect(); scrollTo({ top: scrollY + r.top + span() * st / SMAX, behavior: smooth && !reduced ? 'smooth' : 'auto' }); };
-  function begin() { if (started) return; started = true; host.classList.add('is-on'); }
+  function begin() { if (started) return; started = true; host.classList.add('is-on'); dirty = true; }   // one frame more: the labels are laid out from here on, and a room at rest would keep the place they had without a width
   // integrate 18 Dec: off screen or hidden the loop asks for no frame at all (verify_budget offscreen_work: 0 rAF at the footer); what can bring the room back wakes it
-  let parked = false;
-  const rouse = () => { if (parked) { parked = false; requestAnimationFrame(loop); } };
+  // the reader has stopped: the picture goes on to the nearer station, gently at first (a slow wheel's next notch must not feel a tug)
+  let raw = -1, moved = 0; const rest = (v) => (v < 8 ? Math.round(v) : v);
+  let parked = false, dead = false, raf = 0;
+  rouse = () => { if (parked && !dead) { parked = false; requestAnimationFrame(loop); } };
+  const nap = () => { cancelAnimationFrame(raf); parked = true; last = 0; };   // paused or calm, at rest: no frame is asked for until ask()
   function loop(now) {
-    if (!visible || !onScreen) { parked = true; last = 0; return; }
-    requestAnimationFrame(loop);
-    if (!visible || !onScreen || api.frozen || host.classList.contains('is-off')) { last = 0; return; }
+    if (dead) return;
+    if (!visible || (!onScreen && started)) { parked = true; last = 0; return; }   // the first frame is drawn off screen too
+    raf = requestAnimationFrame(loop);
+    if (api.frozen) { last = 0; return; }
     const dt = last ? Math.min((now - last) / 1000, 0.1) : 0.016; last = now;
-    sTarget = api.hold != null ? api.hold : scrollS();
-    if (!paused) { ptrSX += (ptrX * ptrOn - ptrSX) * (1 - Math.exp(-dt * 3)); ptrSY += (ptrY * ptrOn - ptrSY) * (1 - Math.exp(-dt * 3)); }   // paused: the picture answers the reader's scroll and nothing else
+    const at = api.hold != null ? api.hold : scrollS(); if (at !== raw) { raw = at; moved = now; }
+    const since = now - moved, stopped = api.hold == null && (reduced || since > 220); sTarget = stopped ? rest(at) : at;
+    if (!paused && !reduced) { ptrSX += (ptrX * ptrOn - ptrSX) * (1 - Math.exp(-dt * 3)); ptrSY += (ptrY * ptrOn - ptrSY) * (1 - Math.exp(-dt * 3)); }   // paused: the picture answers the reader's scroll and nothing else
     if (reduced) {
       // one still per station, crossfaded; no travel, no clock
       const want = Math.min(Math.round(sTarget), 8); s = sTarget; setStage(sTarget, Infinity, mqNarrow.matches); updateDom(sTarget);
       if (want !== shown && tag) tag.style.opacity = '0';   // the words have moved on and the picture has not yet: no label of the last gate over them
       if (want !== shown && !swapping) { swapping = true; canvas.style.opacity = '0'; setTimeout(() => { shown = want; dirty = true; swapping = false; canvas.style.opacity = ''; }, 260); }
       if (dirty && !swapping) { render(STILL_T[shown], shown); dirty = false; begin(); }
+      if (!dirty && !swapping) nap();
       return;
     }
-    const before = s; s += (sTarget - s) * (1 - Math.exp(-dt * 6.5)); if (Math.abs(sTarget - s) < 0.0004) s = sTarget;
+    const before = s; s += (sTarget - s) * (1 - Math.exp(-dt * (sTarget === at ? 6.5 : 3.4 * clamp((since - 220) / 420, 0.05)))); if (Math.abs(sTarget - s) < 0.0004) s = sTarget;
     const moving = setStage(s, dt, mqNarrow.matches) || Math.abs(s - before) > 1e-5 || (!paused && Math.abs(ptrSX - ptrX * ptrOn) > 0.002);
-    if (paused && !moving && !dirty) return;
+    if (paused && !moving && !dirty && stopped && s === sTarget) return nap();
     if (!paused) time += dt;
-    updateDom(s); render(time, s); dirty = false; begin();
-    // hold the frame rate: give up resolution before smoothness
+    // hold the frame rate: give up resolution before smoothness; the new size is set before the frame is drawn (a canvas given a new size is empty until then)
     if (dt > 0.024) slow++; else slow = Math.max(0, slow - 1);
     if (slow > 45 && quality > 0.6 && api.hold == null) { quality *= 0.85; slow = 0; resize(); }
+    updateDom(s); render(time, s); dirty = false; begin();
     if (dt > 0.07) crawl++; else crawl = Math.max(0, crawl - 2);
     if (crawl > 40 && quality <= 0.6 && api.hold == null && !api.frozen) { weak = true; setReduced(); }   // under 15 frames a second at the lowest resolution: the calm room
   }
   await slice();
 
   // ---------------------------------------------------------------- wiring
-  const api = window.__lr = {
-    hold: null, frozen: false, ready: false, view: null, centre: false, stillT: STILL_T, get frames() { return frames; }, get s() { return s; }, get zone() { return zone; }, get lit() { return Array.from(glw); }, get tag() { return [heroOn, heroGate, heroKind]; }, get quality() { return quality; }, get weak() { return weak; }, get size() { return [Wd, Hd]; },
-    at(v, t) { api.hold = v; s = v; if (t != null) time = t; dirty = true; },
+  const api = {
+    hold: null, frozen: false, ready: false, view: null, centre: false, stillT: STILL_T, get frames() { return frames; }, get s() { return s; }, get zone() { return zone; }, get lit() { return Array.from(glw); }, get tag() { return [heroOn, heroGate, ORDER, SIDE]; }, get quality() { return quality; }, get weak() { return weak; }, get size() { return [Wd, Hd]; },
+    at(v, t) { api.hold = v; s = v; if (t != null) time = t; ask(); },
     snap(v, t, q, clean) { if (v != null) { s = v; api.hold = v; } if (t != null) time = t; setStage(s, Infinity, mqNarrow.matches); updateDom(s);
-      if (clean) { devU.uScrim.value.set(0, 0, 0, 0); devU.uScrimT.value.set(0, 0); G.uQuiet.value.z = G.uQuiet.value.w = 0; devU.uRail.value = 0; api.centre = true; }   // no room left for words
+      if (clean) { devU.uScrim.value.set(0, 0, 0, 0); devU.uScrimT.value.set(0, 0); G.uQuiet.value.z = G.uQuiet.value.w = 0; api.centre = true; }   // no room left for words
       render(time, s); api.centre = false; return canvas.toDataURL('image/jpeg', q || 0.9); },
-    tick(t) { api.frozen = true; s = scrollS(); setStage(s, tickT == null ? Infinity : clamp(t - tickT, 0, 0.1), mqNarrow.matches); tickT = t; time = t; updateDom(s); render(time, s); begin(); },     // one exact frame (for recording)
-    fps(n = 120) { return new Promise((res) => { const t0 = performance.now(); let k = 0; const f = () => { if (++k >= n) res(Math.round(n * 1000 / (performance.now() - t0))); else requestAnimationFrame(f); }; requestAnimationFrame(f); }); },
+    tick(t) { api.frozen = true; const at = scrollS(), d = tickT == null ? 0 : clamp(t - tickT, 0, 0.1); if (at !== raw) { raw = at; moved = t; } const since = t - moved; s = tickT == null || since < 0.22 ? at : s + (rest(at) - s) * (1 - Math.exp(-d * 3.4 * clamp((since - 0.22) / 0.42, 0.05))); setStage(s, tickT == null ? Infinity : clamp(t - tickT, 0, 0.1), mqNarrow.matches); tickT = t; time = t; updateDom(s); render(time, s); begin(); },     // one exact frame (for recording)
   };
-  if (host.classList.contains('is-off')) { renderer.dispose(); return; }   // the loader has already let the section go (nine seconds, or a window too short): it stays the ordinary one
+  // let go meanwhile: final. The part a reader is at follows the scroll, not the camera
+  if (!guard.hold('.lr-first, .lr-intro, .lr-beats > li, .lr-join, .lr-foot, .lr-tag, .lr-cv', (share) => [first, intro].concat(beats)[clamp(Math.floor(share * SMAX + 0.5), 0, 8)])) { renderer.dispose(); return; }
+  window.__lr = api;
+  const { on, onP, watch } = guard;   // they end with the room
+  // The room can be let go while three.js waits for its programs (warm). Losing the context ends that wait; only then may
+  // the renderer forget the programs three.js asks about.
+  let warm; const end = () => renderer.dispose();
+  stop = () => { dead = true; renderer.forceContextLoss(); Promise.resolve(warm).then(end, end); delete window.__lr; };
   host.classList.add('is-live');
   resize();
-  if (window.ResizeObserver) new ResizeObserver(() => { resize(); measure(); dirty = true; }).observe(stage); else addEventListener('resize', () => { resize(); measure(); dirty = true; });
-  new IntersectionObserver((es) => { onScreen = es[es.length - 1].isIntersecting; if (!onScreen) root.classList.remove('lr-over'); dirty = true; rouse(); }, { rootMargin: '80px' }).observe(host);
-  document.addEventListener('visibilitychange', () => { visible = !document.hidden; last = 0; rouse(); });
-  addEventListener('scroll', () => { dirty = true; }, { passive: true });
-  if (matchMedia('(hover: hover) and (pointer: fine)').matches) {
-    stage.addEventListener('pointermove', (ev) => { const r = stage.getBoundingClientRect(); ptrX = ((ev.clientX - r.left) / r.width) * 2 - 1; ptrY = -(((ev.clientY - r.top) / r.height) * 2 - 1); ptrOn = 1; }, { passive: true });
-    stage.addEventListener('pointerleave', () => { ptrOn = 0; });
-  }
-  const setReduced = () => { reduced = mqReduce.matches || weak; host.classList.toggle('is-calm', reduced); if (motionBtn) motionBtn.hidden = reduced; dirty = true; if (reduced) shown = Math.min(Math.round(scrollS()), 8); };
-  mqReduce.addEventListener('change', setReduced); setReduced();
-  mqNarrow.addEventListener('change', () => { dirty = true; });
-  mqTall.addEventListener('change', () => { if (!mqTall.matches) fail(); });
-  if (motionBtn) motionBtn.addEventListener('click', () => { paused = !paused; motionBtn.textContent = paused ? 'Play motion' : 'Pause motion'; motionBtn.setAttribute('aria-pressed', String(paused)); host.classList.toggle('is-paused', paused); });
-  canvas.addEventListener('webglcontextlost', (ev) => { ev.preventDefault(); fail(); });
-  rail.forEach((li, i) => { const b = li.querySelector('button'); if (b) b.addEventListener('click', () => goTo(RAIL_S[i], true)); });
+  watch(new ResizeObserver(() => { resize(); measure(); ask(); }), stage);
+  watch(new IntersectionObserver((es) => { onScreen = es[es.length - 1].isIntersecting; if (!onScreen) root.classList.remove('lr-over'); ask(); }, { rootMargin: '80px' }), host);
+  document.addEventListener('visibilitychange', () => { visible = !document.hidden; last = 0; rouse(); }, on);
+  addEventListener('scroll', () => { ask(); }, onP);
+  guard.pointer((x, y, k) => { ptrX = x; ptrY = y; ptrOn = k; });
+  const setReduced = () => { reduced = mqReduce.matches || weak; host.classList.toggle('is-calm', reduced); if (motionBtn) motionBtn.hidden = reduced; ask(); if (reduced) shown = Math.min(Math.round(scrollS()), 8); };
+  mqReduce.addEventListener('change', setReduced, on); setReduced();
+  mqNarrow.addEventListener('change', () => { ask(); }, on); if (document.fonts) document.fonts.ready.then(ask);
+  guard.motion(motionBtn, 'Play motion', (p) => { paused = p; rouse(); });
+  canvas.addEventListener('webglcontextlost', (ev) => { ev.preventDefault(); fail(); }, on);
+  rail.forEach((li, i) => { const b = li.querySelector('button'); if (b) b.addEventListener('click', () => goTo(RAIL_S[i], true), on); });
   // a link to the lifecycle (#lc01) lands at the head of its track, not on the first screen
   // (when the room starts it settles a reader who arrived by that link and is still there; one who has scrolled on is left alone)
-  const toHash = (boot) => { if (location.hash !== '#lc01' || host.classList.contains('is-off') || (boot === true && Math.abs(scrollS() - 1) > 0.4)) return; goTo(1, false); };
-  addEventListener('hashchange', toHash); toHash(true);
-  // keyboard focus that comes back into the room from below: the next section covers the room's lower part at the end, so the room returns to its last gate
-  host.addEventListener('focusin', (e) => { if (!host.classList.contains('is-out') || host.classList.contains('is-off') || !e.target.matches(':focus-visible')) return; goTo(8, false); });
+  const toHash = (boot) => { if (location.hash !== '#lc01' || (boot === true && Math.abs(scrollS() - 1) > 0.4)) return; goTo(1, false); };
+  addEventListener('hashchange', toHash, on); toHash(true);
+  // keyboard focus brings the part it lands in: the first screen from anywhere in the gates; from below (the next section covers the room's end) the last gate
+  host.addEventListener('focusin', (e) => { if (!e.target.matches(':focus-visible')) return; if (first && first.contains(e.target)) { if (scrollS() > 0.2) goTo(0, false); } else if (host.classList.contains('is-out')) goTo(8, false); }, on);
   // every program is compiled before the first frame is asked for, without holding the main thread
   const pre = new THREE.Scene(); for (const m of [brightMat, downMat, upMat, blurMat, developMat]) { const q = new THREE.Mesh(tri, m); q.frustumCulled = false; pre.add(q); }
   Promise.all(units.concat(texes, [fontsReady])).catch(() => {}).then(() => { setTimeout(() => { api.ready = true; }, 300); });   // every part is in (a part that arrives late asks for one more frame)
-  await Promise.race([Promise.all(units.concat(texes)), new Promise((r) => setTimeout(r, 5000))]);   // the poster stands until the room's parts are in (five seconds at most): the first live frame is the poster's picture
+  await Promise.all(units); if (dead) return;   // no first frame without the room's parts
+  await Promise.race([Promise.all(texes), new Promise((r) => setTimeout(r, 5000))]);   // its light: five seconds at most (the poster stands meanwhile)
   try {
     for (const k of scene.children.slice()) { renderer.compile(k, camera, scene); await slice(); }
     for (const k of pre.children) { renderer.compile(k, fsCam, pre); await slice(); }
-    if (renderer.extensions.has('KHR_parallel_shader_compile')) await Promise.all([renderer.compileAsync(scene, camera), renderer.compileAsync(pre, fsCam)]);
+    if (renderer.extensions.has('KHR_parallel_shader_compile')) await (warm = Promise.all([renderer.compileAsync(scene, camera), renderer.compileAsync(pre, fsCam)]));
   } catch (e) { /* the first frame compiles what is missing */ }
   requestAnimationFrame(loop);
 }

@@ -13,7 +13,7 @@
   <meta property="og:title" content="Company — OpenEXA · Team and principles">
   <meta property="og:description" content="OpenEXA builds the infrastructure on which swarms of domain-specific AI agents run a lifecycle, from first signal to auditable record.">
   <meta property="og:image" content="https://www.openexa.com/assets/img/og/company.jpg">
-  <meta property="og:image:alt" content="Making agentic lifecycles secure from start to settlement. Beside it, a picture of the page’s room: the hall seen from outside at night, lines of small lit points on the ground running to it, one green door under its lamps. Schematic, illustrative.">
+  <meta property="og:image:alt" content="Making agentic lifecycles secure from start to settlement. Beside it, a picture of the page’s room: the building at night, its front made of small lit rooms with a different pixel figure at work in each, a few of them lit green. Schematic, illustrative.">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta property="og:locale" content="en_US">
@@ -21,7 +21,7 @@
   <meta name="twitter:title" content="Company — OpenEXA · Team and principles">
   <meta name="twitter:description" content="OpenEXA builds the infrastructure on which swarms of domain-specific AI agents run a lifecycle, from first signal to auditable record.">
   <meta name="twitter:image" content="https://www.openexa.com/assets/img/og/company.jpg">
-  <meta name="twitter:image:alt" content="Making agentic lifecycles secure from start to settlement. Beside it, a picture of the page’s room: the hall seen from outside at night, lines of small lit points on the ground running to it, one green door under its lamps. Schematic, illustrative.">
+  <meta name="twitter:image:alt" content="Making agentic lifecycles secure from start to settlement. Beside it, a picture of the page’s room: the building at night, its front made of small lit rooms with a different pixel figure at work in each, a few of them lit green. Schematic, illustrative.">
   <meta name="robots" content="max-image-preview:large">
   <link rel="alternate" type="application/atom+xml" title="OpenEXA Blog" href="/blog/feed.xml">
   <link rel="alternate" type="application/atom+xml" title="OpenEXA Research" href="/research/feed.xml">
@@ -71,72 +71,49 @@
   </div>
 
   <main id="main">
-    <!-- THE ROOM: the building from outside; the scroll walks the forecourt to the door (room-company.js) -->
-    <div class="rc is-dark" data-room="company">
+    <!-- THE ROOM: the building at night, one agent at work in each of its rooms (assets/js/room-company.js draws it). Two
+         places in one picture: what the company does, and the story so far (01). Without script or WebGL: the ordinary page,
+         the first screen over its still, then the story. -->
+    <div class="rc is-dark is-off" data-room="company" data-room-guard>
       <div class="rc-stage">
         <div class="rc-view" aria-hidden="true">
-          <picture><source media="(max-width: 760px)" srcset="assets/room-company/company-0-p.webp"><img class="rc-poster" src="assets/room-company/company-0.webp" alt="" width="1600" height="1000" fetchpriority="high" decoding="async"></picture>
+          <picture><source media="(max-width: 760px), (orientation: portrait) and (max-width: 1100px)" srcset="assets/room-company/company-0-p.webp" width="780" height="1688"><img class="rc-poster" src="assets/room-company/company-0.webp" alt="" width="1440" height="900" fetchpriority="high" decoding="async"></picture>
           <canvas class="rc-cv"></canvas>
         </div>
         <div class="rc-first">
-          <div class="container">
+          <div class="container"><div data-copy>
             <p class="hero-kicker company-kicker"><span>Seattle,&nbsp;WA</span></p>
             <h1 class="display-1">Making agentic lifecycles secure <em>from start to settlement.</em></h1>
-            <p class="co-go"><a class="link-arrow" href="#team">Meet the team <svg class="arr arr--down" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true" focusable="false"><path d="M2 8h11M9 4l4 4-4 4"/></svg></a></p>
+            <p class="co-lead">We build the infrastructure on which swarms of narrow AI&nbsp;agents run financial lifecycles.</p>
+            <p class="co-live">The first is live on real capital: <a href="lifecycles.html#lc01">ETF&nbsp;creation and redemption</a>, <a href="evidence.html">ten documented <span class="nowrap">proof-of-concept</span> sessions</a>.</p>
+            <a class="co-team" href="#team"><span class="co-faces" aria-hidden="true"><!-- faces --><img src="assets/img/team/ajit-dubey-g2-v2x-160.webp" alt="" width="160" height="160" decoding="async"><img src="assets/img/team/mike-lockhart-g2-v2x-160.webp" alt="" width="160" height="160" decoding="async"><img src="assets/img/team/shalabh-choudhri-g2-v2x-160.webp" alt="" width="160" height="160" decoding="async"><!-- /faces --></span><span class="co-team-l">Meet the team</span><svg class="arr arr--down" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true" focusable="false"><path d="M2 8h11M9 4l4 4-4 4"/></svg></a>
+          </div></div>
+        </div>
+        <div class="rc-story">
+          <div class="container"><div data-copy>
+            <h2 class="display-2 story-h">We chose the <span class="keep"><span class="nowrap">lowest<span class="hy">-</span>risk</span> lifecycle</span> we&nbsp;could&nbsp;find.</h2>
+            <p class="story-why">It matches a fund’s price to what the fund holds. Position caps bound the downside, and a&nbsp;counterparty confirms every&nbsp;action.</p>
+            <p class="ch-line story-line"><span class="keep">Finance is the first industry.</span> <span class="keep">Others are on the roadmap.</span></p></div>
+            <ol class="timeline story-reg" role="list">
+              <li class="step is-past"><div class="k">Idea</div><h3>Change the&nbsp;unit of&nbsp;work.</h3></li>
+              <li class="step is-past"><div class="k">Formation</div><h3>Systems architects <span class="keep">and quantitative researchers.</span></h3></li>
+              <li class="step now"><div class="k">Now</div><h3>Lifecycle&nbsp;01, ETF&nbsp;creation and redemption, live on&nbsp;real&nbsp;capital.</h3></li>
+              <li class="step is-next"><div class="k">Next</div><h3><a class="story-link" href="research/10-master-and-copy.html">Copy the proven agent, then open the <span class="nowrap">platform.<svg class="arr" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true" focusable="false"><path d="M2 8h11M9 4l4 4-4 4"/></svg></span></a></h3></li>
+            </ol>
           </div>
         </div>
+        <p class="rc-tag is-ok" aria-hidden="true"></p><p class="rc-tag is-ok" aria-hidden="true">Now</p><p class="rc-tag" aria-hidden="true">Next</p>
         <div class="rc-foot">
           <p class="rc-cap"><span class="fc-h">Schematic&nbsp;· Illustrative</span><span class="fc-t">Narrow agents, one job each</span></p>
-          <button class="rc-motion" type="button" aria-pressed="false">Pause motion</button>
+          <button class="rc-motion" type="button" aria-pressed="false" hidden>Pause motion</button>
         </div>
       </div>
-
-      <!-- 01 THE STORY -->
-      <section class="section is-dark" id="story" data-chapter="The story so far" data-n="01" data-chapter-short="Story so far">
-        <div class="rc-story">
-          <div class="container">
-        <h2 class="display-2 story-h" data-reveal data-split>We chose the <span class="keep"><span class="nowrap">lowest<span class="hy">-</span>risk</span> lifecycle</span> we&nbsp;could&nbsp;find.</h2>
-        <p class="ch-line story-line" data-reveal style="--d:60ms"><span class="keep">Finance is the first industry.</span> <span class="keep">Others are on the roadmap.</span></p>
-        <ol class="timeline story-reg" role="list" data-reveal style="--d:100ms">
-          <li class="step is-past"><div class="k">Idea</div><h3>Change the&nbsp;unit of&nbsp;work.</h3></li>
-          <li class="step is-past"><div class="k">Formation</div><h3>Systems architects <span class="keep">and quantitative researchers.</span></h3></li>
-          <li class="step now"><div class="k">Now</div><h3>Lifecycle&nbsp;01, live on real capital.</h3></li>
-          <li class="step is-next"><div class="k">Next</div><h3><a class="story-link" href="research/10-master-and-copy.html">Copy the proven agent, then open the <span class="nowrap">platform.<svg class="arr" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true" focusable="false"><path d="M2 8h11M9 4l4 4-4 4"/></svg></span></a></h3></li>
-        </ol>
-          </div>
-        </div>
-      </section>
+      <!-- 01 THE STORY: its place in the page's scroll (the bar's chapter list, a link to #story) -->
+      <section class="rc-mark" id="story" data-chapter="The story so far" data-n="01" data-chapter-short="Story so far" aria-hidden="true"></section>
     </div>
 
-    <!-- 02 FOUR CONSTANTS -->
-    <section class="section is-dark grain k-stage" id="constants" data-chapter="How we build" data-n="02">
-      <div class="container">
-        <div class="grid k-head">
-          <div class="col-5"><h2 class="display-2" data-reveal data-split>Four constants hold in every lifecycle.</h2></div>
-        </div>
-        <div class="grid k-grid">
-          <div class="col-6 k-text">
-            <div class="constants" data-reveal style="--d:120ms">
-              <div data-k="c1"><h3>Agents decide. Code executes.</h3></div>
-              <div data-k="c2"><h3>No single agent sees the whole job.</h3></div>
-              <div data-k="c3"><h3>An agent cannot act outside its permissions, whatever it concludes.</h3></div>
-              <div data-k="c4"><h3>Every settled action is written to an append-only ledger.</h3></div>
-            </div>
-            <div class="mt-4" data-reveal><a class="link-arrow" href="trust.html">The governance model <svg class="arr" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true" focusable="false"><path d="M2 8h11M9 4l4 4-4 4"/></svg></a></div>
-          </div>
-          <div class="col-6 k-side">
-            <figure class="kplate" data-kplate data-reveal style="--d:80ms">
-              <div class="kplate-head instr-head"><p class="k-state" aria-hidden="true">Crossing the boundary&nbsp;· typed schema</p></div>
-              <div class="kplate-art"><svg class="kplate-svg" viewBox="0 0 640 470" aria-hidden="true" focusable="false"><path class="k-loop k-loop--up" d="M575 198A170 128 0 0 0 235 198"/><path class="k-loop k-loop--dn" d="M235 198A170 128 0 0 0 575 198"/><g class="k-gates"><g class="k-gate k-gate--up" transform="translate(542.5 122.8)"><g class="k-c2 k-agents"><circle class="k-agent" cx="5.9" cy="-14" r="1.8"/><circle class="k-agent" cx="10.1" cy="-9.7" r="1.8"/><circle class="k-agent" cx="14.2" cy="-5.4" r="1.8"/></g><circle r="6"/></g><g class="k-gate k-gate--up" transform="translate(457.5 76.3)"><g class="k-c2 k-agents"><circle class="k-agent" cx="-2.5" cy="-15" r="1.8"/><circle class="k-agent" cx="3.3" cy="-13.6" r="1.8"/><circle class="k-agent" cx="9.2" cy="-12.2" r="1.8"/></g><circle r="6"/></g><g class="k-gate k-gate--up" transform="translate(352.5 76.3)"><g class="k-c2 k-agents"><circle class="k-agent" cx="-9.2" cy="-12.2" r="1.8"/><circle class="k-agent" cx="-3.3" cy="-13.6" r="1.8"/><circle class="k-agent" cx="2.5" cy="-15" r="1.8"/></g><circle r="6"/></g><g class="k-gate k-gate--up" transform="translate(267.5 122.8)"><g class="k-c2 k-agents"><circle class="k-agent" cx="-14.2" cy="-5.4" r="1.8"/><circle class="k-agent" cx="-10.1" cy="-9.7" r="1.8"/><circle class="k-agent" cx="-5.9" cy="-14" r="1.8"/></g><circle r="6"/></g><g class="k-gate k-gate--up" transform="translate(267.5 122.8)" opacity="0"><g class="k-c2 k-agents"><circle class="k-agent" cx="-14.2" cy="-5.4" r="1.8"/><circle class="k-agent" cx="-10.1" cy="-9.7" r="1.8"/><circle class="k-agent" cx="-5.9" cy="-14" r="1.8"/></g><circle r="6"/></g><rect class="k-gate k-gate--dn" x="-5" y="-5" width="10" height="10" transform="translate(320 308.9)"/><rect class="k-gate k-gate--dn" x="-5" y="-5" width="10" height="10" transform="translate(490 308.9)"/><rect class="k-gate k-gate--dn" x="-5" y="-5" width="10" height="10" transform="translate(490 308.9)" opacity="0"/></g><g class="k-council" transform="translate(267.5 122.8)"><circle r="11"/></g><g class="k-c3"><rect class="k-box" x="24" y="272" width="116" height="68"/><path class="k-stop" d="M311 308.9 H160"/><path class="k-bar" d="M156 300.9 V316.9"/></g><g class="k-c4"><path class="k-lead" d="M490 316.9 V372 H590 V408"/><line class="k-strip" x1="24" y1="414" x2="616" y2="414"/><g class="k-recs"><rect class="k-rec" x="248" y="410" width="12" height="8"/><rect class="k-rec" x="272" y="410" width="12" height="8"/><rect class="k-rec" x="296" y="410" width="12" height="8"/><rect class="k-rec" x="320" y="410" width="12" height="8"/><rect class="k-rec k-rec--rej" x="344" y="410" width="12" height="8"/><rect class="k-rec" x="368" y="410" width="12" height="8"/><rect class="k-rec" x="392" y="410" width="12" height="8"/><rect class="k-rec" x="416" y="410" width="12" height="8"/><rect class="k-rec" x="440" y="410" width="12" height="8"/><rect class="k-rec" x="464" y="410" width="12" height="8"/><rect class="k-rec" x="488" y="410" width="12" height="8"/><rect class="k-rec k-rec--rej" x="512" y="410" width="12" height="8"/><rect class="k-rec" x="536" y="410" width="12" height="8"/><rect class="k-rec" x="560" y="410" width="12" height="8"/><rect class="k-rec k-rec--new" x="584" y="410" width="12" height="8"/></g></g><g class="k-c1"><line class="k-bnd" x1="24" y1="195.5" x2="616" y2="195.5"/><line class="k-bnd" x1="24" y1="200.5" x2="616" y2="200.5"/></g><circle class="k-tok is-ok" cx="235" cy="198" r="5"/></svg><div class="kl-labs" aria-hidden="true"><span class="kl kl--up k-c1" style="--x:3.75;--y:39.15"><span class="kl--word">Layers 01–04</span></span><span class="kl kl--dn k-c1" style="--x:3.75;--y:44.89"><span class="kl--word">Layers 05–08</span></span><span class="kl kl--in k-c3" style="--x:12.81;--y:65.11"><span class="kl--box">Custody</span></span><span class="kl kl--up kl--led k-c4" style="--x:3.75;--y:86.17"><span class="kl--word">Ledger · append-only</span></span><span class="kl kl--council" style="--x:44.3;--y:31.23">Council</span></div></div>
-              <figcaption class="figure-cap kplate-cap"><span class="fc-h">Illustrative</span></figcaption>
-            </figure>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- 03 THE TEAM -->
-    <section class="section" id="team" data-chapter="The team" data-n="03">
+    <!-- 02 THE TEAM -->
+    <section class="section" id="team" data-chapter="The team" data-n="02">
       <div class="container">
         <div class="ch-head ch-spread team-head">
           <h2 class="display-2 ch-title" data-reveal data-split>A team from systems engineering and capital markets.</h2>
@@ -169,6 +146,33 @@
       </div>
     </section>
     <!-- /THE TEAM -->
+
+    <!-- 03 FOUR CONSTANTS -->
+    <section class="section is-paper-2 k-stage" id="constants" data-chapter="How we build" data-n="03">
+      <div class="container">
+        <div class="grid k-head">
+          <div class="col-5"><h2 class="display-2" data-reveal data-split>Four constants hold in every lifecycle.</h2></div>
+        </div>
+        <div class="grid k-grid">
+          <div class="col-6 k-text">
+            <div class="constants" data-reveal style="--d:120ms">
+              <div data-k="c1"><h3>Agents decide. Code executes.</h3></div>
+              <div data-k="c2"><h3>No single agent sees the whole job.</h3></div>
+              <div data-k="c3"><h3>An agent cannot act outside its permissions, whatever it concludes.</h3></div>
+              <div data-k="c4"><h3>Every settled action is written to an append-only ledger.</h3></div>
+            </div>
+            <div class="mt-4" data-reveal><a class="link-arrow" href="trust.html">The governance model <svg class="arr" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true" focusable="false"><path d="M2 8h11M9 4l4 4-4 4"/></svg></a></div>
+          </div>
+          <div class="col-6 k-side">
+            <figure class="kplate" data-kplate data-reveal style="--d:80ms">
+              <div class="kplate-head instr-head"><p class="k-state" aria-hidden="true">Crossing the boundary&nbsp;· typed schema</p></div>
+              <div class="kplate-art"><svg class="kplate-svg" viewBox="0 0 640 470" aria-hidden="true" focusable="false"><path class="k-loop k-loop--up" d="M575 198A170 128 0 0 0 235 198"/><path class="k-loop k-loop--dn" d="M235 198A170 128 0 0 0 575 198"/><g class="k-gates"><g class="k-gate k-gate--up" transform="translate(542.5 122.8)"><g class="k-c2 k-agents"><circle class="k-agent" cx="5.9" cy="-14" r="1.8"/><circle class="k-agent" cx="10.1" cy="-9.7" r="1.8"/><circle class="k-agent" cx="14.2" cy="-5.4" r="1.8"/></g><circle r="6"/></g><g class="k-gate k-gate--up" transform="translate(457.5 76.3)"><g class="k-c2 k-agents"><circle class="k-agent" cx="-2.5" cy="-15" r="1.8"/><circle class="k-agent" cx="3.3" cy="-13.6" r="1.8"/><circle class="k-agent" cx="9.2" cy="-12.2" r="1.8"/></g><circle r="6"/></g><g class="k-gate k-gate--up" transform="translate(352.5 76.3)"><g class="k-c2 k-agents"><circle class="k-agent" cx="-9.2" cy="-12.2" r="1.8"/><circle class="k-agent" cx="-3.3" cy="-13.6" r="1.8"/><circle class="k-agent" cx="2.5" cy="-15" r="1.8"/></g><circle r="6"/></g><g class="k-gate k-gate--up" transform="translate(267.5 122.8)"><g class="k-c2 k-agents"><circle class="k-agent" cx="-14.2" cy="-5.4" r="1.8"/><circle class="k-agent" cx="-10.1" cy="-9.7" r="1.8"/><circle class="k-agent" cx="-5.9" cy="-14" r="1.8"/></g><circle r="6"/></g><g class="k-gate k-gate--up" transform="translate(267.5 122.8)" opacity="0"><g class="k-c2 k-agents"><circle class="k-agent" cx="-14.2" cy="-5.4" r="1.8"/><circle class="k-agent" cx="-10.1" cy="-9.7" r="1.8"/><circle class="k-agent" cx="-5.9" cy="-14" r="1.8"/></g><circle r="6"/></g><rect class="k-gate k-gate--dn" x="-5" y="-5" width="10" height="10" transform="translate(320 308.9)"/><rect class="k-gate k-gate--dn" x="-5" y="-5" width="10" height="10" transform="translate(490 308.9)"/><rect class="k-gate k-gate--dn" x="-5" y="-5" width="10" height="10" transform="translate(490 308.9)" opacity="0"/></g><g class="k-council" transform="translate(267.5 122.8)"><circle r="11"/></g><g class="k-c3"><rect class="k-box" x="24" y="272" width="116" height="68"/><path class="k-stop" d="M311 308.9 H160"/><path class="k-bar" d="M156 300.9 V316.9"/></g><g class="k-c4"><path class="k-lead" d="M490 316.9 V372 H590 V408"/><line class="k-strip" x1="24" y1="414" x2="616" y2="414"/><g class="k-recs"><rect class="k-rec" x="248" y="410" width="12" height="8"/><rect class="k-rec" x="272" y="410" width="12" height="8"/><rect class="k-rec" x="296" y="410" width="12" height="8"/><rect class="k-rec" x="320" y="410" width="12" height="8"/><rect class="k-rec k-rec--rej" x="344" y="410" width="12" height="8"/><rect class="k-rec" x="368" y="410" width="12" height="8"/><rect class="k-rec" x="392" y="410" width="12" height="8"/><rect class="k-rec" x="416" y="410" width="12" height="8"/><rect class="k-rec" x="440" y="410" width="12" height="8"/><rect class="k-rec" x="464" y="410" width="12" height="8"/><rect class="k-rec" x="488" y="410" width="12" height="8"/><rect class="k-rec k-rec--rej" x="512" y="410" width="12" height="8"/><rect class="k-rec" x="536" y="410" width="12" height="8"/><rect class="k-rec" x="560" y="410" width="12" height="8"/><rect class="k-rec k-rec--new" x="584" y="410" width="12" height="8"/></g></g><g class="k-c1"><line class="k-bnd" x1="24" y1="195.5" x2="616" y2="195.5"/><line class="k-bnd" x1="24" y1="200.5" x2="616" y2="200.5"/></g><circle class="k-tok is-ok" cx="235" cy="198" r="5"/></svg><div class="kl-labs" aria-hidden="true"><span class="kl kl--up k-c1" style="--x:3.75;--y:39.15"><span class="kl--word">Layers 01–04</span></span><span class="kl kl--dn k-c1" style="--x:3.75;--y:44.89"><span class="kl--word">Layers 05–08</span></span><span class="kl kl--in k-c3" style="--x:12.81;--y:65.11"><span class="kl--box">Custody</span></span><span class="kl kl--up kl--led k-c4" style="--x:3.75;--y:86.17"><span class="kl--word">Ledger · append-only</span></span><span class="kl kl--council" style="--x:44.3;--y:31.23">Council</span></div></div>
+              <figcaption class="figure-cap kplate-cap"><span class="fc-h">Schematic · Illustrative</span></figcaption>
+            </figure>
+          </div>
+        </div>
+      </div>
+    </section>
 
     <section class="cta-band is-dark grain">
       <div class="container">
@@ -203,7 +207,7 @@
   </footer>
 
   <script src="assets/js/site.js" defer></script>
-  <script src="assets/js/room-company.js" defer></script>
+  <script src="assets/js/room-load.js" defer></script>
   <script src="assets/js/company.js" defer></script>
 </body>
 </html>
