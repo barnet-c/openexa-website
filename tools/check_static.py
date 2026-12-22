@@ -519,8 +519,8 @@ PAGE_JS_OWN["room-kit.js"] = 12000
 PAGE_JS_OWN["room-company.js"] = 9200
 # access.js is the request form and the letter it writes: 8,460 B on 22 Dec 2026 (7,862 before), when the letter stopped being
 # cut to fit a mail link (a long one is copied whole) and the path, the letter and the prepared email were tied together;
-# 9,540 B the same day, when what has been entered outlives a reload and a copy the browser refuses is selected instead.
-PAGE_JS_OWN["access.js"] = 10400
+# 10,480 B the same day, when a visit's request outlives a reload and a way back, and a copy the browser refuses is selected instead.
+PAGE_JS_OWN["access.js"] = 11000
 # room-research.js is the Research index's reading room (17 Dec 2026): the whole three.js scene, its camera and the plates'
 # prints, asked for by room-research-load.js only after the page's load; no other page loads it (its size + ~10%).
 PAGE_JS_OWN["room-research.js"] = 20400

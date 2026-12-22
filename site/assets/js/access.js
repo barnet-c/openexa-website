@@ -69,21 +69,24 @@
 
     // the request of this visit, as it was last left. A reload gives nothing back by itself (Chrome, Safari), and Back gives
     // what stood here when that entry of the history was left: maybe a message since rewritten, a tick since taken back. So
-    // every change is saved as it is made, one request at a time, in sessionStorage: this tab's own, and gone with it. The
-    // visit's mark is on all its entries in the history; a visit through a link has none, and starts empty
+    // every change the visitor makes is saved as it is made (and nothing else is: a page that is only opened writes nothing),
+    // in sessionStorage: this tab's own, and gone with it. Each visit has its own, under a mark that is on all its entries in
+    // the history; a visit through a link has a new one, and starts empty
     const FIELDS = ['name', 'email', 'organization', 'role', 'assets', 'message'], entry = k => form.elements.namedItem(k), kinds = $$('[name="interest"]', form);
-    const visit = (history.state || {}).request || Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+    const visit = (history.state || {}).request || Date.now().toString(36) + Math.random().toString(36).slice(2, 8), KEPT = 'oxa-request-' + visit;
     const stamp = () => { try { if ((history.state || {}).request !== visit) history.replaceState({ ...history.state, request: visit }, ''); } catch (err) { /* then nothing is kept */ } };
-    const save = () => { try { sessionStorage.setItem('oxa-request', JSON.stringify([visit, location.hash, entry('interest').value, tick.checked, ...FIELDS.map(k => entry(k).value)])); } catch (err) { /* nor here */ } };
-    const restore = () => {
-      let kept = null; try { kept = JSON.parse(sessionStorage.getItem('oxa-request')); } catch (err) { /* nor here */ }
-      if (!kept || kept[0] !== visit) return;
-      const [, at, kind, ticked, ...rest] = kept;
-      if (at === location.hash) kinds.forEach(r => { r.checked = r.value === kind; }); // the kind chosen by hand; another address names its own
-      tick.checked = ticked;
-      FIELDS.forEach((k, i) => { entry(k).value = rest[i]; });
+    const save = () => { try { sessionStorage.setItem(KEPT, JSON.stringify([location.hash, entry('interest').value, tick.checked, ...FIELDS.map(k => entry(k).value)])); } catch (err) { /* nor here */ } };
+    const restore = begun => {
+      let kept = null; try { kept = JSON.parse(sessionStorage.getItem(KEPT)); } catch (err) { /* nor here */ }
+      if (!kept) return;
+      const [at, kind, ticked, ...rest] = kept;
+      if (at === location.hash && !(begun && entry('interest').value)) kinds.forEach(r => { r.checked = r.value === kind; }); // the kind chosen by hand; another address names its own
+      if (!(begun && tick.checked)) tick.checked = ticked;
+      FIELDS.forEach((k, i) => { if (!(begun && entry(k).value)) entry(k).value = rest[i]; });
     };
-    stamp(); restore();
+    // the page can be used before this script has come: what has been entered by then stands
+    const begun = !!entry('interest').value || tick.checked || FIELDS.some(k => entry(k).value);
+    stamp(); restore(begun); if (begun) save();
 
     /* the draft: a letter in a fixed order; an empty field leaves its part out; the attestation is the checkbox's own
        sentence, only when it is ticked. Whole, or not in the link at all */
@@ -190,7 +193,7 @@
       keep(); mark();
     };
     form.addEventListener('input', () => { save(); live(); keep(); mark(); });
-    form.addEventListener('change', () => { save(); live(); mark(); });
+    form.addEventListener('change', e => { if (e.isTrusted) save(); live(); mark(); }); // (not for the ones this script sends)
     window.addEventListener('pagehide', () => { history.scrollRestoration = 'auto'; });
     form.addEventListener('focusin', e => here(KEYS[e.target.name]));
     form.addEventListener('focusout', () => here(''));
@@ -210,12 +213,12 @@
       if (letter) { letter.hidden = false; letter.classList.remove('is-final', 'is-closed'); $('[data-letter-to]', letter).textContent = 'OpenEXA'; }
       live();
     };
-    // a choice that has just been focused is on screen once the page stands still (a link may glide there; Back, in a
-    // browser that puts the page where it was left after all, may have gone screens away)
-    const reveal = (box, radio) => {
+    // what has just been focused is on screen once the page stands still (a link may glide there; Back puts the page where it
+    // was left, which may be screens away)
+    const reveal = (box, focused) => {
       const end = performance.now() + 1500; let y = NaN, n = 0;
       const look = () => {
-        if (document.activeElement !== radio || performance.now() > end) return;
+        if (document.activeElement !== focused || performance.now() > end) return;
         n = scrollY === y ? n + 1 : 0; y = scrollY;
         if (n < 4) { requestAnimationFrame(look); return; }
         const r = box.getBoundingClientRect();
@@ -235,15 +238,17 @@
       if (!to) return;
       to.radio.checked = true;
       to.radio.dispatchEvent(new Event('change', { bubbles: true })); // the letter, the refused line and the room follow the choice
-      if (follow) { const shut = form.hidden; if (shut) reopen(); to.radio.focus({ preventScroll: true }); if (shut) to.box.scrollIntoView({ block: 'center', behavior: 'instant' }); reveal(to.box, to.radio); }
+      if (follow) { const shut = form.hidden; if (shut) reopen(); to.radio.focus({ preventScroll: true }); if (shut) to.box.scrollIntoView({ block: 'center', behavior: 'instant' }); reveal(to.box, to.radio); save(); }
       if (document.readyState === 'complete') land(to.at, to.radio); else window.addEventListener('load', () => land(to.at, to.radio), { once: true });
     };
     live();
     let via = null; // the link that led from the plain page to a path, and the address it was followed at
     window.addEventListener('hashchange', () => {
       stamp(); // a new address is a new entry in the history
-      if (named(location.hash)) choosePath(true);
-      else if (via && via.from === location.hash && via.link.isConnected) via.link.focus({ preventScroll: true }); // Back to the plain page: the browser goes to where the link is, and so does the focus
+      if (named(location.hash)) { choosePath(true); return; }
+      save(); // the kind that is chosen now stands at this address too
+      // Back to the plain page: the browser goes to where the link was, and the focus to the link (a form opened again since is taller: then the page follows)
+      if (via && via.from === location.hash && via.link.isConnected) { via.link.focus({ preventScroll: true }); reveal(via.link, via.link); }
     });
     // a link to the path the address already names changes no address: the choice may have been changed by hand since. And
     // Back from a path to the one before goes to its choice, not to where the link was (this entry's own setting; the next
