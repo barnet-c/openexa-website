@@ -38,7 +38,7 @@ _sys.path.insert(0, _os.path.dirname(_os.path.abspath(__file__)))
 from paths import REPO, SITE, DATA, SHOTS, DIST, ARCHIVE
 import asyncio, json, linecache, os, platform, re, subprocess, sys, time, traceback, urllib.parse
 from pathlib import Path
-from playwright.async_api import async_playwright, expect
+from playwright.async_api import async_playwright, expect, TimeoutError as PlaywrightTimeout
 # CI's runner is several times slower than a laptop: an expect() without its own timeout waits up to 20 s (Playwright's
 # default is 5 s; under 6x throttling on two cores the chain's SHA-256 recheck of 'REJECTED' took longer). The same
 # condition is asserted; only the patience changes. An expect() that names its own timeout (a deliberate 'at once') keeps it.
@@ -1188,7 +1188,13 @@ async def access_one_path(b):
         await pg.locator('button[type="submit"]').click(); g = await state(); agree(f"{w}: prepared", g, "Qualified investor"); assert g["ready"], g
         # the link to the path the address names, opened in another tab
         await pg.evaluate("document.querySelectorAll('footer details').forEach(d => { d.open = true; })")
-        async with ctx.expect_page() as other: await pg.locator("footer a[href$='#lifecycles']").first.click(modifiers=["Control"])
+        for tries in range(3):   # 25 Dec 2026: once in five runs on GitHub the browser opened no tab for the click; what the click may change here is asserted below either way
+            try:
+                async with ctx.expect_page(timeout=patience(5000)) as other: await pg.locator("footer a[href$='#lifecycles']").first.click(modifiers=["Control"])
+                break
+            except PlaywrightTimeout:
+                assert tries < 2, (w, "a link held with Control opens no other tab, three times")
+                print(f"access_one_path: {w}: no tab after click {tries + 1}, once more", flush=True)
         await (await other.value).close(); await pg.bring_to_front(); await pg.wait_for_timeout(patience(200)); now = await state()
         assert all(now[k] == g[k] for k in ("path", "letter", "link", "ready", "final", "subject")), (w, "a link opened in another tab changed the request in this one", {k: now[k] for k in ("path", "ready", "link")})
         await pg.evaluate(follow, "managers"); await pg.wait_for_timeout(patience(400)); g = await shown("a link to another path while the draft is ready", "Manager platform")
