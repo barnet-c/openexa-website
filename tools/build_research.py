@@ -609,7 +609,7 @@ RUN = {
     "rulebook": [("Find the model layer in the architecture explorer", "../platform.html#architecture")],
     "council": [("Tighten the Council in the swarm lab", "../index.html#lc01")],
     "ledger": [("Replay a ledger excerpt, then try changing a record", "../trust.html#ledger")],
-    "sessions": [("See the ten sessions on the Proof page", "../evidence.html"), ("Run one simulated session on the desk", "../lifecycles.html#desk")],
+    "sessions": [("See the ten sessions on the Lifecycle page", "../evidence.html"), ("Run one simulated session on the desk", "../lifecycles.html#desk")],
     "mastercopy": [("The six lifecycle classes, status by ring", "../lifecycles.html#classes")],
 }
 SERIES_DISCLOSURE_RE = r"^\*Disclosures: (.+)\*$"  # the series disclosure at the end of the markdown (Post 10): one block, every note

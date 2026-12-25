@@ -20,12 +20,8 @@
 [data-page="company"] .rc-first [data-copy] { max-width: 35rem; }
 [data-page="company"] .rc-first h1 { max-width: 6.3em; margin-top: 1.125rem; font-size: clamp(2.5rem, min(4.7vw, 10vh), 4.75rem); line-height: 1.02; }
 [data-page="company"] .rc-first h1 em { color: var(--paper); }
-[data-page="company"] :is(.co-lead, .co-live) { max-width: 27rem; margin: 0; font-size: var(--fs-body); line-height: 1.5; text-wrap: pretty; color: rgba(245, 242, 236, .84); }
+[data-page="company"] .co-lead { max-width: 27rem; margin: 0; font-size: var(--fs-body); line-height: 1.5; text-wrap: pretty; color: rgba(245, 242, 236, .84); }
 [data-page="company"] .co-lead { margin-top: clamp(1.25rem, 3vh, 1.75rem); }
-[data-page="company"] .co-live { margin-top: .75rem; color: var(--paper); }
-@media (min-width: 1200px) { [data-page="company"] .co-live { max-width: 33rem; } }
-[data-page="company"] .co-live a { text-decoration: underline var(--hair) rgba(245, 242, 236, .5); text-underline-offset: .28em; }
-[data-page="company"] .co-live a:focus-visible { text-decoration-color: currentColor; }
 /* the way to the people: their faces, and one button */
 [data-page="company"] .co-team { display: inline-flex; align-items: center; gap: .875rem; min-height: 3.5rem; margin-top: clamp(1.5rem, 3.6vh, 2.25rem); padding: .4375rem 1.25rem .4375rem .5rem; border-radius: 1.75rem; background: rgba(245, 242, 236, .1); box-shadow: inset 0 0 0 var(--hair) rgba(245, 242, 236, .3); font: 500 var(--fs-body)/1.2 var(--sans); color: var(--paper); transition: background-color var(--dur-feedback) var(--ease-out); }
 [data-page="company"] .co-faces { display: flex; }
@@ -33,10 +29,9 @@
 [data-page="company"] .co-faces img + img { margin-left: -.625rem; }
 [data-page="company"] .co-team .arr { width: 1em; height: 1em; }
 [data-page="company"] .co-team:focus-visible { outline: calc(2 * var(--hair)) solid var(--signal-bright); outline-offset: .1875rem; }
-@media (hover: hover) { [data-page="company"] .co-team:hover { background: rgba(245, 242, 236, .18); } [data-page="company"] .co-live a:hover { text-decoration-color: currentColor; } }
+@media (hover: hover) { [data-page="company"] .co-team:hover { background: rgba(245, 242, 236, .18); } }
 [data-page="company"] .story-h { max-width: 17ch; }
-[data-page="company"] .story-why { max-width: 34ch; margin: 1.125rem 0 0; font-size: var(--fs-body); line-height: 1.5; color: var(--paper); text-wrap: pretty; }
-[data-page="company"] .rc-story .story-line { max-width: none; margin: .75rem 0 0; font-size: var(--fs-body); color: rgba(245, 242, 236, .8); }
+[data-page="company"] .story-why { max-width: min(46ch, 39vw); margin: 1.125rem 0 0; font-size: var(--fs-body); line-height: 1.5; color: var(--paper); text-wrap: pretty; }
 /* the four steps stand on one line; what is behind is drawn, now is lit, next is dashed */
 [data-page="company"] .rc-story .timeline { position: relative; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0 clamp(1.125rem, 2.4vw, 2rem); margin-top: clamp(2.5rem, 6vh, 4rem); }
 [data-page="company"] .rc-story .timeline .step { padding: 1.25rem 0 0; border-top: calc(1px * var(--stroke)) solid rgba(245, 242, 236, .42); }
@@ -112,14 +107,12 @@
   [data-page="company"] .rc-first h1 { max-width: none; margin-top: .625rem; font-size: clamp(1.9375rem, 8.9vw, 3.25rem); line-height: 1.04; }
   /* a heading, one body size, one small size */
   [data-page="company"] .rc { --t: 1.0625rem; }
-  [data-page="company"] :is(.company-kicker, .co-lead, .co-live, .story-why) { font-size: var(--t); line-height: 1.42; }
+  [data-page="company"] :is(.company-kicker, .co-lead) { font-size: var(--t); line-height: 1.42; }
   [data-page="company"] .co-lead { margin-top: .75rem; }
-  [data-page="company"] .co-live { max-width: 30rem; margin-top: .375rem; }
   [data-page="company"] .co-team { min-height: 3rem; margin-top: .875rem; padding: .25rem 1rem .25rem .3125rem; font-size: var(--t); }
   [data-page="company"] .co-faces img { width: 2.375rem; height: 2.375rem; }
   [data-page="company"] .story-h { max-width: none; font-size: clamp(1.75rem, 8vw, 2.75rem); }
-  [data-page="company"] .story-why { max-width: none; margin-top: .75rem; }
-  [data-page="company"] .rc-story .story-line { margin-top: .375rem; font-size: var(--t); line-height: 1.42; }
+  [data-page="company"] .story-why { max-width: none; margin-top: .75rem; font-size: 1rem; line-height: 1.4; }
   /* one step a row: its name, its words */
   [data-page="company"] .rc-story .timeline { grid-template-columns: minmax(0, 1fr); gap: 0; margin-top: 1.5rem; }
   [data-page="company"] .rc-story .timeline .step, [data-page="company"] .rc-story .timeline .step.now, [data-page="company"] .rc-story .timeline .step.is-next { display: grid; grid-template-columns: 5.75rem minmax(0, 1fr); align-items: baseline; padding: .4375rem 0 .4375rem 1.375rem; border-top: 0; }
@@ -137,15 +130,14 @@
   [data-page="company"] .rc-first h1 { font-size: min((100vw - 3.4rem) / 10.1, 3.25rem); white-space: nowrap; }
   [data-page="company"] .rc-first h1 em { display: block; }
 }
-@media (min-width: 344px) and (max-width: 374.98px) { [data-page="company"] .co-live { max-width: 18.5rem; } }
 @media (max-width: 479.98px) { [data-page="company"] .rc-cap { flex-direction: column; } }
 @media (max-width: 379.98px) { [data-page="company"] .rc.is-off .rc-poster { top: 5.5rem; } }   /* the narrowest phones' words are longer than the still's own dark */
 @media (min-width: 760.02px) and (max-height: 679.98px) {   /* a short laptop: the same words, closer together */
   [data-page="company"] .rc { --co-h: clamp(38rem, 100svh, 56rem); }
   [data-page="company"] .company-kicker { display: none; } [data-page="company"] .rc-first h1 { margin-top: 0; }
   [data-page="company"] .co-lead { margin-top: 1rem; } [data-page="company"] .co-team { margin-top: 1.125rem; }
-  [data-page="company"] .story-h { font-size: min(var(--fs-display), 8.6vh); }
-  [data-page="company"] .story-why { margin-top: .75rem; } [data-page="company"] .rc-story .story-line { margin-top: .5rem; }
+  [data-page="company"] .story-h { font-size: min(var(--fs-display), 7vh); }
+  [data-page="company"] .story-why { margin-top: .75rem; }
   [data-page="company"] .rc:not(.is-off) .rc-story .container { padding-block: calc(var(--nav-h) + 1rem) 4.25rem; }
 }
 @media (max-width: 760px) and (max-height: 719.98px) {   /* a phone with its browser's bars out: about 660 px are left */

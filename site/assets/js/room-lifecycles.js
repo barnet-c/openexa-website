@@ -579,8 +579,8 @@ async function boot() {
   const show = (el, o, y) => { el.style.opacity = o.toFixed(3); el.style.transform = reduced || y == null ? 'none' : `translate3d(0,${y.toFixed(1)}px,0)`; };   // never visibility:hidden: a screen reader reads the whole story in order wherever the camera is
 
   const foot = host.querySelector('.lr-foot'), join = host.querySelector('.lr-join'), lastBeat = beats[beats.length - 1];
-  let cover = 0, lastH = 0, lastB = 0, lastTop = 1e4, navB = 72, joinN = null, firstF = 0.34;
-  const measure = () => { lastH = lastBeat ? lastBeat.offsetHeight : 0; lastB = lastBeat && mqNarrow.matches ? parseFloat(getComputedStyle(lastBeat).bottom) || 0 : 0; const nav = document.querySelector('.nav'); navB = nav ? nav.getBoundingClientRect().height : 72; if (first && mqNarrow.matches && scrollY < 8) firstF = clamp((stage.getBoundingClientRect().bottom - first.getBoundingClientRect().top) / CH, 0.3, 0.45); };   // on a short phone the headline starts higher: its ground follows it
+  let cover = 0, lastH = 0, lastB = 0, lastTop = 1e4, navB = 72, joinN = null, firstF = 0.34, headF = 0.34;
+  const measure = () => { lastH = lastBeat ? lastBeat.offsetHeight : 0; lastB = lastBeat && mqNarrow.matches ? parseFloat(getComputedStyle(lastBeat).bottom) || 0 : 0; const nav = document.querySelector('.nav'); navB = nav ? nav.getBoundingClientRect().height : 72; if (first && mqNarrow.matches && scrollY < 8) { const up = (el) => (stage.getBoundingClientRect().bottom - el.getBoundingClientRect().top) / CH; headF = up(first.querySelector('h1')); firstF = clamp(up(first), 0.3, 0.45); } };   // on a short phone the headline starts higher: its ground follows it, and the order's label keeps above it
   function updateDom(sv) {
     const portrait = mqNarrow.matches;
     // how much of the stage's foot the next section has risen over
@@ -637,7 +637,7 @@ async function boot() {
       const at = (dx) => { tmp.copy(tagHero); tmp.x += dx; tmp.project(camera); return [(tmp.x * 0.5 + 0.5) * CW, (-tmp.y * 0.5 + 0.5) * CH, tmp.z]; };
       const R = at(tagSide[1]), L = at(tagSide[0]), w = tag.offsetWidth, h = tag.offsetHeight, pad = narrow ? 10 : 24, minL = narrow ? pad : CW * 0.42, lim = CW - pad;
       let side = narrow && zone === 8 ? 'is-c' : R[0] + 18 + w <= lim ? '' : L[0] - 18 - w >= minL ? 'is-l' : 'is-c', x = side ? L[0] - 18 - w : R[0] + 18, y = R[1] - h / 2;
-      if (side === 'is-c') { x = clamp((L[0] + R[0]) / 2 - w / 2, minL, Math.max(minL, lim - w)); y = at(0)[1] - h - (zone === 8 ? 12 : Math.abs(R[0] - L[0]) * 0.72 + 14); if (narrow && zone === 0) y = Math.min(at(0)[1] + Math.abs(R[0] - L[0]) * 1.4 + 10, CH * (1 - firstF) - h - 12); }
+      if (side === 'is-c') { x = clamp((L[0] + R[0]) / 2 - w / 2, minL, Math.max(minL, lim - w)); y = at(0)[1] - h - (zone === 8 ? 12 : Math.abs(R[0] - L[0]) * 0.72 + 14); if (narrow && zone === 0) y = Math.min(at(0)[1] + Math.abs(R[0] - L[0]) * 1.4 + 10, CH * (1 - headF) - h - 12); }
       if (narrow) y = Math.min(y, lastTop - h - 12); x = Math.min(x, lim - w);                 // the last gate's words ride up a phone's screen as the session rises: the label goes up before them and stays in the window
       if (R[2] >= 1 || y > CH - cover - 30) o = 0; else if (cover > 0) o *= 1 - sstep(0.32, 0.45, cover / CH);   // and it stands for as long as the picture does: the order is followed to its last state, in the record
       if (tag._side !== side) { tag.classList.remove('is-l', 'is-c'); if (side) tag.classList.add(side); tag._side = side; }

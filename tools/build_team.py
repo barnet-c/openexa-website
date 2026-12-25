@@ -145,6 +145,8 @@ def tie(s):  # 2026-11-08 (hc19): a card line never ends a line on a short word 
 TEAM = [
     ("ajit-dubey", "Ajit K Dubey", "Ajit K Dubey", "Founder · CEO", "Founder and CEO of OpenEXA. His background spans Big Tech and capital markets.", "ajit-dubey", []),
     ("mike-lockhart", "Mike Lockhart", "Mike Lockhart", "Chief Technology", "Architect of high-stakes systems, including those that touch 90% of Microsoft's revenue.", "mike-lockhart", []),
+    # 2026-12-23: joined the page on the owner's request, with his own photo and bio
+    ("navin-kumar", "Navin Kumar", "Navin Kumar", "Cybersecurity · SME", "Security architect with 20+ years across cybersecurity, cloud, and AI security.", None, []),
     ("shalabh-choudhri", "Shalabh Choudhri", "Shalabh Choudhri", "Chief AI Agents", "Leads agent research and the post-trained models behind OpenEXA's domain-specific execution agents.", "shalabh-choudhri", []),
 ]
 # Nine advisors: the three long-standing ones, then four who moved over from the team on 2026-10-02 (John Schuster,
@@ -189,7 +191,7 @@ FACE = {  # source pixels (centre x, eye y, face height), measured on each perso
     "Shalabh Choudhri": (523, 375, 326), "Kumar Mehta": (134, 103.7, 92.8), "Sreeram Kannan": (99, 102, 76.3),
     "Philip Bond, Ph.D.": (152.4, 77.2, 47), "John Shuster": (143.5, 133.7, 77.5), "Victor Gamolsky": (200, 112.8, 96.6),
     "Abhishek Sinha": (97, 69.8, 57.8), "Dr. Julius E. Ekeroma, Ph.D.": (595, 331, 246), "Dipit Nanawati": (541, 431, 298),
-    "Subuddh Parekh": (475, 681, 266),
+    "Subuddh Parekh": (475, 681, 266), "Navin Kumar": (309, 240, 205),
 }
 TUNE = {"Mike Lockhart": dict(eye=0.50, soft=True)}
 STEM = "{}-g2-v2x"  # hc29: new names for the new grade (team images are cached for a day)
@@ -285,7 +287,7 @@ SECTION = f'''    <!-- 02 THE TEAM -->
     <section class="section" id="team" data-chapter="The team" data-n="02">
       <div class="container">
         <div class="ch-head ch-spread team-head">
-          <h2 class="display-2 ch-title" data-reveal data-split>A team from systems engineering and capital markets.</h2>
+          <h2 class="display-2 ch-title" data-reveal data-split>A team from AI, security, systems engineering, and capital markets.</h2>
           <p class="ch-line" data-reveal style="--d:80ms">Between them, they have built and led work at&nbsp;Google, Microsoft, Amazon, PayPal, Goldman&nbsp;Sachs, Bank&nbsp;of&nbsp;America and JPMorgan&nbsp;Chase.</p>
           <div class="crew-stats" data-reveal style="--d:140ms">
             <div><b>{len(TEAM)}</b><span>Team members</span></div>
