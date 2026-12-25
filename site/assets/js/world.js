@@ -756,10 +756,10 @@ async function boot() {
   const devU = {
     tScene: { value: null }, tBloom: { value: null }, tStreak: { value: null }, uRes: { value: new THREE.Vector2(1, 1) },
     uExposure: { value: 1.0 }, uBloom: { value: 0.62 }, uStreak: { value: 0.16 }, uGrain: { value: 0.018 }, uVig: { value: 0.5 }, uFrame: { value: 0 },
-    uWin: { value: new THREE.Vector4(0, 0, 1, 1) }, uWinK: { value: 0 }, uOut: { value: 0.34 }, uFade: { value: 0 }, uWash: { value: 0 }, uInk: { value: lin(C.ink) }, uScrim: { value: new THREE.Vector4(0, 0, 0, 0) }, uSide: { value: 1 }, uTop: { value: 0.08 }, uScrimT: { value: new THREE.Vector2(0, 0) }, uRail: { value: 0 },
+    uFade: { value: 0 }, uWash: { value: 0 }, uInk: { value: lin(C.ink) }, uScrim: { value: new THREE.Vector4(0, 0, 0, 0) }, uSide: { value: 1 }, uTop: { value: 0.08 }, uScrimT: { value: new THREE.Vector2(0, 0) }, uRail: { value: 0 },
   };
   const developMat = fsMat(devU, /* glsl */`
-      uniform sampler2D tScene, tBloom, tStreak; uniform vec2 uRes; uniform float uExposure, uBloom, uStreak, uGrain, uVig, uFrame, uWinK, uOut, uFade, uWash; uniform vec4 uWin, uScrim; uniform vec3 uInk; uniform float uSide, uTop; uniform vec2 uScrimT; uniform float uRail; varying vec2 vUv;
+      uniform sampler2D tScene, tBloom, tStreak; uniform vec2 uRes; uniform float uExposure, uBloom, uStreak, uGrain, uVig, uFrame, uFade, uWash; uniform vec4 uScrim; uniform vec3 uInk; uniform float uSide, uTop; uniform vec2 uScrimT; uniform float uRail; varying vec2 vUv;
       vec3 rrt(vec3 v){ vec3 a = v * (v + 0.0245786) - 0.000090537; vec3 b = v * (0.983729 * v + 0.4329510) + 0.238081; return a / b; }
       vec3 film(vec3 c){
         const mat3 inM = mat3(0.59719, 0.07600, 0.02840, 0.35458, 0.90834, 0.13383, 0.04823, 0.01566, 0.83777);
@@ -773,9 +773,6 @@ async function boot() {
         c += b * uBloom;
         vec3 s = texture2D(tStreak, vUv).rgb; c += mix(s, vec3(dot(s, LW)) * vec3(0.86, 1.0, 0.95), 0.35) * uStreak;
         c += dot(b, LW) * vec3(1.0, 0.3, 0.1) * 0.035;                                   // halation
-        // the film's frame: a window; what is outside it is the same room, held back
-        vec2 e = min(vUv - uWin.xy, uWin.zw - vUv); float inside = smoothstep(0.0, 0.0015, min(e.x, e.y));
-        c *= mix(1.0, mix(uOut, 1.0, inside), uWinK);
         float sc = (1.0 - smoothstep(uScrim.x, uScrim.y, uSide > 0.0 ? vUv.x : 1.0 - vUv.x)) * uScrim.z + (1.0 - smoothstep(uScrim.w * 0.35, uScrim.w + 1e-4, vUv.y)) * step(1e-3, uScrim.w) * 0.88;
         sc = max(sc, uScrimT.y * smoothstep(1.0 - uScrimT.x, 1.0 - uScrimT.x * 0.55, vUv.y));          // or from the top, under a line set across the picture
         c *= 1.0 - clamp(sc, 0.0, 0.9);                                                 // where the words stand, the room is quieter
@@ -836,18 +833,19 @@ async function boot() {
   const T0 = 8.7; const STILL = (k) => k ? 31.15 : 32.6; let time = T0, tick0 = 0, s = 0, sTarget = 0, shown = 0, paused = false, visible = !document.hidden, onScreen = true, started = false, swapping = false;
   let ptrX = 0, ptrY = 0, ptrSX = 0, ptrSY = 0, ptrOn = 0, frames = 0, slow = 0, lastAct = -2;
   const ray = new THREE.Raycaster(), ndc = new THREE.Vector2(), ground = new THREE.Plane(new THREE.Vector3(0, 1, 0), -0.34), hit = new THREE.Vector3();
-  let winRect = [0.55, 0.3, 0.95, 0.7];                          // the film frame on the stage: left, top, right, bottom (0-1)
-  let textTop = [], endTop = 500, endBottom = 0.8, clear = 0.66;                      // clear: on a phone, the middle of what the buttons and the figures leave free
+  let filmX = 0.72, filmTop = 0.44, filmOn = false;                                  // the film's still on the stage: its middle and its top edge (0-1); while the film plays over the page the room waits
+  let textTop = [], endTop = 500, endBottom = 0.8, clear = 0.66;                      // clear: on a phone, where the hall stands
   function measure() {
     // On small screens even a centred tag can sit over the words. Measure once per layout, outside the render loop.
     textTop = beats.map(li => li.offsetTop);
     if (last) { endTop = intro.offsetTop; endBottom = (last.offsetTop + last.offsetHeight) / CH; }
-    const el = filmFig && filmFig.querySelector('.hv-media, video'); if (!el || !first) return;
+    const el = filmFig && filmFig.querySelector('.hv-media'); if (!el || !first) return;
     const st = first.style.transform; first.style.transform = 'none'; const box = (q) => first.querySelector(q).getBoundingClientRect();
-    const a = stage.getBoundingClientRect(), b = el.getBoundingClientRect(); clear = clamp(((box('.hero-cta').bottom + box('.hero-stats').top) / 2 - a.top) / CH - 0.012, 0.5, 0.8); first.style.transform = st;
-    if (b.width > 0 && a.width > 0) winRect = [(b.left - a.left) / a.width, (b.top - a.top) / a.height, (b.right - a.left) / a.width, (b.bottom - a.top) / a.height];
+    const a = stage.getBoundingClientRect(), b = el.getBoundingClientRect(); const cta = box('.hero-cta').bottom; first.style.transform = st;
+    // a phone: the Council's sign and doors stand between the buttons and the film; where there is no room for them the hall sits lower and the film covers them, so no sign runs behind the words
+    clear = (b.top - cta) / CH > 0.1 ? clamp(((cta + b.top) / 2 - a.top) / CH + 0.02, 0.44, 0.8) : (b.top - a.top) / CH + 0.12;
+    if (b.width > 0 && a.width > 0) { filmX = ((b.left + b.right) / 2 - a.left) / a.width; filmTop = (b.top - a.top) / a.height; }
   }
-  const playing = () => { const v = filmFig && filmFig.querySelector('video'); return !!v && !v.paused && !v.ended; };
   const show = (el, o, y) => { el.style.opacity = o.toFixed(3); el.style.transform = reduced || y == null ? 'none' : `translate3d(0,${y.toFixed(1)}px,0)`; };   // never visibility:hidden: a screen reader reads the whole story in order wherever the camera is
 
   // The words go as the camera gathers speed, and the next come as soon as the picture behind them is quiet: from first to
@@ -864,9 +862,6 @@ async function boot() {
     const portrait = mqNarrow.matches, form = portrait ? 1 : 0, lift = portrait ? 20 : 60;
     const ho = said(0, sv, form);
     if (first) { show(first, ho, -sv * 90); first.inert = ho < 0.05; }
-    // the film has its own plate on the first screen; while it plays, the room waits in the dark around the player
-    const pl = playing() ? 1 - sstep(0.02, 0.2, sv) : 0;
-    devU.uWin.value.set(winRect[0], 1 - winRect[3], winRect[2], 1 - winRect[1]); devU.uWinK.value = pl; devU.uOut.value = 0.1;
     let act = -1;
     beats.forEach((li, i) => {
       const d = sv - (i + 1), o = said(i + 1, sv, form);
@@ -977,7 +972,7 @@ async function boot() {
     let bx = 0.655, by = 0.5;                                                         // right of the words
     if (portrait) { bx = 0.5; by = lerp(0.37, 0.45, gate); }
     else { bx = lerp(bx, 0.5, sstep(2.42, 2.62, sv)); bx = lerp(bx, 0.34, sstep(3.5, 3.85, sv)); bx = lerp(bx, 0.655, sstep(4.4, 4.8, sv)); by = lerp(0.5, 0.6, sstep(2.42, 2.68, sv) * (1 - sstep(3.3, 3.56, sv)) + 0.95 * sstep(3.6, 3.9, sv) * (1 - sstep(4.3, 4.5, sv))); }   // square through the gate, the court and the opening; left of the words among the machines
-    const fx = portrait ? 0.5 : 0.63, fy = portrait ? clear : 0.47;                    // the first screen: the hall stands clear of the words
+    const fx = portrait ? 0.5 : clamp(filmX, 0.6, 0.76), fy = portrait ? clear : clamp(filmTop - 0.13, 0.24, 0.47);   // the first screen: the hall stands clear of the words, its doors over the film
     const cx = lerp(lerp(fx, bx, e), portrait ? 0.4 : 0.62, ex), cy = lerp(lerp(fy, by, e), portrait ? 0.33 : 0.5, ex);
     camera.setViewOffset(W, H, (0.5 - cx) * W, (0.5 - cy) * H, W, H);
     camera.updateMatrixWorld();
@@ -1014,7 +1009,7 @@ async function boot() {
   function begin() { if (started) return; started = true; born = performance.now(); host.classList.add('is-on'); }
   function loop(now) {
     pending = false;
-    if (!visible || !onScreen || api.frozen || host.classList.contains('is-off')) { tick0 = 0; return; }
+    if (!visible || !onScreen || (filmOn && !dirty) || api.frozen || host.classList.contains('is-off')) { tick0 = 0; return; }
     // Don't queue a chain of expensive frames ahead of the compositor. Under software GL
     // that queue can outlive the browser's capture window for a navigation transition.
     if (fence) {
@@ -1041,7 +1036,6 @@ async function boot() {
     else s += (sTarget - s) * (1 - Math.exp(-dt * (sTarget === at ? 6.5 : 3.4 * clamp((since - 240) / 420, 0.05))));
     if (Math.abs(sTarget - s) < 0.0004) s = sTarget;
     if (paused && s === before && !dirty) return;
-    if (playing() && s < 0.02 && !dirty) return;                                       // the film is on: the room waits
     if (!paused) { time += dt; wake(); }
     // hold the frame rate: give up resolution before smoothness. The new size is set before the frame is drawn: a
     // resized canvas is empty, and the reader would see it black until the next one
@@ -1072,7 +1066,7 @@ async function boot() {
     stage.addEventListener('pointermove', (ev) => { const r = stage.getBoundingClientRect(); ptrX = ((ev.clientX - r.left) / r.width) * 2 - 1; ptrY = -(((ev.clientY - r.top) / r.height) * 2 - 1); ptrOn = 1; }, { passive: true });
     stage.addEventListener('pointerleave', () => { ptrOn = 0; });
   }
-  if (filmFig) for (const ev of ['play', 'playing', 'pause', 'ended']) filmFig.addEventListener(ev, () => { invalidate(); }, true);
+  if (filmFig) { filmOn = filmFig.classList.contains('is-playing'); filmFig.addEventListener('film', (e) => { filmOn = e.detail; if (!filmOn) invalidate(); }); }
   const setReduced = () => { reduced = mqReduce.matches; host.classList.toggle('is-calm', reduced); if (motionBtn) motionBtn.hidden = reduced; invalidate(); if (reduced) { shown = Math.min(Math.round(rest(scrollS())), 6); } };
   mqReduce.addEventListener('change', setReduced); setReduced();
   mqNarrow.addEventListener('change', () => { measure(); invalidate(); });
@@ -1082,7 +1076,6 @@ async function boot() {
   rail.forEach((li, i) => { const b = li.querySelector('button'); if (b) b.addEventListener('click', () => { const r = host.getBoundingClientRect(), span = r.height - CH; scrollTo({ top: scrollY + r.top + span * (i + 1) / SMAX, behavior: reduced ? 'auto' : 'smooth' }); }); });
   // keyboard focus that comes back into the room from below: the next section covers the room's lower part at the end, so the room returns to its closing view
   host.addEventListener('focusin', (e) => { if (!host.classList.contains('is-out') || host.classList.contains('is-off') || !e.target.matches(':focus-visible')) return; const r = host.getBoundingClientRect(), span = r.height - CH; scrollTo({ top: scrollY + r.top + span * 6 / SMAX, behavior: 'auto' }); });
-  if (filmFig) new MutationObserver(() => { measure(); invalidate(); }).observe(filmFig, { childList: true, subtree: true });
   // every program is compiled before the first frame is asked for, without holding the main thread
   const pre = new THREE.Scene(); for (const m of [brightMat, downMat, upMat, blurMat, developMat]) { const q = new THREE.Mesh(tri, m); q.frustumCulled = false; pre.add(q); }
   const go = () => {

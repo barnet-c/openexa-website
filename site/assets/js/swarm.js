@@ -917,7 +917,7 @@
       setRow('led', t, what, outcome === 'settled' ? 'ok' : 'bad');
       const r = rowOf('led'); if (r) r.link = 'trust.html#ledger';
       if (outcome === 'settled') tagSet('settled · sealed', 'ok');
-      say(`${id}: ${what}; the inspectable ledger is on the Trust page.`);
+      say(`${id}: ${what}; the inspectable ledger is on the Safety page.`);
     }
     if (follow.unveil) follow.unveil = follow.bare = false;
     touch();
@@ -1097,7 +1097,7 @@
       li.children[0].textContent = r.t === null ? '—' : fmtT(r.t);
       if (r.link && !li.children[1].firstElementChild) {
         const a = document.createElement('a'); a.href = r.link; a.className = 'sw-led-a';
-        a.setAttribute('aria-label', 'The ledger on the Trust page');
+        a.setAttribute('aria-label', 'The ledger on the Safety page');
         const ar = document.createElement('i'); ar.setAttribute('aria-hidden', 'true'); ar.textContent = ' →';
         a.append(r.name, ar); li.children[1].replaceChildren(a);
       } else if (!r.link && li.children[1].firstElementChild) li.children[1].textContent = r.name;

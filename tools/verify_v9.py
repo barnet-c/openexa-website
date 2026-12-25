@@ -38,7 +38,7 @@ _sys.path.insert(0, _os.path.dirname(_os.path.abspath(__file__)))
 from paths import REPO, SITE, DATA, SHOTS, DIST, ARCHIVE
 import asyncio, json, linecache, os, platform, re, subprocess, sys, time, traceback, urllib.parse
 from pathlib import Path
-from playwright.async_api import async_playwright, expect
+from playwright.async_api import async_playwright, expect, TimeoutError as PlaywrightTimeout
 # CI's runner is several times slower than a laptop: an expect() without its own timeout waits up to 20 s (Playwright's
 # default is 5 s; under 6x throttling on two cores the chain's SHA-256 recheck of 'REJECTED' took longer). The same
 # condition is asserted; only the patience changes. An expect() that names its own timeout (a deliberate 'at once') keeps it.
@@ -567,8 +567,9 @@ async def home(b):
     await expect(pg.locator("[data-chain-status]")).to_contain_text("Chain intact")
     # hc13r (home, HOME-1): Home draws no proof chart (asserted above); its listbox, keyboard and caption readout are
     # checked on Proof, the chart's one page (interior)
-    # the film (home.js): a press on the still puts the player in its place, the site's own file, with its controls;
-    # nothing of the film is asked for before that (playback itself is not asserted: a browser may lack the codec)
+    # the film (home.js; the owner, 23 Dec 2026: larger, and out of the page while it plays): the still is the largest
+    # thing beside the words; a press lifts it into a player over the page, the site's own file, with its controls.
+    # Nothing of the film is asked for before that (playback itself is not asserted: a browser may lack the codec)
     # Returning from the chain moves the camera back through all five stations. Clicking while
     # the still is inert makes Playwright scroll its moving box away from the top again.
     if live: await room_scroll(pg, 0)
@@ -581,14 +582,28 @@ async def home(b):
     asked = await pg.evaluate("performance.getEntriesByType('resource').map(e => e.name).filter(n => /\\.mp4(\\?|$)/.test(n))")
     href = await pg.locator(".hero a.hv-media[data-film]").get_attribute("href")
     await pg.locator(".hero a.hv-media[data-film]").click()
-    film = await until(pg, "(() => { const f = document.querySelector('.hero figure.hero-video'), v = f.querySelector('video'); return v ? { src: v.getAttribute('src') || (v.querySelector('source') || { getAttribute: () => null }).getAttribute('src'), controls: v.controls, link: !!f.querySelector('a.hv-media'), playing: f.classList.contains('is-playing') } : null; })()", 4000)
-    assert not asked and film and film["src"] == href and film["controls"] and not film["link"] and film["playing"], ("the hero's film: nothing asked for before the press, then the player in the still's place", {"asked before": asked, "href": href, "player": film})
-    await pg.evaluate("(() => { const v = document.querySelector('.hero-video video'); if (v) v.pause(); })()")
+    film = await film_player(pg)
+    assert not asked and film["src"] == href and film["w"] >= 1.9 * film["still"] and film["w"] >= .8 * film["vw"], ("the hero's film: nothing asked for before the press, then a player far larger than the still", {"asked before": asked, "href": href, "player": film})
+    await film_closes(pg, "the button", lambda: pg.locator("dialog.film .film-close").click())
+    await pg.keyboard.press("Enter"); await film_player(pg)                       # from the keyboard, and again: one player, not two
+    await film_closes(pg, "Escape", lambda: pg.keyboard.press("Escape"))
+    await pg.locator(".hero a.hv-media[data-film]").click(); await film_player(pg)
+    await film_closes(pg, "a press beside the player", lambda: pg.mouse.click(4, 4))
+    # a double click opens it once and leaves it open and playing (it stopped: the second press fell on the player)
+    await pg.evaluate("(() => { window.__stops = 0; document.querySelector('dialog.film video').addEventListener('pause', () => window.__stops++); })()")
+    await pg.locator(".hero a.hv-media[data-film]").dblclick(delay=20); await film_player(pg)
+    assert await pg.evaluate("window.__stops") == 0, "a double click on the film's still opens it paused"
+    await film_closes(pg, "Escape", lambda: pg.keyboard.press("Escape"))
+    # closed while it is still opening it turns round where it is: never wider than it had grown
+    await pg.locator(".hero a.hv-media[data-film]").click(); await pg.wait_for_timeout(100)
+    w = await pg.evaluate("(() => { const v = document.querySelector('dialog.film video'), q = () => v.getBoundingClientRect().width, a = q(); document.querySelector('.film-close').click(); return [a, q()]; })()")
+    assert w[1] <= w[0] + 4, ("closed while opening, the film jumps", w)
+    assert await until(pg, "!document.querySelector('dialog.film').open", 4000), "closed while opening, the film stays"
     assert not errs, errs
     print(f"home: no curtain, the first screen whole (headline on three lines, paragraph, two buttons, the film's still, three figures, all above the fold), the room's five steps and motion control or verified stills, "
           f"the record read in #lifecycles ({rc['total']} sessions, {rc['premium']} premium; figures, hedge, split, link; no chart on Home), "
           f"{nch} chapters in the nav list, the second button to Platform (no explorer, arch.js not fetched), swarm {len(ev)} events in view (gaps >= {min(gaps):.0f} ms), follow by keyboard, halt drains, "
-          f"chain breaks (typed and one-tap) + restores; the lab acted once, quietly, and rested in its follow view; the film's player takes the still's place on a press")
+          f"chain breaks (typed and one-tap) + restores; the lab acted once, quietly, and rested in its follow view; the film's player stands over the page on a press and goes back to its still by its button, Escape and a press beside it")
     await ctx.close()
 
 
@@ -1173,7 +1188,13 @@ async def access_one_path(b):
         await pg.locator('button[type="submit"]').click(); g = await state(); agree(f"{w}: prepared", g, "Qualified investor"); assert g["ready"], g
         # the link to the path the address names, opened in another tab
         await pg.evaluate("document.querySelectorAll('footer details').forEach(d => { d.open = true; })")
-        async with ctx.expect_page() as other: await pg.locator("footer a[href$='#lifecycles']").first.click(modifiers=["Control"])
+        for tries in range(3):   # 25 Dec 2026: once in five runs on GitHub the browser opened no tab for the click; what the click may change here is asserted below either way
+            try:
+                async with ctx.expect_page(timeout=patience(5000)) as other: await pg.locator("footer a[href$='#lifecycles']").first.click(modifiers=["Control"])
+                break
+            except PlaywrightTimeout:
+                assert tries < 2, (w, "a link held with Control opens no other tab, three times")
+                print(f"access_one_path: {w}: no tab after click {tries + 1}, once more", flush=True)
         await (await other.value).close(); await pg.bring_to_front(); await pg.wait_for_timeout(patience(200)); now = await state()
         assert all(now[k] == g[k] for k in ("path", "letter", "link", "ready", "final", "subject")), (w, "a link opened in another tab changed the request in this one", {k: now[k] for k in ("path", "ready", "link")})
         await pg.evaluate(follow, "managers"); await pg.wait_for_timeout(patience(400)); g = await shown("a link to another path while the draft is ready", "Manager platform")
@@ -1505,7 +1526,7 @@ async def company(b):
     await pg.locator(".crew--team").scroll_into_view_if_needed()
     assert await until(pg, "[...document.querySelectorAll('.crew img')].every(i => i.complete && i.naturalWidth > 0 && i.naturalWidth >= i.clientWidth)", 15000), "team portraits did not load"
     team = await pg.evaluate("[...document.querySelectorAll('.crew img')].map(i => ({ok: i.complete && i.naturalWidth >= i.clientWidth && /-v2x\\.webp$/.test(i.getAttribute('src')) && /-v2x(-160|-320)?\\.webp$/.test(i.currentSrc) && /160w.*320w.*560w/.test(i.getAttribute('srcset')), filter: getComputedStyle(i).filter}))")
-    assert len(team) == 13 and all(t["ok"] for t in team), team
+    assert len(team) == 14 and all(t["ok"] for t in team), team  # 23 Dec 2026: Navin Kumar joined the page
     # v2x: one portrait treatment, the same at rest and on hover (colour on hover showed how mismatched the photos are)
     third = pg.locator(".crew > li").nth(2)
     rest = await third.evaluate("li => ({ f: getComputedStyle(li.querySelector('img')).filter, r: getComputedStyle(li.querySelector('.ph')).boxShadow })")
@@ -1534,13 +1555,14 @@ async def company(b):
     # itself is followed by a dark band, as Home's hall is (it was: five sections, strictly alternating).
     # 22 Dec 2026: the room, the team, How we build (on the second paper now), the close: the room is followed by paper.
     assert len(tones) == 4 and tones[0] == "dark" and tones[-1] == "dark" and tones[-2] == "paper" and not any(a == b == "dark" for a, b in zip(tones[1:], tones[2:])), ("company grounds", tones)
-    line = await pg.evaluate("(() => { const p = document.querySelector('.rc-story p.ch-line'); return p ? p.textContent.replace(/\\s+/g, ' ').trim() : null; })()")
-    assert line == "Finance is the first industry. Others are on the roadmap.", ("company §01: the chapter's line after its heading", line)
-    assert await pg.locator(".crew--team > li").count() == 3 and await pg.locator(".crew--advisors > li").count() == 10  # 30 Nov 2026 (owner): Dr. Tim Leung moved to the advisors, last
+    # 23 Dec 2026: the owner's heading and paragraph
+    told = await pg.evaluate("['.story-h', '.story-why'].map(s => document.querySelector(s).textContent.replace(/\\s+/g, ' ').trim())")
+    assert told[0] == "We chose the lowest-risk lifecycle that is Fully Verifiable." and told[1].startswith("Verifiability is why LLMs work so well in math and code") and told[1].endswith("We’re starting in finance, with more industries on the roadmap."), ("company §01: the story's heading and paragraph", told)
+    assert await pg.locator(".crew--team > li").count() == 4 and await pg.locator(".crew--advisors > li").count() == 10  # 30 Nov 2026 (owner): Dr. Tim Leung moved to the advisors, last
     names_team = await pg.locator(".crew--team > li h3").all_inner_texts()
     names_adv = await pg.locator(".crew--advisors > li h3").all_inner_texts()
     # Victor and Subuddh swapped places on 2026-10-02; 2026-10-30: Subuddh Parekh moved from the team to the advisors (owner's request), last (A-09)
-    assert names_team == ["Ajit K Dubey", "Mike Lockhart", "Shalabh Choudhri"], names_team
+    assert names_team == ["Ajit K Dubey", "Mike Lockhart", "Navin Kumar", "Shalabh Choudhri"], names_team
     assert names_adv == ["Kumar Mehta", "Sreeram Kannan", "Dr. Philip Bond", "John Schuster", "Victor Gamolsky", "Abhishek Sinha", "Dr. Julius E. Ekeroma", "Dipit Nanawati", "Subuddh Parekh", "Dr. Tim Leung"], names_adv
     roles = await pg.locator(".crew--advisors > li .role").all_inner_texts()
     assert all(r.upper().startswith("ADVISOR") for r in roles), roles
@@ -1559,7 +1581,7 @@ async def company(b):
     assert bio_name == "Bio of Mike Lockhart", ("the bio expander's name", bio_name)
     stats = await pg.locator(".crew-stats").inner_text()
     assert "PATENT" not in stats.upper() and "100+" in stats, stats
-    print("company: 4 team + 9 advisors (Subuddh Parekh with the advisors, 30 Oct), 13 portraits (v2x, srcset 160/320/560), one treatment at rest and on hover with the green ring, full descriptions expand ('Bio of <name>'), no patent count, chapters 01-03 with §01's line, no register codes")
+    print("company: 4 team + 10 advisors, 14 portraits (v2x, srcset 160/320/560), one treatment at rest and on hover with the green ring, full descriptions expand ('Bio of <name>'), no patent count, chapters 01-03 with §01's line, no register codes")
     assert await pg.locator('.crew a[href*="scholar.google.com/citations?user=P40aOHIAAAAJ"]').count() == 1
     # v2x tests pass (30 Oct): the CEO's hero, 'Intelligence, put to work.', with 'put to work.' in white italic (the
     # heading's own colour, never the signal green; CLAUDE.md)
@@ -1567,13 +1589,13 @@ async def company(b):
       const a = getComputedStyle(h), e = getComputedStyle(em); return { text: h.textContent.replace(/\\s+/g, ' ').trim(), h: a.color, em: e.color, style: e.fontStyle }; })()""")
     assert hero and hero["text"] == "Making agentic lifecycles secure from start to settlement." and hero["em"] == hero["h"] and hero["style"] == "normal", ("company hero", hero)  # owner, 16 Nov: no display italics
     # 22 Dec 2026 (quality round): what an investor must find on the first screen, before any scroll: what the company
-    # does and in which field, what is live, with the way to its proof, and the people (their portraits on the link to
+    # does and in which field, and the people (their portraits on the link to
     # the team). And the four steps of the story: the one that is live names the activity
     fs = await pg.evaluate("""(() => { const q = s => document.querySelector(s), t = e => e ? e.textContent.replace(/\\s+/g, ' ').trim() : '', f = q('.rc-first');
-      return { lead: t(q('.co-lead')), live: t(q('.co-live')), to: [...f.querySelectorAll('.co-live a')].map(a => a.getAttribute('href')), team: [q('.co-team').getAttribute('href'), f.querySelectorAll('.co-faces img').length, [...f.querySelectorAll('.co-faces img')].every(i => i.getAttribute('alt') === '')],
+      return { lead: t(q('.co-lead')), team: [q('.co-team').getAttribute('href'), f.querySelectorAll('.co-faces img').length, [...f.querySelectorAll('.co-faces img')].every(i => i.getAttribute('alt') === '')],
         steps: [...document.querySelectorAll('.rc-story .timeline .step')].map(t) }; })()""")
-    assert "financial" in fs["lead"] and "agents" in fs["lead"] and "live on real capital" in fs["live"] and "ETF creation and redemption" in fs["live"].replace("\u00a0", " ") and "evidence.html" in fs["to"] and "ten documented proof-of-concept sessions" in fs["live"], ("company first screen: what it does and what is live, with its limit beside it", fs)
-    assert fs["team"] == ["#team", 3, True], ("company first screen: the way to the team, with its three portraits", fs["team"])
+    assert "financial" in fs["lead"] and "agents" in fs["lead"], ("company first screen: what it does", fs)
+    assert fs["team"] == ["#team", 4, True], ("company first screen: the way to the team, with its four portraits", fs["team"])
     assert len(fs["steps"]) == 4 and "ETF" in fs["steps"][2] and "live on real" in fs["steps"][2].replace("\u00a0", " "), ("company story: the step that is live names its activity", fs["steps"])
     # and what can be pressed there takes the press, on the first screen and at the story (two texts share the stage: the one
     # that is not shown must not lie over the one that is); the keyboard brings the place of the link it reaches
@@ -2105,6 +2127,26 @@ async def deep_links(b):
     print(f"deep_links: the after-paint pages' deep links paint at their target, no glide, and Home's land under the bar and stay ({'; '.join(got)} px); two malformed addresses load with site.js running (clocks, legal fold) and no page error")
 
 
+async def film_player(pg):
+    """The film's player, open over the page: a modal dialog with one player, its controls, a way to the film's words and one
+    to close it, whole in the window; the still it came from is hidden and the page behind does not scroll."""
+    p = await until(pg, """(() => { const d = document.querySelector('dialog.film[open]'), v = d && d.querySelector('video'); if (!v || v.getAnimations().length) return null;
+      const r = v.getBoundingClientRect(), k = [...d.querySelectorAll('.film-bar a, .film-bar button')].map(e => { const q = e.getBoundingClientRect(); return [e.textContent.trim(), Math.round(q.width), Math.round(q.height), q.left >= 0 && q.top >= 0 && q.right <= innerWidth && q.bottom <= innerHeight]; });
+      const s = document.querySelector('.hero a.hv-media[data-film]');
+      return { n: document.querySelectorAll('dialog.film').length, videos: document.querySelectorAll('video').length, modal: d.matches(':modal'), name: d.getAttribute('aria-label') || '', src: v.getAttribute('src'), controls: v.controls, bar: k, words: d.querySelector('.film-bar a').getAttribute('href'),
+        w: r.width, whole: r.left >= 0 && r.top >= 0 && r.right <= innerWidth + .5 && r.bottom <= innerHeight + .5, vw: document.documentElement.clientWidth, still: s.getBoundingClientRect().width, hidden: getComputedStyle(s).visibility, inside: d.contains(document.activeElement) }; })()""", 6000)
+    assert p and p["n"] == 1 and p["videos"] == 1 and p["modal"] and "OpenEXA film" in p["name"] and p["controls"] and p["whole"] and p["hidden"] == "hidden" and p["inside"], ("the film's player over the page", p)
+    assert [k[0] for k in p["bar"]] == ["Read the words", "Close"] and all(k[3] and k[1] >= 24 and k[2] >= 44 for k in p["bar"]) and p["words"].endswith(".txt"), ("the player's bar", p)
+    y = await pg.evaluate("scrollY"); await pg.mouse.wheel(0, 600); await pg.wait_for_timeout(250)
+    assert await pg.evaluate("scrollY") == y and await pg.evaluate("getComputedStyle(document.documentElement).overflowY") == "hidden", "the page scrolls behind the film"
+    return p
+
+
+async def film_closes(pg, how, act):
+    await act()
+    assert await until(pg, "!document.querySelector('dialog.film').open && document.querySelector('dialog.film video').paused && document.activeElement === document.querySelector('.hero a.hv-media[data-film]') && getComputedStyle(document.activeElement).visibility === 'visible'", 4000), f"the film does not close by {how}: stopped, its still back in the page and in focus"
+
+
 @check
 async def phone(b):
     """phone: the explorer is an accordion (hc5: on Platform §01, its one page), Home's lab (§02 since hc11, when the still
@@ -2113,13 +2155,12 @@ async def phone(b):
     # v2x r3: open_page waits until every script home.js lists has run (the instruments start after the first paint)
     errs = []
     ctx, pg = await open_page(b, "index.html", 390, 844, errs=errs)
-    # 21 Dec 2026: on a phone the film stands beside the headline; pressed, its player takes the width and its written
-    # words stand under it
+    # 23 Dec 2026: on a phone the film stands under the buttons, as wide as the window leaves room for; pressed, its player
+    # and its written words stand over the page
     if await room_ready(pg, "index.html@390"):
-        await pg.locator(".hero a.hv-media[data-film]").click()
-        play = await until(pg, "(() => { const v = document.querySelector('.hero-video.is-playing video'), a = document.querySelector('.hero-video .hv-cap a'); if (!v) return null; const r = v.getBoundingClientRect(), k = a.getBoundingClientRect(); return r.width >= 340 && k.width > 40 && k.top >= r.bottom - 1 && k.bottom < innerHeight ? [r.width, k.top] : null; })()", 5000)
-        await pg.evaluate("(() => { const v = document.querySelector('.hero-video video'); if (v) v.pause(); })()")
-        assert play, "390: the film's player and its written words are not on the first screen after a press"
+        assert await pg.evaluate("document.querySelector('.hero a.hv-media[data-film]').getBoundingClientRect().width") >= 340, "390: the film's still is not the width of the page"
+        await pg.locator(".hero a.hv-media[data-film]").click(); await film_player(pg)
+        await film_closes(pg, "the button", lambda: pg.locator("dialog.film .film-close").click())
     # the swarm lab is Home's chapter 02 (#lc01), below the pinned security section
     await pg.evaluate("document.querySelector('#lc01').scrollIntoView({block: 'center', behavior: 'instant'})")
     await expect(pg.locator("#lc01 [data-swarm-live]")).to_be_visible()
@@ -2409,7 +2450,7 @@ COUNT_ROWS = [  # page, viewport, the row's value cells, the record-derived cell
     # hc5 (integrate): Home §04's 3 and 5 left the site (HC5 item 2); Home's figures are the first screen's four (owner,
     # 2 Nov: exactly as v2 set them), read here in their place
     ("index.html", (1440, 900), ".hero-stats b", ["5–50K", "90%", "6"]),
-    ("company.html", (1440, 900), ".crew-stats b", ["3", "10", "100+"]),
+    ("company.html", (1440, 900), ".crew-stats b", ["4", "10", "100+"]),
 ]
 STATIC_TEXTS = """async (sel) => { const norm = s => s.replace(/\\s+/g, ' ').trim();
   const html = await (await fetch(location.pathname, {cache: 'no-store'})).text();
@@ -2681,7 +2722,7 @@ SW_LINK = "(() => { const a = document.querySelector('[data-sw-log] a.sw-led-a')
 async def swarm_trace_to_ledger(b):
     """follow one proposal to Settled on Home (council strictness 0): the trace ends at a ledger the reader can inspect.
     v2x cut, owner's-eye fix (1 Nov): Home has no ledger of its own any more (its agent log left the page), so the
-    trace's ledger row becomes a link to Trust's (a.sw-led-a, href trust.html#ledger, named 'The ledger on the Trust
+    trace's ledger row becomes a link to Trust's (a.sw-led-a, href trust.html#ledger, named 'The ledger on the Safety
     page'), never a record button; following it lands on Trust with the ledger in view and its nine records. On the
     homepage the trace, its stage tag and its live region never print 'block' or 'no ledger'. (Until then the row became
     a button naming the record, which Home's own ledger selected when it was clicked.) hc13r (home, HOME-2): Home's lab
@@ -2697,7 +2738,7 @@ async def swarm_trace_to_ledger(b):
     await pg.evaluate("document.querySelector('[data-swarm-live]').scrollIntoView({block: 'center', behavior: 'instant'})")
     assert await until(pg, "+document.querySelector('[data-sw-inflight]').textContent.replace(/\\D/g, '') > 0", 25000, 200), "swarm_trace_to_ledger index.html@1440x900: the lab never ran"
     bad, t0 = [], time.monotonic()
-    want = lambda a: bool(a) and a["href"] == "trust.html#ledger" and a["name"] == "The ledger on the Trust page" and a["text"].startswith("Ledger")
+    want = lambda a: bool(a) and a["href"] == "trust.html#ledger" and a["name"] == "The ledger on the Safety page" and a["text"].startswith("Ledger")
     if not await until(pg, LAB_ACT_REST + " && !!document.querySelector('[data-sw-log] a.sw-led-a')", 40000, 250):
         bad.append(f"the lab's own act did not rest on the trace's ledger link within 40 s: link {await pg.evaluate(SW_LINK)}, at rest {await pg.evaluate(LAB_ACT_REST)}")
     else:
@@ -3723,7 +3764,7 @@ async def label_in_name(b):
     visible control's visible text (a label with an <output> read up to its value; digits and punctuation stripped on
     both sides) is a case-insensitive substring of its accessible name (WCAG 2.5.3): the nav readout, the lab's sliders
     and the trace's ledger link, the desk's threshold slider among them (NV-R2-5, SW-R2-3, LC-R2-3). v2x cut, owner's-eye
-    fix (1 Nov): Home has no ledger, so a settled trace ends in a link 'Ledger' named 'The ledger on the Trust page'
+    fix (1 Nov): Home has no ledger, so a settled trace ends in a link 'Ledger' named 'The ledger on the Safety page'
     (it was a record button 'record #id · hash' answered by Home's ledger)"""
     bad, n = [], 0
     for name in ("index", "platform", "lifecycles", "evidence", "trust", "company", "access"):
@@ -6079,6 +6120,17 @@ async def lc_intro(b, bad):
     print("lc_intro: whole between the bar and the foot at", ", ".join(said))
 
 
+async def lc_label(b, bad):
+    """Governance's first screen on phones: the order's own label (its number, what it is) stands over the gate and never on the
+    headline, which takes four lines since 23 Dec 2026 (at 375 x 553 the label lay on the first of them)."""
+    for w, h in ((320, 568), (360, 560), (375, 553), (390, 664), (390, 844)):
+        ctx, pg = await open_page(b, "lifecycles.html", w, h, touch=True)
+        if await until(pg, "(() => { const r = document.querySelector('.lr'); return r.matches('.is-off') ? 'off' : r.matches('.is-on') && +getComputedStyle(document.querySelector('.lr-tag')).opacity > .5 ? 'on' : ''; })()", patience(20000)) == "on":
+            r = await pg.evaluate("(() => { const t = document.querySelector('.lr-tag'), a = t.getBoundingClientRect(), h = document.querySelector('.lr h1').getBoundingClientRect(); return [+getComputedStyle(t).opacity, a.bottom, h.top, a.width]; })()")
+            if r[0] > .05 and r[1] > r[2] - 2: bad.append(f"lifecycles.html@{w}x{h}: the order's label (foot {r[1]:.0f}) lies on the headline (top {r[2]:.0f})")
+        await ctx.close()
+
+
 @check
 async def lc_hero_once(b):
     """hc26r (integrate, standing in for tests; platform's optional request, RETHINK-hc26 PLAT-2): Lifecycles' hero ring
@@ -6103,8 +6155,9 @@ async def lc_hero_once(b):
     JavaScript: the poster is loaded and shown, the headline is the owner's line, all six gates' words are on the page."""
     bad, notes = [], []
     lim = lambda ms: int(ms * max(1.0, MODE["throttle"]))
-    H1 = "Every lifecycle, secured from signal to record."
+    H1 = "Governed lifecycles: Every lifecycle, secured from signal to record."
     await lc_intro(b, bad)
+    await lc_label(b, bad)
     ctx, pg = await open_page(b, "lifecycles.html", 1440, 900)
     if not await until(pg, LR_SETTLED, lim(20000), 100): bad.append(f"1440: 20 s after load the room is neither live nor stood down ({await pg.evaluate(LR_STATE)})")
     s = await pg.evaluate(LR_STATE)
@@ -6560,10 +6613,10 @@ HERO = r"""(() => { const q = s => document.querySelector(s);
   return { vw: document.documentElement.clientWidth, vh: innerHeight, sw: document.documentElement.scrollWidth, nb: q('header.nav').getBoundingClientRect().bottom,
     h1: part('.hero h1'), text: h1 ? [...h1.querySelectorAll('.nb')].map(e => e.textContent.trim()).join(' ') : null,
     lines: h1 ? [...h1.querySelectorAll('.nb')].map(e => { const r = e.getBoundingClientRect(); return [Math.round(r.top + scrollY), Math.round(r.left), Math.round(r.right), e.getClientRects().length]; }) : [],
-    copy: [...document.querySelectorAll('.hero h1 .nb, .hero .hero-sub, .hero .hero-live, .hero .hero-cta a.btn')].map(e => { const r = e.getBoundingClientRect(); return [r.left, r.top + scrollY, r.right, r.bottom + scrollY]; }),
-    says: ['.hero-sub', '.hero-live'].map(k => (q('.hero ' + k) || { textContent: '' }).textContent.replace(/\s+/g, ' ').trim()), proof: !!q('.hero .hero-live a[href="evidence.html"]'),
-    player: !!q('.hero-video.is-playing'), off: !!q('#world.is-off'), narrow: matchMedia('(max-width: 760px), (orientation: portrait) and (max-width: 1100px)').matches,
-    sub: part('.hero .hero-sub'), live: part('.hero .hero-live'), cta: part('.hero .hero-cta'), ctas: [...document.querySelectorAll('.hero .hero-cta a.btn')].map(a => [a.getAttribute('href'), a.classList.contains('btn--ghost'), a.textContent.trim().length > 0]),
+    copy: [...document.querySelectorAll('.hero h1 .nb, .hero .hero-sub, .hero .hero-cta a.btn')].map(e => { const r = e.getBoundingClientRect(); return [r.left, r.top + scrollY, r.right, r.bottom + scrollY]; }),
+    says: q('.hero .hero-sub').textContent.replace(/\s+/g, ' ').trim(),
+    off: !!q('#world.is-off'), narrow: matchMedia('(max-width: 760px), (orientation: portrait) and (max-width: 1100px)').matches,
+    sub: part('.hero .hero-sub'), cta: part('.hero .hero-cta'), ctas: [...document.querySelectorAll('.hero .hero-cta a.btn')].map(a => [a.getAttribute('href'), a.classList.contains('btn--ghost'), a.textContent.trim().length > 0]),
     film: part('.hero figure.hero-video'), media: part('.hero a.hv-media[data-film]'), href: film && film.getAttribute('href'), label: (film && film.getAttribute('aria-label')) || '', img: img ? [img.complete, img.naturalWidth] : null,
     cap: part('.hero .hv-cap'), words: words && words.getAttribute('href'),
     stats: part('.hero .hero-stats'), figs: [...document.querySelectorAll('.hero .hero-stats > div')].map(d => [(d.querySelector('b') || {}).textContent || '', (d.querySelector('span') || {}).textContent || '']),
@@ -6578,16 +6631,15 @@ def hero_issues(tag, r, fold=True):
     two buttons (Request access, then the ghost one to Security Architecture), the film's still (a link to the film's
     own file, named, its picture loaded) with its caption and the film's words, and three figures; each part drawn at
     opacity 1, inside the window's width and never under the bar; the film never lies over a line of the headline, the
-    paragraph or a button. 21 Dec 2026: the paragraph says what is done (financial transactions) and what runs (ETF
-    creation and redemption, with the way to its sessions on Proof, named for what they are: ten documented
-    proof-of-concept sessions), the 90% carries "illustrative" in its own label; on
-    a phone with the room running the film stands beside the headline and its written words come with the player
-    (`phone` presses it). Figures sit below the copy and beside or below the film. Only the room has a canvas. With `fold`, all of it stands on the first screen
+    paragraph or a button. The paragraph is the owner's (23 Dec 2026), the 90% carries "illustrative" in its own label. The
+    film is large: on a wide window at least 38 % of its width (less only where the window is short), on a phone as
+    wide as the room between the buttons and the figures allows; there its written words come with the player (`phone`
+    presses it). Figures sit below the copy and beside or below the film. Only the room has a canvas. With `fold`, all of it stands on the first screen
     (the figures end above the fold): the page says what it is before any scroll."""
     bad = []
-    for k in ("h1", "sub", "live", "cta", "film", "media", "cap", "stats"):
+    for k in ("h1", "sub", "cta", "film", "media", "cap", "stats"):
         p = r[k]
-        if k == "cap" and r["narrow"] and not r["off"] and not r["player"] and p and p["w"] == 0: continue
+        if k == "cap" and r["narrow"] and not r["off"] and p and p["w"] == 0: continue
         if not p or p["w"] < 8 or p["h"] < 8: bad.append(f"{tag}: the first screen's {k} is not drawn ({p})"); continue
         if p["o"] < 0.99: bad.append(f"{tag}: the first screen's {k} is at opacity {p['o']}")
         if p["l"] < -0.5 or p["r"] > r["vw"] + 0.5: bad.append(f"{tag}: the first screen's {k} leaves the window ({p['l']:.0f} to {p['r']:.0f} of {r['vw']})")
@@ -6607,7 +6659,8 @@ def hero_issues(tag, r, fold=True):
     if max(r["buttons"]) > r["vw"] + .5: bad.append(f"{tag}: buttons past the edge {r['buttons']}")
     f = r["film"]; over = [c for c in r["copy"] if c[2] > f["l"] - 8 and f["r"] > c[0] and c[3] > f["t"] + 1 and f["b"] > c[1] + 1]
     if over: bad.append(f"{tag}: the film lies over the copy ({[[round(v) for v in c] for c in over]}, {f})")
-    if "financial transactions" not in r["says"][0] or not re.search(r"live on real capital: ETF creation and redemption, in ten documented proof-of-concept sessions", r["says"][1]) or not r["proof"]: bad.append(f"{tag}: the first screen does not say what is done, what runs and within what limit, with the way to Proof ({r['says']}, link {r['proof']})")
+    if r["says"].replace("\u00a0", " ") != "AI agents propose transactions. Each one is checked against your policy before fixed code executes it, and every step goes on the record.": bad.append(f"{tag}: the first screen's paragraph reads {r['says']!r}")
+    if r["media"]["w"] < (min(.55 * r["vw"], .4 * r["vh"]) if r["narrow"] else min(.38 * r["vw"], .7 * r["vh"])): bad.append(f"{tag}: the film's still is small ({r['media']['w']:.0f} px of {r['vw']} x {r['vh']})")
     if not any(v.strip() == "90%" and "illustrative" in l for v, l in r["figs"]): bad.append(f"{tag}: the 90% does not carry its qualification ({r['figs']})")
     if r["stats"]["t"] < r["cta"]["b"] - 1 or (r["stats"]["r"] > r["film"]["l"] and r["stats"]["t"] < r["film"]["b"] - 1):
         bad.append(f"{tag}: figures overlap copy or film ({r['stats']}, {r['film']})")
@@ -6669,7 +6722,7 @@ ROOM = r"""() => {
 async def hero_ready(pg):
     # CSS animations also finish when script rAF callbacks are starved. Read their real end, without finishing them.
     await pg.evaluate("document.fonts.ready.then(() => 1)")
-    await until(pg, """[...document.querySelectorAll('.hero h1 .nb,.hero-sub,.hero-live,.hero-cta,.hero-stats')]
+    await until(pg, """[...document.querySelectorAll('.hero h1 .nb,.hero-sub,.hero-cta,.hero-stats')]
         .every(e => +getComputedStyle(e).opacity >= .99 && e.getAnimations().every(a => a.playState === 'finished'))""", 5000)
     return await pg.evaluate(HERO)
 

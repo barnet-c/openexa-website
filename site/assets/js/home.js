@@ -67,21 +67,55 @@
 })();
 (function () {
   'use strict';
-  // the hero film: a still until it is asked for, then the player in its place, playing (the film is the site's own file;
-  // none of it loads before). It stops when the first screen is scrolled away.
-  document.querySelectorAll('a[data-film]').forEach(a => a.addEventListener('click', e => {
+  // the hero film: a still until it is asked for. A press lifts it out of the page: it grows from its place into a player
+  // over the darkened page, and goes back there when it is closed (the button, Escape, a press beside it). The film is the
+  // site's own file; none of it loads before the press. Without <dialog> the link opens the file.
+  const link = document.querySelector('a[data-film]'), fig = link && link.closest('figure');
+  if (!fig || !window.HTMLDialogElement || !HTMLDialogElement.prototype.showModal) return;
+  const calm = matchMedia('(prefers-reduced-motion: reduce)'), words = fig.querySelector('.hv-cap a');
+  let box = null, film = null, move = null, going = false, since = 0;
+  const el = (tag, name, text) => { const e = document.createElement(tag); if (name) e.className = name; if (text) e.textContent = text; return e; };
+  const tell = (on) => fig.dispatchEvent(new CustomEvent('film', { detail: on }));   // the room stops drawing while the film is on (world.js)
+  // from the still's place to the player's, or back
+  const fly = (back) => {
+    if (calm.matches || !film.animate) return null;
+    const now = film.getBoundingClientRect(); if (move) move.cancel();                // closed while it still opens: it turns round where it is
+    const a = link.getBoundingClientRect(), b = film.getBoundingClientRect(); if (!a.width || !b.width) return null;
+    const at = (r) => ({ transform: `translate(${r.left - b.left}px, ${r.top - b.top}px) scale(${r.width / b.width})` });
+    return move = film.animate(back ? [at(now), at(a)] : [at(a), { transform: 'none' }], { duration: back ? 340 : 560, easing: 'cubic-bezier(.22, .8, .24, 1)', fill: back ? 'forwards' : 'none' });
+  };
+  const close = () => {
+    if (going || !box.open) return;
+    going = true; film.pause(); box.classList.add('is-going'); tell(false);
+    const back = fly(true), end = () => { box.close(); if (back) back.cancel(); move = null; };
+    if (back) back.finished.then(end, end); else end();
+  };
+  const build = () => {
+    box = el('dialog', 'film'); box.setAttribute('aria-label', 'Security & Authority., the OpenEXA film');
+    const room = el('div', 'film-room'), bar = el('div', 'film-bar'), read = el('a', '', 'Read the words'), shut = el('button', 'film-close', 'Close'), still = link.querySelector('img');
+    if (words) { read.href = words.href; bar.append(read); }
+    shut.type = 'button'; bar.append(shut);
+    film = el('video'); film.controls = true; film.playsInline = true; film.preload = 'auto';
+    film.setAttribute('aria-label', 'Security & Authority., the OpenEXA film');
+    if (still) film.poster = still.currentSrc || still.src;
+    film.src = link.getAttribute('href');
+    room.append(bar, film); box.append(room); document.body.append(box);
+    shut.addEventListener('click', close);
+    // the second press of a double click belongs to the first: it neither stops the film nor closes it
+    const second = () => performance.now() - since < 600;
+    for (const kind of ['click', 'dblclick']) film.addEventListener(kind, e => { if (second()) e.preventDefault(); }, true);
+    box.addEventListener('click', e => { if (e.target === box && !second()) close(); });
+    box.addEventListener('cancel', e => { if (e.cancelable) { e.preventDefault(); close(); } });
+    box.addEventListener('close', () => { going = false; film.pause(); box.classList.remove('is-going'); fig.classList.remove('is-playing'); tell(false); link.focus({ preventScroll: true }); });
+  };
+  link.addEventListener('click', e => {
     if (e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
     e.preventDefault();
-    const v = document.createElement('video'), still = a.querySelector('img');
-    v.controls = true; v.playsInline = true; v.preload = 'auto';
-    if (still) v.poster = still.currentSrc || still.src;
-    v.setAttribute('aria-label', 'Security & Authority., the OpenEXA film');
-    v.src = a.getAttribute('href');
-    const fig = a.closest('figure'); if (fig) fig.classList.add('is-playing');
-    a.replaceWith(v); v.focus();
-    const p = v.play(); if (p && p.catch) p.catch(() => {});
-    if (window.IntersectionObserver) new IntersectionObserver(es => { if (!es[es.length - 1].isIntersecting && !v.paused) v.pause(); }).observe(v);
-  }));
+    if (!box) build();
+    if (box.open) return;
+    since = performance.now(); box.showModal(); film.focus({ preventScroll: true }); fly(false); fig.classList.add('is-playing'); tell(true);
+    const p = film.play(); if (p && p.catch) p.catch(() => {});
+  });
 })();
 (function () {
   'use strict';

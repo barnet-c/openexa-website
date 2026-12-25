@@ -907,10 +907,12 @@ def check_csp_markup():
 # The footer (contracts §1.15-1.16; CLAUDE.md: "Legal/Reg D-style disclosures stay in every footer"). chrome_sync keeps every
 # page equal to index.html; this pins what index.html (and so every page) must say.
 FOOTER_COLUMNS = [
-    ("Product", [("platform.html", "Security Architecture"), ("lifecycles.html", "Lifecycles"), ("evidence.html", "Proof"), ("trust.html", "Trust & governance")]),
+    ("Product", [("trust.html", "Safety"), ("platform.html", "Security"), ("lifecycles.html", "Governance"), ("evidence.html", "Lifecycle")]),
     ("Company", [("company.html", "About OpenEXA"), ("research.html", "Research"), ("blog/index.html", "Blog"), ("https://sentiment.openexa.com/", "Sentiment desk ↗")]),
     ("Access", [("access.html", "Request access"), ("access.html#managers", "For managers"), ("access.html#lifecycles", "Bring a lifecycle")]),
 ]
+# the bar and the phone's menu, in the owner's order and words (23 Dec 2026), and what each page calls itself
+BAR = FOOTER_COLUMNS[0][1] + [("research.html", "Research"), ("company.html", "Company")]
 DISCLOSURE = (
     "Important disclosures. OpenEXA Inc. builds AI agent infrastructure. Its first lifecycle operates in regulated financial markets. "
     "Nothing on this website constitutes an offer to sell, or a solicitation of an offer to buy, any security or investment product. "
@@ -937,6 +939,13 @@ def check_footer():
         cols = re.findall(r"<div><h2>([^<]*)</h2><ul>(.*?)</ul></div>", f, re.S)
         got = [(plain(h), [(H.unescape(a), plain(t)) for a, t in re.findall(r'<a href="([^"]*)"[^>]*>(.*?)</a>', ul, re.S)]) for h, ul in cols]
         if got != FOOTER_COLUMNS: fail(rel, "footer: the link columns differ from the contract:", got)
+        head = chrome_norm(s[:m.start()], rel)
+        for name, pat in (("bar", r'<nav class="nav-links"[^>]*>(.*?)</nav>'), ("menu", r'<ol class="nav-sheet-links">(.*?)</ol>')):
+            g = re.search(pat, head, re.S); links = [(H.unescape(a), plain(t)) for a, t in re.findall(r'<a href="([^"]*)"[^>]*>(.*?)</a>', g.group(1), re.S)] if g else None
+            if links != BAR: fail(rel, f"bar: the {name}'s pages differ from the contract:", links)
+        if rel in dict(FOOTER_COLUMNS[0][1]):
+            own = dict(FOOTER_COLUMNS[0][1])[rel]; crumb = re.search(r'"position":2,"name":"([^"]*)"', s)
+            if not re.search(rf"<title>{own} — OpenEXA", s) or not crumb or crumb.group(1) != own: fail(rel, f"bar: the page is named {own} in the bar, but not in its title or its breadcrumb ({crumb and crumb.group(1)})")
         if not re.search(r'<a href="https://sentiment\.openexa\.com/" rel="noopener">', f): fail(rel, "footer: the Sentiment desk link lost rel=noopener")
         n_disc = s.count('id="disclosures"')
         if n_disc != 1: fail(rel, f'footer: {n_disc} elements carry id="disclosures"; want 1')
@@ -1051,7 +1060,7 @@ def check_heads():
 
 
 
-OFFSCREEN_CHROME = (".nav", "view-transition", ".is-landing", "html[data-jump", ".skip")  # not inside a band (the loader left the site on 15 Dec 2026)
+OFFSCREEN_CHROME = (".nav", "view-transition", ".is-landing", "html[data-jump", ".skip", ".film[open]")  # not inside a band (the loader left the site on 15 Dec 2026; the film's player is a dialog over the page)
 # a featureless last compound ('> :not(.x)') names no element the pause can list: the children it reaches, by class
 OFFSCREEN_CHILDREN = {"lt-rec": {"lt-meta", "lt-ev", "lt-sub", "lt-t"}}  # ledger.js record(): meta, ev, sub, t (and the line)
 

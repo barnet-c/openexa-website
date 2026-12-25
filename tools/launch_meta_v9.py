@@ -20,7 +20,7 @@ def meta(s, name, prop=False):
     return m.group(1) if m else ""
 
 KIND = {"company.html": "AboutPage", "access.html": "ContactPage"}
-CRUMB = {"platform.html": "Security Architecture", "lifecycles.html": "Lifecycles", "evidence.html": "Proof", "trust.html": "Trust & governance",
+CRUMB = {"platform.html": "Security", "lifecycles.html": "Governance", "evidence.html": "Lifecycle", "trust.html": "Safety",
          "company.html": "Company", "access.html": "Request access"}
 def card_alt(s, name=""):
     """award a1: the share card's alt text describes the card (build_og.py): the page's headline, then its picture, the
@@ -158,8 +158,8 @@ page404 = f'''<!DOCTYPE html>
           <p class="nf-go"><a class="btn" href="index.html">Go to the home page <svg class="arr" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true" focusable="false"><path d="M2 8h11M9 4l4 4-4 4"/></svg></a></p>
           <nav class="nf-more" aria-label="More of the site">
             <ul>
-              <li><a href="evidence.html">Proof</a></li>
-              <li><a href="trust.html">Trust</a></li>
+              <li><a href="trust.html">Safety</a></li>
+              <li><a href="evidence.html">Lifecycle</a></li>
               <li><a href="research.html">Research</a></li>
               <li><a href="blog/index.html">Blog</a></li>
             </ul>

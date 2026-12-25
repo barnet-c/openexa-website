@@ -45,10 +45,10 @@
     <div class="container">
       <a class="brand" href="index.html" aria-label="OpenEXA, home"><i class="mark"></i>OpenEXA</a>
       <nav class="nav-links" aria-label="Primary">
-        <a href="platform.html">Security Architecture</a>
-        <a href="lifecycles.html">Lifecycles</a>
-        <a href="evidence.html">Proof</a>
-        <a href="trust.html">Trust</a>
+        <a href="trust.html">Safety</a>
+        <a href="platform.html">Security</a>
+        <a href="lifecycles.html">Governance</a>
+        <a href="evidence.html">Lifecycle</a>
         <a href="research.html">Research</a>
         <a href="company.html">Company</a>
         <i class="nav-ink" aria-hidden="true"></i>
@@ -60,10 +60,10 @@
   <div class="nav-menu">
     <nav class="nav-sheet is-dark grain" id="site-menu" popover aria-label="Menu">
       <ol class="nav-sheet-links">
-        <li><a href="platform.html">Security Architecture</a></li>
-        <li><a href="lifecycles.html">Lifecycles</a></li>
-        <li><a href="evidence.html">Proof</a></li>
-        <li><a href="trust.html">Trust</a></li>
+        <li><a href="trust.html">Safety</a></li>
+        <li><a href="platform.html">Security</a></li>
+        <li><a href="lifecycles.html">Governance</a></li>
+        <li><a href="evidence.html">Lifecycle</a></li>
         <li><a href="research.html">Research</a></li>
         <li><a href="company.html">Company</a></li>
       </ol>
@@ -92,19 +92,17 @@
             <div class="hero-grid">
               <div class="hero-copy">
                 <h1 class="display-1"><span class="nb">Security by design.</span><br><span class="nb">Agents decide.</span><br><span class="nb">Code executes.</span></h1>
-                <p class="lede hero-sub">AI agents propose financial transactions. Each&nbsp;one is checked against your&nbsp;policy before fixed code executes&nbsp;it, and&nbsp;every&nbsp;step goes on the&nbsp;record.</p>
-                <p class="hero-live">One lifecycle is live on&nbsp;real&nbsp;capital: ETF&nbsp;creation and&nbsp;redemption, in&nbsp;<a href="evidence.html">ten documented <span class="nowrap">proof-of-concept</span> sessions</a>.</p>
+                <p class="lede hero-sub">AI agents propose transactions. Each&nbsp;one is checked against your&nbsp;policy before fixed code executes&nbsp;it, and&nbsp;every&nbsp;step goes on the&nbsp;record.</p>
                 <div class="hero-cta">
                   <a class="btn" href="access.html">Request access <svg class="arr" aria-hidden="true" focusable="false" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M2 8h11M9 4l4 4-4 4"/></svg></a>
-                  <a class="btn btn--ghost" href="platform.html">Security architecture</a>
+                  <a class="btn btn--ghost" href="platform.html">Security</a>
                 </div>
               </div>
-              <!-- HERO FILM: on the live stage the frame is clear glass over the world (the still is hidden once the world
-                   draws); home.js swaps the link for the player on click. The film is the site's own file (assets/video/);
-                   none of it loads before it is asked for. Without JavaScript the link opens the film file. -->
+              <!-- HERO FILM: a press lifts the still out of the page into a player over it (home.js). The film is the site's own
+                   file (assets/video/); none of it loads before it is asked for. Without JavaScript the link opens the file. -->
               <figure class="hero-video">
                 <a class="hv-media" href="assets/video/security-and-authority-r6.mp4" data-film aria-label="Play the film Security &amp; Authority. 2 minutes 47 seconds, with sound and captions">
-                  <img src="assets/img/hero-film-960.webp" srcset="assets/img/hero-film-640.webp 640w, assets/img/hero-film-960.webp 960w, assets/img/hero-film-1280.webp 1280w" sizes="(max-width: 760px) 8rem, 28rem" alt="" width="1280" height="720" decoding="async" loading="lazy" fetchpriority="low">
+                  <img src="assets/img/hero-film-960.webp" srcset="assets/img/hero-film-640.webp 640w, assets/img/hero-film-960.webp 960w, assets/img/hero-film-1280.webp 1280w" sizes="(max-width: 760px), (orientation: portrait) and (max-width: 1100px) 92vw, min(44vw, 50rem)" alt="" width="1280" height="720" decoding="async" fetchpriority="high">
                   <span class="hv-play" aria-hidden="true"><svg viewBox="0 0 16 16" focusable="false"><path d="M5.5 3.5v9l7-4.5z" fill="currentColor"/></svg></span>
                 </a>
                 <figcaption class="hv-cap"><a href="assets/video/security-and-authority-r6.txt">Read the words</a></figcaption>
@@ -219,7 +217,7 @@
           <div class="lc-live-txt">
           <h3 class="h4"><a href="lifecycles.html" data-vt-src="lc-live-ring">Financial markets <span class="nowrap">&amp; insurance<svg class="arr" aria-hidden="true" focusable="false" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M2 8h11M9 4l4 4-4 4"/></svg></span></a></h3>
           <p class="lc-live-st">Live: ETF creation &amp; redemption</p>
-          <p class="lc-live-line">Trillions sit in 17,000 ETFs.</p>
+          <p class="lc-live-line">Trillions sit in business lifecycles.</p>
           </div>
         </div>
         <div class="lc-next">
@@ -264,13 +262,13 @@
     </section>
 
     <!-- ============ 04 GOVERNANCE ============ -->
-    <section class="section is-dark grain" id="governance" data-chapter="Trust &amp; governance" data-n="04" data-chapter-short="Governance">
+    <section class="section is-dark grain" id="governance" data-chapter="Safety" data-n="04">
       <div class="container">
         <!-- the chain: real SHA-256, editable, breaks visibly (chain.js) -->
         <div class="grid chain-row">
           <div class="col-4 ch-head">
             <h2 class="display-2 ch-title"><span class="ph">Every record</span> <span class="ph">is chained</span> <span class="ph">to the last.</span></h2>
-            <a class="link-arrow ch-link" href="trust.html" data-reveal style="--d:60ms">The governance model <svg class="arr" aria-hidden="true" focusable="false" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M2 8h11M9 4l4 4-4 4"/></svg></a>
+            <a class="link-arrow ch-link" href="trust.html" data-reveal style="--d:60ms">The safety model <svg class="arr" aria-hidden="true" focusable="false" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M2 8h11M9 4l4 4-4 4"/></svg></a>
           </div>
           <div class="col-8">
             <div class="chain is-dark" data-chain data-reveal style="--d:80ms">
@@ -365,7 +363,7 @@
         <h2 class="display-2">Bring a lifecycle to OpenEXA.</h2>
         <div class="row" data-reveal style="--d:120ms">
           <a class="btn" href="access.html">Request access <svg class="arr" aria-hidden="true" focusable="false" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M2 8h11M9 4l4 4-4 4"/></svg></a>
-          <a class="btn btn--ghost" href="trust.html">Trust &amp; governance</a>
+          <a class="btn btn--ghost" href="trust.html">Safety</a>
         </div>
       </div>
     </section>
@@ -378,7 +376,7 @@
           <a class="brand" href="index.html"><i class="mark"></i>OpenEXA</a>
           <p class="tag">End-to-end infrastructure for agentic lifecycles.</p>
         </div>
-        <div><h2>Product</h2><ul><li><a href="platform.html">Security Architecture</a></li><li><a href="lifecycles.html">Lifecycles</a></li><li><a href="evidence.html">Proof</a></li><li><a href="trust.html">Trust &amp; governance</a></li></ul></div>
+        <div><h2>Product</h2><ul><li><a href="trust.html">Safety</a></li><li><a href="platform.html">Security</a></li><li><a href="lifecycles.html">Governance</a></li><li><a href="evidence.html">Lifecycle</a></li></ul></div>
         <div><h2>Company</h2><ul><li><a href="company.html">About OpenEXA</a></li><li><a href="research.html">Research</a></li><li><a href="blog/index.html">Blog</a></li><li><a href="https://sentiment.openexa.com/" rel="noopener">Sentiment desk <span aria-hidden="true">↗</span></a></li></ul></div>
         <div><h2>Access</h2><ul><li><a href="access.html">Request access</a></li><li><a href="access.html#managers">For managers</a></li><li><a href="access.html#lifecycles">Bring a lifecycle</a></li></ul></div>
       </div>

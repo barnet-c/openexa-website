@@ -1184,10 +1184,13 @@ json.dump({"total": TOTAL, "years": [years[0], years[-1]],
 def rd(route, to): return {"route": route, "redirect": to, "statusCode": 301}
 OLD_PAGES = [("/strategies", "/lifecycles"), ("/trust-risk", "/trust"), ("/status", "/evidence"),
              ("/for-managers", "/access#managers"), ("/for-investors", "/access#investors"), ("/beta", "/access")]
-# award a4 (a4-dev polish 11): the bar, the footer and the share card say "Proof"; the page's file is evidence.html (its
-# old route, /status, above). A visitor who types the name gets the page, not the 404
+# award a4 (a4-dev polish 11): the page was named "Proof" until 23 Dec 2026; its file is evidence.html (its
+# old route, /status, above). A visitor who types that name gets the page, not the 404
 ALIASES = [("/proof", "/evidence"), ("/proof.html", "/evidence")]
-routes = [rd(src, dst) for src, dst in OLD_PAGES + ALIASES]
+# 23 Dec 2026: the four pages are named Safety, Security, Governance and Lifecycle in the bar; their files keep their names.
+# A typed name leads to its page by a 302, which browsers do not keep: a name may still move to another page
+NAMES = [("/safety", "/trust"), ("/security", "/platform"), ("/governance", "/lifecycles"), ("/lifecycle", "/evidence")]
+routes = [rd(src, dst) for src, dst in OLD_PAGES + ALIASES] + [{**rd(src + ext, dst), "statusCode": 302} for src, dst in NAMES for ext in ("", ".html")]
 # the blog's previous home (a link to it was shared on 2026-09-30); longest slugs first so no prefix shadows another
 for p in sorted(kept, key=lambda q: -len(q["slug"])):
     routes.append(rd(f'/research/blog/{p["slug"]}*', p["source"] if p["stub"] else f'/blog/{p["slug"]}.html'))

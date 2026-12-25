@@ -8,9 +8,13 @@ name: Checks
 # (fail-fast: false). They start with the static job rather than after it, so one run reports every failing check and
 # takes as long as its slowest shard. The static job checks that every verify_v9 check sits in exactly one shard
 # (verify_v9.py --shards).
-# 17 Dec 2026: the Home room's scroll, controls, stills, rendering and fit share the drawing shard.
-# The home shard checks first paint and the fallback when the room module is unavailable.
-# 18 Dec 2026: it also reads every main page's phone first screen with letters as wide as this runner sets them (wide_letters).
+# 25 Dec 2026: 17 shards of about equal length, each named after its longest check (it was 11 by subject, the slowest
+# three times as long as the quickest). With static, editorial and Azure's preview that is 20 jobs, as many as GitHub runs at
+# once for this account. After adding a check or when one shard falls behind: tools/balance_shards.py. Two groups side by side
+# on one machine were tried and dropped: hardly quicker, and `disclosures` failed under the load.
+# A merge is not checked twice: `passed` marks the files a pull request was checked with, and the run on main leaves the
+# browser out when it holds exactly those files. A direct push to main, or a merge onto a main that had moved on, is
+# checked in full.
 # v2x (30 Oct): the static job also runs the placeholder check and probes routes, redirects and the security headers
 # against tools/serve.py (Azure's config applied), so a header or redirect regression fails without a browser.
 # To reproduce a shard on a PC, under CI's conditions (software GL, a slow CPU):
@@ -25,6 +29,7 @@ on:
 
 permissions:
   contents: read
+  actions: read  # `known` looks for the mark `passed` left
 
 concurrency:
   group: checks-${{ github.ref }}
@@ -69,8 +74,28 @@ jobs:
       - name: Every verify_v9 check sits in exactly one browser shard, and the check file defines no name twice
         run: python tools/verify_v9.py --shards .github/workflows/checks.yml
 
+  known:
+    name: Were these files checked on their pull request?
+    if: github.event_name == 'push' && github.run_attempt == 1  # a re-run by hand checks everything again
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      checked: ${{ steps.mark.outputs.checked }}
+    steps:
+      - id: mark
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tree=$(gh api "repos/$GITHUB_REPOSITORY/git/commits/$GITHUB_SHA" --jq .tree.sha) || tree=unknown  # no answer: no mark, so everything is checked
+          # only a mark left by this repository's own branches counts, never one from a fork
+          marks=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=checked-$tree" --jq '[.artifacts[] | select(.expired | not) | select(.workflow_run.head_repository_id == .workflow_run.repository_id)] | length') || marks=0
+          echo "files $tree: $marks mark(s)"
+          if [ "${marks:-0}" -gt 0 ]; then echo "checked=true" >> "$GITHUB_OUTPUT"; fi
+
   browser:
     name: verify_v9 · ${{ matrix.shard }}
+    needs: known
+    if: ${{ !cancelled() && needs.known.outputs.checked != 'true' }}  # no mark found, or not a push: check
     runs-on: ubuntu-latest
     timeout-minutes: 25
     strategy:
@@ -78,44 +103,51 @@ jobs:
       matrix:
         include:
           - shard: pages
-            only: pages,no_js,no_webgl,faux_bold,tables_phone,reflow_400,print_home,lede_line_ends,home_standins,ui_weight,cost_sum
+            only: pages
+          - shard: room-steps
+            only: room_steps,session_limit,room_deadline,cost_sum,ledger_wheel
+          - shard: company
+            only: company,desk_say,plate_scenes,forced_focus,footer_phone,pill_focus
+          - shard: room-pause
+            only: room_pause,platform_trace,home_no_hscroll,lc_settles,print_home,ledger_time
+          - shard: close-step
+            only: close_step,room_reading,lab_act,fonts_late,trust_tamper,phone,chain_keys
+          - shard: access
+            only: access,ui_weight,room_turned_early,crisp_4k,nav_readout,cost_words,stack_scene
+          - shard: room-exit
+            only: room_exit,footer_end,ledger_height,label_in_name,nav_h_px
+          - shard: room-order
+            only: room_order,wide_letters,lab_hold,counters,desk_order
+          - shard: room-scripts
+            only: room_scripts,room_fit,halt_toggle,ledger_keys,layers_by_name,reduced_motion
+          - shard: page-type-sizes
+            only: page_type_sizes,tab_walk,room_first_frame,swarm_trace_to_ledger,room_refusal,tables_phone,lifecycle_lane_steps
+          - shard: draw-rest
+            only: draw_rest,deep_links,room_reduced,desk_phone_follow,home_standins,room_network,blog,platform_lab
+          - shard: nav-handoff
+            only: nav_handoff,access_one_path,first_screen_sizes,no_js,lab_gate_labels,section_links,proof_entrance
+          - shard: scroll-scenes
+            only: scroll_scenes,lab_copy,page_turn,reflow_400,market_draw_once,zoom_wide,room_probe
+          - shard: room-below
+            only: room_below,lc_hero_once,room_says,resolution,interior,desk,faux_bold,room_boundary
+          - shard: room-models
+            only: room_models,scenes,readout_end,platform_spec,note_parts,swarm_rate,lifecycle_lane_home,room_compiling
+          - shard: disclosures
+            only: disclosures,room_controls,research_rows,room_canvas,no_webgl,home_first_paint,chain_contrast,desk_warm_start
           - shard: home
-            only: home,interior,resolution,phone,reduced_motion,home_first_paint,proof_entrance,room_network,wide_letters,access_one_path
-          - shard: drawing
-            only: room_steps,room_order,room_controls,room_reduced,room_canvas,room_fit,home_no_hscroll
-          - shard: swarm
-            only: swarm_rate,swarm_trace_to_ledger,platform_trace,platform_lab,lab_hold,lab_act,pipeline_once,halt_toggle,lab_copy
-          - shard: ledger
-            only: ledger_height,ledger_keys,ledger_wheel,ledger_time,counters,nav_handoff,chain_keys,chain_contrast,note_parts,cost_words,fonts_late
-          - shard: nav
-            only: nav_readout,jump_touch,label_in_name,forced_focus,lab_gate_labels,disclosures,deep_links,tab_walk,pill_focus,nav_h_px,readout_end,footer_end,close_step,footer_phone,close_loop
-          - shard: plates
-            only: draw_rest,crisp_4k,zoom_wide,market_draw_once,first_screen_sizes,page_type_sizes,research_rows,section_links
-          - shard: scenes
-            only: scenes,vt_fig,scroll_scenes,stack_scene,plate_scenes,lc_hero_once,lc_settles,page_turn
-          - shard: desk-pages
-            only: desk,desk_warm_start,desk_phone_follow,desk_say,lifecycle_lane_home,lifecycle_lane_steps,access,company,blog,platform_spec,grid_slab,trust_tamper,desk_order
-          - shard: rooms
-            only: room_scripts,room_first_frame,room_models,room_probe,room_deadline,room_reading,room_says,session_limit,layers_by_name
-          - shard: room-exits
-            only: room_exit,room_turned_early,room_below,room_refusal,room_boundary,room_pause,room_compiling
+            only: home,lede_line_ends,close_loop,pipeline_once,vt_fig,jump_touch,grid_slab
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-          cache: pip
-          cache-dependency-path: tools/requirements.txt
-      - run: pip install -r tools/requirements.txt
-      - run: python -m playwright install --with-deps chromium
+      - uses: ./.github/actions/browser
       - name: verify_v9 --only ${{ matrix.only }}
         run: |
           python tools/serve.py > serve.log 2>&1 &
           for i in $(seq 1 20); do curl -fs http://127.0.0.1:8125/ > /dev/null && break; sleep 0.5; done
           python tools/verify_v9.py --swiftshader --only "${{ matrix.only }}"
       - uses: actions/upload-artifact@v4
-        if: always()
+        if: failure()
         with:
+          include-hidden-files: true  # .shots starts with a dot: without this nothing was ever uploaded
           name: screenshots-${{ matrix.shard }}
           path: .shots/
           retention-days: 7
@@ -123,26 +155,43 @@ jobs:
 
   editorial:
     name: verify_editorial
+    needs: known
+    if: ${{ !cancelled() && needs.known.outputs.checked != 'true' }}  # no mark found, or not a push: check
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-          cache: pip
-          cache-dependency-path: tools/requirements.txt
-      - run: pip install -r tools/requirements.txt
-      - run: python -m playwright install --with-deps chromium
+      - uses: ./.github/actions/browser
       - name: verify_editorial against the Azure-like preview (tools/serve.py)
         run: |
           python tools/serve.py > serve.log 2>&1 &
           for i in $(seq 1 20); do curl -fs http://127.0.0.1:8125/ > /dev/null && break; sleep 0.5; done
           python tools/verify_editorial.py --swiftshader
       - uses: actions/upload-artifact@v4
-        if: always()
+        if: failure()
         with:
+          include-hidden-files: true  # .shots starts with a dot: without this nothing was ever uploaded
           name: screenshots-editorial
           path: .shots/
           retention-days: 7
           if-no-files-found: ignore
+
+  passed:
+    name: All checks passed
+    needs: [static, browser, editorial]
+    # each result by name: GitHub's own success() is false here, because `known` is skipped on a pull request
+    if: ${{ !cancelled() && github.event_name == 'pull_request' && needs.static.result == 'success' && needs.browser.result == 'success' && needs.editorial.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - id: files
+        run: |
+          echo "tree=$(git rev-parse 'HEAD^{tree}')" >> "$GITHUB_OUTPUT"
+          echo "$GITHUB_SHA" > checked.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: checked-${{ steps.files.outputs.tree }}
+          path: checked.txt
+          retention-days: 14
+          overwrite: true

@@ -55,14 +55,15 @@
 @container (max-width: 540px) { .pf-y .pf-n { display: none; } .pf-y { right: .25rem; } }
 /* a2: phones set the label at 12 px (site.css), so the gutter holds "Confirmed" (71 px) with room before the first tick */
 @container (min-width: 301px) and (max-width: 540px) { .pf, .proof:not(.is-built)::before { --gut: clamp(5rem, 15cqi, 6.75rem); } }
-/* phones under ~340 px: a narrower gutter keeps every lane (the tap target) at least 24 px wide */
+/* phones under ~340 px: a narrower gutter keeps every lane (a tap target) 24 px wide */
 @container (max-width: 300px) {
   .pf, .proof:not(.is-built)::before { --gut: 2.375rem; }
   .pf-gut { font-size: var(--fs-label); }
   .pf-y { right: calc(2 * var(--hair)); }
   .pf-y .pf-lw { display: none; }
   .pf-y .pf-ls { display: inline; }
-  .y-floor small { letter-spacing: 0; word-spacing: -.25em; white-space: nowrap; } /* hc10: "10 bps" ~6 px clear of the blocks */
+  .y-floor small { letter-spacing: 0; word-spacing: -.25em; white-space: nowrap; }
+  .pf-y.y-floor { right: -.3125rem; pointer-events: none; } /* "10 bps" */
 }
 @supports not (width: 1cqi) {
   @media (max-width: 340px) { .pf, .proof:not(.is-built)::before { --gut: 2.375rem; } .pf-gut { font-size: var(--fs-label); } .pf-y { right: calc(2 * var(--hair)); } .pf-y .pf-lw, .pf-y .pf-n { display: none; } .pf-y .pf-ls { display: inline; } .y-floor small { letter-spacing: 0; word-spacing: -.25em; white-space: nowrap; } }

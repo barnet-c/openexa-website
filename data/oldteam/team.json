@@ -202,5 +202,17 @@
         "https://foster.uw.edu/faculty-research/directory/philip-bond/"
       ]
     ]
+  },
+  {
+    "img": "/graphics/Navin.webp",
+    "kicker": "Cybersecurity",
+    "name": "Navin Kumar",
+    "short": "Security architect with 20+ years across cybersecurity, cloud, and AI security.",
+    "bio": [
+      "Navin Kumar is a security architect with 20+ years of experience across cybersecurity, cloud, and AI security. At HiLabs, a healthcare AI company, he built the security program from the ground up and owns cloud security, AppSec, and compliance. He led the company to HITRUST i1, HITRUST AI Security, and SOC 2 Type 2 certifications.",
+      "Previously, as a cloud architect at BlackBerry QNX, Navin secured the multi-cloud deployment of QNX's safety-critical automotive OS and delivered QNX on Azure at CES 2025. Earlier, he built secure industrial IoT platforms and advised industrial clients at Eaton. He has also held roles at Grant Thornton, BBC Media, Huawei, and Motorola.",
+      "Navin holds an M.S. in IT Cybersecurity from the University of Texas at San Antonio, a Post Graduate in management from IIM Bangalore, and an Engineering degree from NIT Surat."
+    ],
+    "links": []
   }
 ]

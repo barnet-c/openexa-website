@@ -793,7 +793,7 @@ main > .is-dark:last-child { position: relative; margin-bottom: calc(-1 * var(--
   .pm-agent, .pm-up, .pm-down, .pm-ring, .pm-rring, .pm-spur, .pm-x, .pm-cross, .pm-step, .pm-settle, .pm-floor,
   .tp-rec, .tp-prop, .tp-pass, .tp-set, .tp-rj, .tp-out, .tp-l-prop, .tp-l-set, .tp-l-rj, .lf-w, .lf-face, .bp-art [pathLength], .pc, .pb, .pd, .pk, .po, .pt, .pg, .pq,
   .dr, .dm, .nf-rail, .nf-tok, .nf-s, .nf-keys li, .nf-rj, .nf-spur, .nf-fall, .nf-out, .dk-rec, .dl-rcpt, .fl, .crew-bio, .v, .crew-stats b,
-  .pp-ring, .pp-gt, .pp-lt, .pp-r, .hp-rec, .sp-plumb, .sp-read, .nw .nb, .nw .hero-sub, .nw .hero-live, .nw .hero-cta, .nw .hero-stats),
+  .pp-ring, .pp-gt, .pp-lt, .pp-r, .hp-rec, .sp-plumb, .sp-read, .nw .nb, .nw .hero-sub, .nw .hero-cta, .nw .hero-stats),
 .is-offscreen :is(.chain-seg, .layers)::before,
 .is-offscreen :is(.chain-seg, .lt-node, .pf-floor, .layer, .is-ping, .nw-cue)::after, .is-offscreen:is(.cta-band)::after { animation-play-state: paused !important; }
 
