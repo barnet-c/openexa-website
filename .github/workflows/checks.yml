@@ -76,7 +76,7 @@ jobs:
 
   known:
     name: Were these files checked on their pull request?
-    if: github.event_name == 'push'
+    if: github.event_name == 'push' && github.run_attempt == 1  # a re-run by hand checks everything again
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
@@ -86,7 +86,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          tree=$(gh api "repos/$GITHUB_REPOSITORY/git/commits/$GITHUB_SHA" --jq .tree.sha)
+          tree=$(gh api "repos/$GITHUB_REPOSITORY/git/commits/$GITHUB_SHA" --jq .tree.sha) || tree=unknown  # no answer: no mark, so everything is checked
           # only a mark left by this repository's own branches counts, never one from a fork
           marks=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=checked-$tree" --jq '[.artifacts[] | select(.expired | not) | select(.workflow_run.head_repository_id == .workflow_run.repository_id)] | length') || marks=0
           echo "files $tree: $marks mark(s)"
@@ -145,8 +145,9 @@ jobs:
           for i in $(seq 1 20); do curl -fs http://127.0.0.1:8125/ > /dev/null && break; sleep 0.5; done
           python tools/verify_v9.py --swiftshader --only "${{ matrix.only }}"
       - uses: actions/upload-artifact@v4
-        if: always()
+        if: failure()
         with:
+          include-hidden-files: true  # .shots starts with a dot: without this nothing was ever uploaded
           name: screenshots-${{ matrix.shard }}
           path: .shots/
           retention-days: 7
@@ -167,8 +168,9 @@ jobs:
           for i in $(seq 1 20); do curl -fs http://127.0.0.1:8125/ > /dev/null && break; sleep 0.5; done
           python tools/verify_editorial.py --swiftshader
       - uses: actions/upload-artifact@v4
-        if: always()
+        if: failure()
         with:
+          include-hidden-files: true  # .shots starts with a dot: without this nothing was ever uploaded
           name: screenshots-editorial
           path: .shots/
           retention-days: 7
